@@ -6,11 +6,18 @@ use crate::catalog::Catalog;
 use crate::model::graph::Graph;
 use crate::tree::Tree;
 
+/// An ordering edge lifted to containers: its weight and the unit link behind it.
+struct Relation {
+    ends: (usize, usize),
+    weight: f64,
+    link: (usize, usize),
+}
+
 /// Unit links and the weighted container graph they induce.
 #[derive(Debug)]
 pub(crate) struct Lift {
-    /// `(from unit, to unit, label) → weight`, in contract order.
-    pub links: BTreeMap<(usize, usize, String), f64>,
+    /// `((from unit, to unit, label), weight)`, one per distinct key, in contract order.
+    pub links: Vec<((usize, usize, String), f64)>,
     /// `(from container, to container) → weight` over distinct containers, ordering labels only.
     pub edges: BTreeMap<(usize, usize), f64>,
     /// First unit link, in contract order, behind each container edge: the canonical tie-break between edges.
@@ -24,30 +31,42 @@ impl Lift {
     pub fn build(graph: &Graph, tree: &Tree, catalog: &Catalog, relations: Option<&[String]>) -> Self {
         let ordering: Option<HashSet<&str>> = relations.map(|labels| labels.iter().map(String::as_str).collect());
         let orders = |label: &str| ordering.as_ref().is_none_or(|set| set.contains(label));
-        let mut links: BTreeMap<(usize, usize, String), f64> = BTreeMap::new();
-        let mut edges: BTreeMap<(usize, usize), f64> = BTreeMap::new();
-        let mut first: BTreeMap<(usize, usize), (usize, usize)> = BTreeMap::new();
+        let mut raw: Vec<(usize, usize, &str, f64)> = Vec::new();
+        let mut ordered: Vec<Relation> = Vec::new();
         let mut inside = 0.0;
-        graph.edges.iter().for_each(|edge| {
-            let (from, to) = (tree.index[&edge.from], tree.index[&edge.to]);
-            if let (Some(a), Some(b)) = (catalog.unit[from], catalog.unit[to]) {
-                *links.entry((a, b, edge.label.clone())).or_insert(0.0) += edge.weight;
+        graph.edges.iter().zip(&tree.ends).for_each(|(edge, &(from, to))| {
+            let unit = catalog.unit[from].zip(catalog.unit[to]);
+            if let Some((a, b)) = unit {
+                raw.push((a, b, edge.label.as_str(), edge.weight));
             }
             match (orders(&edge.label), catalog.container[from], catalog.container[to]) {
                 (true, Some(a), Some(b)) if a == b => inside += edge.weight,
                 (true, Some(a), Some(b)) => {
-                    *edges.entry((a, b)).or_insert(0.0) += edge.weight;
-                    let link = catalog.unit[from]
-                        .zip(catalog.unit[to])
-                        .unwrap_or((usize::MAX, usize::MAX));
-                    first
-                        .entry((a, b))
-                        .and_modify(|seen| *seen = (*seen).min(link))
-                        .or_insert(link);
+                    ordered.push(Relation {
+                        ends: (a, b),
+                        weight: edge.weight,
+                        link: unit.unwrap_or((usize::MAX, usize::MAX)),
+                    });
                 }
                 _ => {}
             }
         });
+        // Stable sort, then adjacent runs summed in edge order: the same sums as a map entry per key, in O(E log E).
+        raw.sort_by(|x, y| (x.0, x.1, x.2).cmp(&(y.0, y.1, y.2)));
+        let links: Vec<_> = raw
+            .chunk_by(|x, y| (x.0, x.1, x.2) == (y.0, y.1, y.2))
+            .map(|run| {
+                let weight = run.iter().fold(0.0, |sum, r| sum + r.3);
+                ((run[0].0, run[0].1, run[0].2.to_owned()), weight)
+            })
+            .collect();
+        ordered.sort_by_key(|r| r.ends);
+        let (mut edges, mut first) = (Vec::new(), Vec::new());
+        ordered.chunk_by(|x, y| x.ends == y.ends).for_each(|run| {
+            edges.push((run[0].ends, run.iter().fold(0.0, |sum, r| sum + r.weight)));
+            first.push((run[0].ends, run.iter().map(|r| r.link).min().unwrap_or_default()));
+        });
+        let (edges, first) = (edges.into_iter().collect(), first.into_iter().collect());
         Self {
             links,
             edges,

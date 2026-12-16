@@ -46,16 +46,33 @@ impl Catalog {
         containers
     }
 
+    /// `nodes` ordered by owner, then by `within`. Owners are bucketed with a cheap integer sort first, so the costly
+    /// string comparisons of `within` stay inside small buckets: O(n log n) on integers, then O(Σ kᵢ log kᵢ).
+    fn order_within(
+        nodes: Vec<usize>,
+        owner: impl Fn(usize) -> Option<usize>,
+        within: impl Fn(usize, usize) -> Ordering,
+    ) -> Vec<usize> {
+        let mut keyed: Vec<(Option<usize>, usize)> = nodes.into_iter().map(|n| (owner(n), n)).collect();
+        keyed.sort_unstable();
+        keyed
+            .chunk_by_mut(|x, y| x.0 == y.0)
+            .for_each(|bucket| bucket.sort_by(|x, y| within(x.1, y.1)));
+        keyed.into_iter().map(|(_, n)| n).collect()
+    }
+
     fn order_units(graph: &Graph, tree: &Tree, fold: &Fold, slot: &[Option<usize>]) -> Vec<usize> {
-        let mut units: Vec<usize> = (0..graph.nodes.len()).filter(|&n| tree.role[n] == Role::Unit).collect();
-        let owner = |n: usize| tree.parent[n].and_then(|p| fold.near[p]).and_then(|v| slot[v]);
-        units.sort_by(|&a, &b| {
-            owner(a)
-                .cmp(&owner(b))
-                .then_with(|| graph.nodes[a].name.cmp(&graph.nodes[b].name))
-                .then_with(|| graph.nodes[a].id.cmp(&graph.nodes[b].id))
-        });
-        units
+        let units = (0..graph.nodes.len()).filter(|&n| tree.role[n] == Role::Unit).collect();
+        Self::order_within(
+            units,
+            |n| tree.parent[n].and_then(|p| fold.near[p]).and_then(|v| slot[v]),
+            |a, b| {
+                graph.nodes[a]
+                    .name
+                    .cmp(&graph.nodes[b].name)
+                    .then_with(|| graph.nodes[a].id.cmp(&graph.nodes[b].id))
+            },
+        )
     }
 
     fn order_elements(graph: &Graph, view: &View, tree: &Tree, fold: &Fold, slot: &[Option<usize>]) -> Vec<usize> {
@@ -65,20 +82,21 @@ impl Catalog {
                 .and_then(|c| fold.near[c])
                 .is_some_and(|v| fold.aggregate[v])
         };
-        let mut elements: Vec<usize> = (0..graph.nodes.len())
+        let elements = (0..graph.nodes.len())
             .filter(|&n| tree.role[n] == Role::Element && !aggregated(n))
             .collect();
-        let owner = |n: usize| tree.parent[n].and_then(|p| slot[p]);
-        let order = |n: usize| graph.nodes[n].metric(view.metrics.element_order.as_deref());
-        elements.sort_by(|&a, &b| {
-            owner(a)
-                .cmp(&owner(b))
-                .then_with(|| order(a).total_cmp(&order(b)))
-                .then_with(|| graph.nodes[a].name.cmp(&graph.nodes[b].name))
-                .then_with(|| graph.nodes[a].id.cmp(&graph.nodes[b].id))
-                .then(Ordering::Equal)
-        });
-        elements
+        let by = view.metrics.element_order.as_deref();
+        let rank: Vec<f64> = graph.nodes.iter().map(|node| node.metric(by)).collect();
+        Self::order_within(
+            elements,
+            |n| tree.parent[n].and_then(|p| slot[p]),
+            |a, b| {
+                rank[a]
+                    .total_cmp(&rank[b])
+                    .then_with(|| graph.nodes[a].name.cmp(&graph.nodes[b].name))
+                    .then_with(|| graph.nodes[a].id.cmp(&graph.nodes[b].id))
+            },
+        )
     }
 
     /// The catalog of a validated graph cut by `fold`. `all` lists every visible container; otherwise only those

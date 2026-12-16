@@ -18,6 +18,8 @@ pub(crate) struct Layers;
 struct Adjacency {
     out: Vec<Vec<(usize, f64)>>,
     inn: Vec<Vec<(usize, f64)>>,
+    /// Parallel to `inn`: the first unit link behind each relation, read once here in key order, not per heap key.
+    inn_first: Vec<Vec<Option<(usize, usize)>>>,
 }
 
 impl Adjacency {
@@ -25,11 +27,13 @@ impl Adjacency {
         let n = ground.names.len();
         let mut out = vec![Vec::new(); n];
         let mut inn = vec![Vec::new(); n];
+        let mut inn_first = vec![Vec::new(); n];
         ground.edges.iter().for_each(|(&(a, b), &w)| {
             out[a].push((b, w));
             inn[b].push((a, w));
+            inn_first[b].push(ground.first.get(&(a, b)).copied());
         });
-        Self { out, inn }
+        Self { out, inn, inn_first }
     }
 }
 
@@ -177,7 +181,7 @@ impl Growth {
 
     /// The same growth as [`Growth::grow`], in O(E log E): every edge into the tree waits in a max-heap keyed by the
     /// same tie-break; an edge whose source already joined is dropped when it surfaces.
-    fn grow_heap(&mut self, ground: &Ground<'_>, adjacency: &Adjacency, reach: &[usize], name_rank: &[usize]) {
+    fn grow_heap(&mut self, adjacency: &Adjacency, reach: &[usize], name_rank: &[usize]) {
         type Key = (
             Total,
             usize,
@@ -186,8 +190,7 @@ impl Growth {
             Reverse<Option<(usize, usize)>>,
             Reverse<usize>,
         );
-        let key = |m: usize, x: usize, w: f64| -> Key {
-            let first = ground.first.get(&(m, x)).copied();
+        let key = |m: usize, x: usize, w: f64, first: Option<(usize, usize)>| -> Key {
             (
                 Total(w),
                 reach[x],
@@ -202,8 +205,9 @@ impl Growth {
             heap.extend(
                 adjacency.inn[x]
                     .iter()
-                    .filter(|&&(m, _)| !inside[m])
-                    .map(|&(m, w)| (key(m, x, w), m, x)),
+                    .zip(&adjacency.inn_first[x])
+                    .filter(|&(&(m, _), _)| !inside[m])
+                    .map(|(&(m, w), &first)| (key(m, x, w, first), m, x)),
             );
         };
         if let Some(&root) = self.order.last() {
@@ -297,7 +301,7 @@ impl Layers {
         while let Some(root) = next {
             growth.plant(root);
             if heap {
-                growth.grow_heap(ground, &adjacency, &reach, &name_rank);
+                growth.grow_heap(&adjacency, &reach, &name_rank);
             } else {
                 growth.grow(ground, &adjacency, &reach);
             }

@@ -18,7 +18,7 @@ const AGGREGATE_LABEL: &str = "aggregate";
 pub(crate) struct Emit<'a> {
     pub graph: &'a Graph,
     pub view: &'a View,
-    pub tree: &'a Tree,
+    pub tree: &'a Tree<'a>,
     pub catalog: &'a Catalog,
     pub fold: &'a Fold,
     pub census: &'a Census,

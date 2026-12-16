@@ -29,7 +29,7 @@ impl Fold {
         ids.iter()
             .map(|id| {
                 tree.index
-                    .get(id)
+                    .get(id.as_str())
                     .copied()
                     .filter(|&n| tree.role[n] == Role::Container)
                     .ok_or_else(|| {

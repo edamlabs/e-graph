@@ -19,7 +19,7 @@ pub(crate) struct Census {
 }
 
 impl Census {
-    fn ancestors(tree: &Tree, node: usize) -> impl Iterator<Item = usize> + '_ {
+    fn ancestors<'a>(tree: &'a Tree<'a>, node: usize) -> impl Iterator<Item = usize> + 'a {
         std::iter::successors(tree.parent[node], |&p| tree.parent[p])
     }
 
@@ -35,21 +35,21 @@ impl Census {
         };
         let unit_size = view.metrics.unit_size.as_deref();
         (0..n).for_each(|node| {
-            let ups: Vec<usize> = Self::ancestors(tree, node).collect();
+            let ups = Self::ancestors(tree, node);
             match tree.role[node] {
-                Role::Container => ups.iter().for_each(|&a| census.containers[a] += 1),
+                Role::Container => ups.for_each(|a| census.containers[a] += 1),
                 Role::Unit => {
                     let size = graph.nodes[node].metric(unit_size);
-                    for &a in &ups {
+                    ups.for_each(|a| {
                         census.units[a] += 1;
                         census.size[a] += size;
-                    }
+                    });
                 }
-                Role::Element => ups.iter().for_each(|&a| census.elements[a] += 1),
+                Role::Element => ups.for_each(|a| census.elements[a] += 1),
             }
         });
         graph.signals.iter().for_each(|signal| {
-            signal.nodes.iter().map(|id| tree.index[id]).for_each(|node| {
+            signal.nodes.iter().map(|id| tree.index[id.as_str()]).for_each(|node| {
                 std::iter::once(node).chain(Self::ancestors(tree, node)).for_each(|a| {
                     census.worst[a] = census.worst[a].max(Some(signal.severity));
                 });
@@ -83,7 +83,7 @@ pub(crate) fn signals(graph: &Graph, tree: &Tree, catalog: &Catalog) -> (Vec<Sig
         .iter()
         .enumerate()
         .map(|(i, signal)| {
-            let nodes: Vec<usize> = signal.nodes.iter().map(|id| tree.index[id]).collect();
+            let nodes: Vec<usize> = signal.nodes.iter().map(|id| tree.index[id.as_str()]).collect();
             let pick = |role: Role, slot: &dyn Fn(usize) -> Option<usize>| {
                 let mut out: Vec<usize> = nodes
                     .iter()
@@ -106,8 +106,8 @@ pub(crate) fn signals(graph: &Graph, tree: &Tree, catalog: &Catalog) -> (Vec<Sig
                 .edges
                 .iter()
                 .filter_map(|[a, b]| {
-                    catalog.unit[tree.index[a]]
-                        .zip(catalog.unit[tree.index[b]])
+                    catalog.unit[tree.index[a.as_str()]]
+                        .zip(catalog.unit[tree.index[b.as_str()]])
                         .map(|(x, y)| [x, y])
                 })
                 .collect();

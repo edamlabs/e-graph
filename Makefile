@@ -46,10 +46,11 @@ project: ## regenerate projection.json of every Archify dataset with the release
 	@cargo build -q --release --locked -p egraph-cli
 	@for d in tests/resources/archify/*/; do ./target/release/egraph project --graph $$d/graph.json --view $$d/view.json --out $$d/projection.json; done
 
-bench: ## time `egraph project` in release on a synthetic 10k containers / 200k units graph (measure only)
+bench: ## time `egraph project` in release on a synthetic 10k containers / 200k units graph: core apart from I/O
 	@node tools/synth/synth.mjs target/bench --seed=1 --containers=10000 --units=200000 --elements=200000 --edges=400000 --signals=100
 	@cargo build -q --release --locked -p egraph-cli
-	@TIMEFORMAT='egraph project, 10k containers / 200k units: %Rs'; time ./target/release/egraph project --graph target/bench/graph.json --view target/bench/view.json --out target/bench/projection.json
+	@echo "egraph project, 10k containers / 200k units: read + parse + core (target < 1 s) + write"
+	@TIMEFORMAT='total, I/O included: %Rs'; time ./target/release/egraph project --graph target/bench/graph.json --view target/bench/view.json --out target/bench/projection.json --timing
 
 deny: ## advisories, licenses, bans, sources
 	@cargo deny check

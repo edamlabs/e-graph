@@ -2,25 +2,34 @@
 
 use std::collections::HashMap;
 
+use foldhash::fast::RandomState;
+
 use crate::error::{Code, Error};
 use crate::model::graph::{self, Graph};
 use crate::model::view::{self, Role, View};
 
+/// Node index by id; `foldhash` because `SipHash` dominated the O(E) endpoint lookups.
+pub(crate) type Ids<'g> = HashMap<&'g str, usize, RandomState>;
+
 /// The graph's nodes indexed, with containment checked against the roles.
 #[derive(Debug)]
-pub(crate) struct Tree {
-    pub index: HashMap<String, usize>,
+pub(crate) struct Tree<'g> {
+    /// Node index by id, borrowing the graph's ids.
+    pub index: Ids<'g>,
     pub role: Vec<Role>,
     pub parent: Vec<Option<usize>>,
     pub depth: Vec<usize>,
+    /// Slash path of every container; empty for units and elements, which nothing reads it for.
     pub path: Vec<String>,
+    /// Node indices of every edge's `(from, to)`, in graph order: resolved once, here, where they are validated.
+    pub ends: Vec<(usize, usize)>,
 }
 
-impl Tree {
-    fn build_index(graph: &Graph) -> Result<HashMap<String, usize>, Error> {
-        let mut index = HashMap::with_capacity(graph.nodes.len());
+impl<'g> Tree<'g> {
+    fn build_index(graph: &'g Graph) -> Result<Ids<'g>, Error> {
+        let mut index = HashMap::with_capacity_and_hasher(graph.nodes.len(), RandomState::default());
         graph.nodes.iter().enumerate().try_for_each(|(i, node)| {
-            index.insert(node.id.clone(), i).map_or(Ok(()), |_| {
+            index.insert(node.id.as_str(), i).map_or(Ok(()), |_| {
                 Err(Error::new(Code::DuplicateId, format!("node id `{}` repeats", node.id)))
             })
         })?;
@@ -42,11 +51,7 @@ impl Tree {
             .collect()
     }
 
-    fn build_parents(
-        graph: &Graph,
-        index: &HashMap<String, usize>,
-        role: &[Role],
-    ) -> Result<Vec<Option<usize>>, Error> {
+    fn build_parents(graph: &Graph, index: &Ids<'_>, role: &[Role]) -> Result<Vec<Option<usize>>, Error> {
         graph
             .nodes
             .iter()
@@ -56,7 +61,7 @@ impl Tree {
                     .parent
                     .as_ref()
                     .map(|id| {
-                        index.get(id).copied().ok_or_else(|| {
+                        index.get(id.as_str()).copied().ok_or_else(|| {
                             Error::new(
                                 Code::UnknownParent,
                                 format!("parent `{id}` of node `{}` does not exist", node.id),
@@ -113,22 +118,32 @@ impl Tree {
                 let above = parent[node].filter(|&p| role[p] == Role::Container);
                 depth[node] = parent[node].map_or(0, |p| depth[p] + usize::from(above.is_some()));
                 let name = &graph.nodes[node].name;
-                path[node] = above.map_or_else(|| name.clone(), |p| format!("{}/{name}", path[p]));
+                if role[node] == Role::Container {
+                    path[node] = above.map_or_else(|| name.clone(), |p| format!("{}/{name}", path[p]));
+                }
             });
             Ok(())
         })?;
         Ok((depth, path))
     }
 
-    fn build_references(graph: &Graph, index: &HashMap<String, usize>) -> Result<(), Error> {
+    /// Edge endpoints as node indices (O(E) lookups), signals checked against the index.
+    fn build_references(graph: &Graph, index: &Ids<'_>) -> Result<Vec<(usize, usize)>, Error> {
         let missing =
             |code: Code, owner: &str, id: &str| Error::new(code, format!("{owner} names unknown node `{id}`"));
-        graph.edges.iter().try_for_each(|edge| {
-            [&edge.from, &edge.to]
-                .into_iter()
-                .find(|id| !index.contains_key(id.as_str()))
-                .map_or(Ok(()), |id| Err(missing(Code::UnknownEdgeNode, "an edge", id)))
-        })?;
+        let ends = graph
+            .edges
+            .iter()
+            .map(|edge| {
+                let find = |id: &String| {
+                    index
+                        .get(id.as_str())
+                        .copied()
+                        .ok_or_else(|| missing(Code::UnknownEdgeNode, "an edge", id))
+                };
+                Ok((find(&edge.from)?, find(&edge.to)?))
+            })
+            .collect::<Result<Vec<_>, Error>>()?;
         graph.signals.iter().try_for_each(|signal| {
             signal
                 .nodes
@@ -138,11 +153,12 @@ impl Tree {
                 .map_or(Ok(()), |id| {
                     Err(missing(Code::UnknownSignalNode, &format!("signal `{}`", signal.id), id))
                 })
-        })
+        })?;
+        Ok(ends)
     }
 
     /// The forest of a graph read through a view, or the first contract violation found.
-    pub fn build(graph: &Graph, view: &View) -> Result<Self, Error> {
+    pub fn build(graph: &'g Graph, view: &View) -> Result<Self, Error> {
         [
             (graph.schema.as_str(), graph::SCHEMA),
             (view.schema.as_str(), view::SCHEMA),
@@ -159,13 +175,14 @@ impl Tree {
         let role = Self::build_roles(graph, view)?;
         let parent = Self::build_parents(graph, &index, &role)?;
         let (depth, path) = Self::build_depths(graph, &parent, &role)?;
-        Self::build_references(graph, &index)?;
+        let ends = Self::build_references(graph, &index)?;
         Ok(Self {
             index,
             role,
             parent,
             depth,
             path,
+            ends,
         })
     }
 }

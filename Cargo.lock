@@ -218,6 +218,7 @@ name = "egraph-core"
 version = "0.1.0"
 dependencies = [
  "fixedbitset",
+ "foldhash 0.2.0",
  "petgraph",
  "proptest",
  "serde",
