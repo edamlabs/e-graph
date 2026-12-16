@@ -3,8 +3,8 @@
 // `color` is three.js' own vertex-colour attribute (declared by ShaderMaterial when vertexColors is on).
 
 export const CLOUD_VERTEX = `
-attribute float aSize; attribute float aAlpha; attribute float aDelay; attribute float aMark;
-uniform float uGrow; uniform float uScale; uniform float uDim;
+attribute float aSize; attribute float aAlpha; attribute float aDelay; attribute float aMark; attribute float aLit;
+uniform float uGrow; uniform float uScale; uniform float uDim; uniform float uFilterDim;
 varying vec3 vColor; varying float vAlpha;
 void main() {
   float g = clamp((uGrow - aDelay) / 0.15, 0.0, 1.0);
@@ -12,7 +12,7 @@ void main() {
   gl_Position = projectionMatrix * mv;
   gl_PointSize = aSize * uScale * g / -mv.z;
   vColor = color;
-  vAlpha = aAlpha * g * mix(1.0, mix(0.07, 1.25, aMark), uDim);
+  vAlpha = aAlpha * g * mix(1.0, mix(0.07, 1.25, aMark), uDim) * mix(uFilterDim, 1.0, aLit);
 }`;
 
 export const CLOUD_FRAGMENT = `

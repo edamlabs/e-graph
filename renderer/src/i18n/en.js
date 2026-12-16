@@ -39,4 +39,12 @@ export const en = Object.freeze({
   noSignals: 'No signals',
   consistent: 'Drawn: {elements} elements, {units} units · matches the projection',
   inconsistent: 'Drawn figures do not match the projection',
+  search: 'Search containers',
+  searchPlaceholder: 'Search containers (name or path)',
+  filterLabels: 'Labels',
+  filterSeverities: 'Severities',
+  hideMode: 'Hide the rest',
+  hits: '{n} matches',
+  noHits: 'No container matches',
+  moreHits: '… and {n} more',
 });

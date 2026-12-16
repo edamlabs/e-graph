@@ -10,7 +10,7 @@ const tiles = (list) => el('div', { class: 'egraph-tiles' }, list.map(([v, k]) =
 const heading = (title, note) => el('h5', { class: 'egraph-h' }, title, note ? el('small', { text: note }) : null);
 
 /** Everything the panel needs to know about one projection; `show(sel)` renders the selection into `root`. */
-export const createPanel = ({ root, projection, t, theme, consistent, onSelect }) => {
+export const createPanel = ({ root, projection, unitNames, t, theme, consistent, onSelect }) => {
   const { containers, units, elements, signals } = projection;
   const names = short(containers.map((c) => c.path));
   const dot = (severity) => el('i', { style: `background:${theme.severities[severity] ?? theme.palette.element}` });
@@ -55,8 +55,10 @@ export const createPanel = ({ root, projection, t, theme, consistent, onSelect }
       const list = touching((s) => s.units.includes(u) || s.elements.some((e) => elements[e].unit === u));
       return [
         kick(k.label, worst(list)),
-        ...title(k.name, `${t('belongsTo')} ${containers[k.container].path}`),
+        ...title(unitNames[u], k.name),
         tiles([[k.size, t('size')], [own.length, t('elements')]]),
+        heading(t('belongsTo')),
+        row({ type: 'container', index: k.container }, undefined, names[k.container], containers[k.container].path),
         ...signalList(list),
         ...(own.length ? [heading(t('elements'), fmt(own.length)), ...own.slice().sort((a, b) => elements[b].size - elements[a].size).slice(0, 8).map((i) => row({ type: 'element', index: i }, signals[elements[i].signal]?.severity, elements[i].name, fmt(elements[i].size)))] : []),
         ...sourceOf(k),
@@ -67,7 +69,7 @@ export const createPanel = ({ root, projection, t, theme, consistent, onSelect }
       const s = signals[k.signal];
       return [
         kick(k.label, s?.severity),
-        ...title(k.name, `${t('belongsTo')} ${units[k.unit].name}`),
+        ...title(k.name, `${t('belongsTo')} ${unitNames[k.unit]}`),
         tiles([[k.size, t('size')]]),
         ...signalList(k.signal === -1 ? [] : [k.signal]),
         ...sourceOf(k),
@@ -81,7 +83,7 @@ export const createPanel = ({ root, projection, t, theme, consistent, onSelect }
         tiles([[s.containers.length, t('containers')], [s.units.length, t('units')], [s.elements.length, t('elements')]]),
         heading(t('affects')),
         ...s.containers.map((c) => row({ type: 'container', index: c }, undefined, names[c])),
-        ...s.units.map((u) => row({ type: 'unit', index: u }, undefined, units[u].name)),
+        ...s.units.map((u) => row({ type: 'unit', index: u }, undefined, unitNames[u])),
         ...s.elements.map((e) => row({ type: 'element', index: e }, s.severity, elements[e].name)),
       ];
     },

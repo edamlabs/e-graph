@@ -1,10 +1,11 @@
 // Derived from Archify atlas3d.js (MIT, Copyright (c) 2026 theshyfan; portions (c) 2026 tt-a1i, (c) 2025 Cocoon AI), https://github.com/tt-a1i/archify @ 694919b
 // HTML labels over containers and the layer ticks on the case's left edge, projected to the screen each frame.
+import { chooseLabels, TIER } from './budget.js';
 import { el } from './dom.js';
 import { short } from './short.js';
 
 /** Label buttons for every container and a tick label per height level; `place()` repositions them for the current camera. */
-export const createLabels = ({ layer, projection, layoutResult, scene, t, theme, onSelect }) => {
+export const createLabels = ({ layer, projection, layoutResult, scene, t, theme, config, onSelect }) => {
   const { containers } = projection;
   const hasCycles = projection.stats?.hasCycles ?? false;
   const { nodes, trunk, blob, maxRank, layerY, trunkHeight } = layoutResult;
@@ -24,27 +25,31 @@ export const createLabels = ({ layer, projection, layoutResult, scene, t, theme,
 
   const half = scene.half;
   const corners = [[-half, -half], [half, -half], [half, half], [-half, half]];
-  const order = containers.map((_, i) => i).sort((a, b) => (b === trunk) - (a === trunk) || containers[b].totals.size - containers[a].totals.size);
   let tickCorner = -1;
 
   return {
-    /** `selected` is the selected container index or -1; it is always labelled and listed first. */
-    place(selected) {
+    /**
+     * Reposition the labels for the current camera and show at most `config.labels.max` of them. `selected` is the selected
+     * container index or -1 (always labelled); `matches` is the search hit set or null; `lit` the filter's container mask or null.
+     * Priority: selection, trunk, search matches, then nearest to the camera; overlapping labels are hidden.
+     */
+    place(selected, matches = null, lit = null) {
       const [W, H] = scene.size;
-      const taken = [];
-      const seq = order.slice().sort((a, b) => (selected === b) - (selected === a));
-      seq.forEach((i) => {
+      const items = containers.map((_, i) => {
         const anchor = i === trunk ? { x: 0, y: trunkHeight * 0.42, z: 0 } : { x: nodes[i].x, y: nodes[i].y + blob[i] + 0.06, z: nodes[i].z };
         const [x, y, z] = scene.project(anchor);
+        const w = buttons[i].offsetWidth || 60;
+        const tier = selected === i ? TIER.selected : i === trunk ? TIER.trunk : matches?.has(i) ? TIER.match : TIER.rest;
+        return { i, x, y, w, depth: z, tier, box: [x - w / 2, y - 18, x + w / 2, y], hidden: !(z < 1 && x > 0 && x < W && y > 0 && y < H) };
+      });
+      const shown = chooseLabels(items, config.labels.max);
+      items.forEach(({ i, x, y, w }) => {
         const b = buttons[i];
-        const w = b.offsetWidth || 60;
-        const box = [x - w / 2, y - 18, x + w / 2, y];
-        const hit = taken.some((o) => !(box[2] < o[0] || box[0] > o[2] || box[3] < o[1] || box[1] > o[3]));
-        const show = z < 1 && (!hit || selected === i) && x > 0 && x < W && y > 0 && y < H;
         b.style.transform = `translate(${Math.round(x - w / 2)}px, ${Math.round(y - 18)}px)`;
-        b.hidden = !show;
-        if (show) taken.push(box);
+        b.hidden = !shown.has(i);
         b.classList.toggle('on', selected === i);
+        b.classList.toggle('hit', Boolean(matches?.has(i)));
+        b.classList.toggle('dim', (matches !== null && !matches.has(i)) || (lit !== null && !lit[i]));
       });
       // Layer ticks go on whichever vertical edge of the case is at the viewer's left.
       const screenX = corners.map(([x, z]) => scene.project({ x, y: 0, z })[0]);

@@ -39,4 +39,12 @@ export const es = Object.freeze({
   noSignals: 'Sin señales',
   consistent: 'Dibujado: {elements} elementos, {units} unidades · coincide con la proyección',
   inconsistent: 'Lo dibujado no coincide con la proyección',
+  search: 'Buscar contenedores',
+  searchPlaceholder: 'Buscar contenedores (nombre o ruta)',
+  filterLabels: 'Etiquetas',
+  filterSeverities: 'Severidades',
+  hideMode: 'Ocultar el resto',
+  hits: '{n} coincidencias',
+  noHits: 'Ningún contenedor coincide',
+  moreHits: '… y {n} más',
 });

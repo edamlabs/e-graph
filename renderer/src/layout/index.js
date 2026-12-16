@@ -34,43 +34,53 @@ export const layout = (projection, config) => {
   const layerY = (r) => (r === 0 ? 0 : L.trunkHeight + L.layerLift + (r - 1) * L.layerHeight);
   const crownR = (r) => L.crownRadius[Math.min(r, L.crownRadius.length - 1)];
   const blobR = (m) => L.blobBase + L.blobPerRoot * Math.sqrt(sizeOf[m]);
-  const maxRank = Math.max(...containers.map((c) => c.rank), 1);
+  const maxRank = containers.reduce((m, c) => Math.max(m, c.rank), 1);
   const unitsOf = groupUnits(projection);
   const children = groupChildren(containers);
   const nodes = containers.map(() => null);
   const unitCenter = units.map(() => null);
   const placements = [];
 
-  const weights = new Map();
-  const weight = (m) => {
-    const known = weights.get(m);
-    if (known !== undefined) return known;
-    const w = Math.sqrt(sizeOf[m] + L.weightBase) + children[m].reduce((s, c) => s + weight(c), 0);
-    weights.set(m, w);
-    return w;
-  };
+  // Subtree weights, children before parents: a pre-order walk from the roots, read backwards. Explicit stack, so depth is bounded by memory, not by the call stack.
+  const weights = containers.map(() => 0);
+  const walk = [];
+  const pending = containers.flatMap((c, i) => (c.treeParent === -1 ? [i] : []));
+  while (pending.length) {
+    const m = pending.pop();
+    walk.push(m);
+    children[m].forEach((c) => pending.push(c));
+  }
+  walk.reduceRight((_, m) => {
+    weights[m] = Math.sqrt(sizeOf[m] + L.weightBase) + children[m].reduce((s, c) => s + weights[c], 0);
+  }, null);
+  const weight = (m) => weights[m];
 
-  // Children share the circle around their parent in proportion to their subtree.
-  const place = (m, a0, a1) => {
-    const kids = children[m].slice().sort((p, q) => weight(q) - weight(p) || (containers[p].name < containers[q].name ? -1 : 1));
-    // Interleave large and small so neighbours differ in size.
-    const seq = [];
-    while (kids.length) {
-      seq.push(kids.shift());
-      if (kids.length) seq.push(kids.pop());
+  // Children share the circle around their parent in proportion to their subtree. A node's placement depends only on its
+  // own seed and its span, so visiting order does not matter: the work list replaces the recursion with identical output.
+  const place = (root, from, to) => {
+    const work = [[root, from, to]];
+    while (work.length) {
+      const [m, a0, a1] = work.pop();
+      const kids = children[m].slice().sort((p, q) => weight(q) - weight(p) || (containers[p].name < containers[q].name ? -1 : 1));
+      // Interleave large and small so neighbours differ in size.
+      const seq = [];
+      while (kids.length) {
+        seq.push(kids.shift());
+        if (kids.length) seq.push(kids.pop());
+      }
+      const total = seq.reduce((s, c) => s + weight(c), 0) || 1;
+      let a = a0;
+      seq.forEach((c, k) => {
+        const span = ((a1 - a0) * weight(c)) / total;
+        const mid = a + span / 2;
+        const r = rand(c * config.seeds.containerMul + config.seeds.containerAdd);
+        const radius = crownR(containers[c].rank) * (L.radiusJitter[0] + L.radiusJitter[1] * r());
+        const y = layerY(containers[c].rank) + L.heightStep[k % 2] + (r() - 0.5) * L.heightJitter;
+        nodes[c] = vec(Math.cos(mid) * radius, y, Math.sin(mid) * radius);
+        work.push([c, a, a + span]);
+        a += span;
+      });
     }
-    const total = seq.reduce((s, c) => s + weight(c), 0) || 1;
-    let a = a0;
-    seq.forEach((c, k) => {
-      const span = ((a1 - a0) * weight(c)) / total;
-      const mid = a + span / 2;
-      const r = rand(c * config.seeds.containerMul + config.seeds.containerAdd);
-      const radius = crownR(containers[c].rank) * (L.radiusJitter[0] + L.radiusJitter[1] * r());
-      const y = layerY(containers[c].rank) + L.heightStep[k % 2] + (r() - 0.5) * L.heightJitter;
-      nodes[c] = vec(Math.cos(mid) * radius, y, Math.sin(mid) * radius);
-      place(c, a, a + span);
-      a += span;
-    });
   };
 
   // A container's units bloom on its node; the trunk's are stacked up the trunk, the largest at the base.

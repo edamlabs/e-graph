@@ -3,7 +3,10 @@
 import { resolveConfig } from './config.js';
 import { createOrbit } from './interaction/camera.js';
 import { el, fmt } from './interaction/dom.js';
+import { compileFilter, labelsOf, particleMask, severitiesOf } from './interaction/filter.js';
+import { createFinder } from './interaction/finder.js';
 import { createLabels } from './interaction/labels.js';
+import { advance, createMotion } from './interaction/motion.js';
 import { createPanel } from './interaction/panel.js';
 import { pickUnit } from './interaction/pick.js';
 import { selectionOf } from './interaction/selection.js';
@@ -18,6 +21,8 @@ import { STYLE, STYLE_ID } from './render/style.js';
 import { resolveTheme } from './themes/index.js';
 
 export { DEFAULT_CONFIG, resolveConfig } from './config.js';
+export { compileFilter, labelsOf, particleMask, severitiesOf } from './interaction/filter.js';
+export { matchContainers } from './interaction/search.js';
 export { layout } from './layout/index.js';
 export { buildParticles } from './particles/index.js';
 export { buildThreads } from './particles/threads.js';
@@ -36,12 +41,14 @@ const themeSpec = (projection, option) => (typeof option === 'string' ? { name: 
 /**
  * Mount a projection in `host`.
  * Options: `theme` (name or partial theme, over `projection.theme`), `locale` ('en' | 'es'), `config` (partial overrides of DEFAULT_CONFIG).
- * Returns `{ setProjection, select, clearSelection, on, resetCamera, dispose }`; `on('select', fn)` hands `{ type, index }` or null.
+ * Returns `{ setProjection, select, clearSelection, setFilter, on, resetCamera, dispose }`; `on('select', fn)` hands `{ type, index }` or null.
+ * `setFilter({ labels, severities, query, mode })` dims (`mode: 'dim'`, default) or hides (`'hide'`) what fails the filter, at draw time only.
+ * Honours `prefers-reduced-motion` live: no growth animation and no idle rotation while it is on.
  */
 export const createRenderer = (host, projection, options = {}) => {
   const config = resolveConfig(options.config);
   const t = translator(options.locale);
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const motion = createMotion(window.matchMedia?.bind(window));
   const handlers = { select: new Set(), expand: new Set() };
   const cleanup = [];
 
@@ -52,6 +59,7 @@ export const createRenderer = (host, projection, options = {}) => {
   const home = el('button', { type: 'button', text: t('resetView') });
   const clear = el('button', { type: 'button', text: t('clearSelection'), disabled: '' });
   const legend = el('div', { class: 'egraph-float egraph-legend' });
+  const find = el('div', { class: 'egraph-find' });
   const body = el('div', { class: 'egraph-body', 'aria-live': 'polite' });
   const root = el(
     'div',
@@ -64,13 +72,17 @@ export const createRenderer = (host, projection, options = {}) => {
       legend,
       el('p', { class: 'egraph-hint', text: t('hint') }),
     ),
-    el('aside', { class: 'egraph-side' }, body),
+    el('aside', { class: 'egraph-side' }, find, body),
   );
   stage.append(labelLayer, tip);
   host.replaceChildren(root);
 
   let live = null;
-  let state = { sel: null, dirty: true, grown: reduced ? 1 : 0, idleSince: performance.now(), frameId: 0, last: 0 };
+  let state = { sel: null, dirty: true, grown: motion.reduced ? 1 : 0, idleSince: performance.now(), frameId: 0, last: 0 };
+  const EMPTY_FILTER = Object.freeze({ labels: [], severities: [], query: '', mode: 'dim' });
+  let filter = EMPTY_FILTER;
+  let finder = null;
+  let compiled = null;
 
   const emit = (type, payload) => handlers[type].forEach((fn) => fn(payload));
 
@@ -88,6 +100,7 @@ export const createRenderer = (host, projection, options = {}) => {
   const teardown = () => {
     live?.scene.dispose();
     live = null;
+    compiled = null;
   };
 
   const applySelection = (sel) => {
@@ -109,6 +122,16 @@ export const createRenderer = (host, projection, options = {}) => {
     state.dirty = true;
   };
 
+  /** Compile the current filter and push it to the cloud, the labels and the match list; no structure is touched. */
+  const applyFilter = () => {
+    if (!live) return;
+    compiled = compileFilter(live.projection, live.names, filter);
+    live.scene.filter(compiled.active ? particleMask(live.built, compiled) : null, filter.mode === 'hide');
+    live.matches = compiled.matches && new Set(compiled.matches);
+    finder?.show(compiled.matches, live.names, live.projection.containers.map((c) => c.path));
+    state.dirty = true;
+  };
+
   const select = (sel) => {
     const size = live && { container: live.projection.containers.length, unit: live.projection.units.length, element: live.projection.elements.length, signal: live.projection.signals.length };
     const valid = Number.isInteger(sel?.index) && sel.index >= 0 && sel.index < (size?.[sel.type] ?? 0);
@@ -127,21 +150,30 @@ export const createRenderer = (host, projection, options = {}) => {
     const consistent = consistency(next, built);
     root.dataset.egraphDrawn = String(built.elementParticle.filter((i) => i >= 0).length);
     root.dataset.egraphConsistent = String(consistent.ok);
-    state = { ...state, sel: null, grown: reduced ? 1 : 0, dirty: true, idleSince: performance.now() };
-    const panel = createPanel({ root: body, projection: next, t, theme, consistent, onSelect: select });
+    state = { ...state, sel: null, grown: motion.reduced ? 1 : 0, dirty: true, idleSince: performance.now() };
+    const names = short(next.containers.map((c) => c.path));
+    const unitNames = short(next.units.map((u) => u.name));
+    filter = EMPTY_FILTER;
+    finder = createFinder({
+      root: find, labels: labelsOf(next), severities: severitiesOf(next), theme, t, maxResults: config.find.maxResults,
+      onChange: (spec) => ((filter = spec), applyFilter()),
+      onPick: (index) => select({ type: 'container', index }),
+    });
+    const panel = createPanel({ root: body, projection: next, unitNames, t, theme, consistent, onSelect: select });
     if (!hasWebgl2()) {
       stage.prepend(el('p', { class: 'egraph-fallback', text: t('noWebgl') }));
       panel.show(null);
       return;
     }
-    const scene = createScene({ stage, built, threadVerts: buildThreads(next, layoutResult, config), theme, config, reduced, ariaLabel: t('canvas') });
+    const scene = createScene({ stage, built, threadVerts: buildThreads(next, layoutResult, config), theme, config, reduced: motion.reduced, ariaLabel: t('canvas') });
     const orbit = createOrbit(scene, config);
     const labels = createLabels({
-      layer: labelLayer, projection: next, layoutResult, scene, t, theme,
+      layer: labelLayer, projection: next, layoutResult, scene, t, theme, config,
       onSelect: (index) => (state.sel?.type === 'container' && state.sel.index === index ? select(null) : select({ type: 'container', index })),
     });
-    live = { projection: next, names: short(next.containers.map((c) => c.path)), layoutResult, built, scene, orbit, labels, panel };
+    live = { projection: next, names, unitNames, layoutResult, built, scene, orbit, labels, panel, matches: null };
     panel.show(null);
+    applyFilter();
     resize();
   };
 
@@ -155,20 +187,19 @@ export const createRenderer = (host, projection, options = {}) => {
   const frame = (now) => {
     if (live && host.isConnected && host.getClientRects().length > 0) {
       const dt = state.last ? Math.min(now - state.last, 100) : 16;
-      if (!reduced) {
-        if (state.grown < 1) {
-          state.grown = Math.min(1, state.grown + dt / config.scene.growMs);
-          live.scene.uniforms.uGrow.value = state.grown * config.scene.growOvershoot;
-          state.dirty = true;
-        }
-        if (now - state.idleSince > config.camera.idleMs) {
-          live.orbit.idle(dt);
-          state.dirty = true;
-        }
+      const step = advance({ reduced: motion.reduced, grown: state.grown, dt, idleFor: now - state.idleSince, config });
+      if (step.grown !== state.grown) {
+        state.grown = step.grown;
+        live.scene.uniforms.uGrow.value = state.grown * config.scene.growOvershoot;
+        state.dirty = true;
+      }
+      if (step.idle) {
+        live.orbit.idle(dt);
+        state.dirty = true;
       }
       if (state.dirty) {
         live.scene.render();
-        live.labels.place(state.sel?.type === 'container' ? state.sel.index : -1);
+        live.labels.place(state.sel?.type === 'container' ? state.sel.index : -1, live.matches, compiled?.active ? compiled.containers : null);
         state.dirty = false;
       }
       state.last = now;
@@ -207,7 +238,11 @@ export const createRenderer = (host, projection, options = {}) => {
     if (u === -1) return;
     const { units, elements } = live.projection;
     const count = elements.filter((x) => x.unit === u).length;
-    tip.replaceChildren(el('b', { text: units[u].name }), `${live.names[units[u].container]} · ${fmt(units[u].size)} ${t('size')} · ${fmt(count)} ${t('elements')}`);
+    tip.replaceChildren(
+      el('b', { text: live.unitNames[u] }),
+      ...(live.unitNames[u] === units[u].name ? [] : [el('span', { text: units[u].name }), el('br')]),
+      `${live.names[units[u].container]} · ${fmt(units[u].size)} ${t('size')} · ${fmt(count)} ${t('elements')}`,
+    );
     tip.style.transform = `translate(${Math.min(e.clientX - r.left + 14, r.width - 300)}px, ${e.clientY - r.top + 14}px)`;
   };
   const onUp = (e) => {
@@ -260,6 +295,15 @@ export const createRenderer = (host, projection, options = {}) => {
     /** Select `{ type: 'container' | 'unit' | 'element' | 'signal', index }`. */
     select,
     clearSelection: () => select(null),
+    /**
+     * Filter what is drawn: `labels` (kinds), `severities`, `query` (container name or path); keys left out keep their value.
+     * What fails dims, or with `mode: 'hide'` vanishes. A new projection resets the filter.
+     */
+    setFilter(spec) {
+      filter = { ...filter, ...spec };
+      finder?.sync(filter);
+      applyFilter();
+    },
     /** Subscribe to 'select' (`{ type, index }` or null) or 'expand' (phase 5); returns the unsubscribe function. */
     on(type, handler) {
       handlers[type].add(handler);
@@ -270,6 +314,7 @@ export const createRenderer = (host, projection, options = {}) => {
       cancelAnimationFrame(state.frameId);
       observer?.disconnect();
       cleanup.forEach((fn) => fn());
+      motion.dispose();
       teardown();
       host.replaceChildren();
     },

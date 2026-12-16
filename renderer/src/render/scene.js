@@ -36,7 +36,7 @@ export const createScene = ({ stage, built, threadVerts, theme, config, reduced,
   stage.prepend(renderer.domElement);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(config.camera.fov, 1, config.camera.near, config.camera.far);
-  const uniforms = { uGrow: { value: reduced ? 1 : 0 }, uScale: { value: 1 }, uDim: { value: 0 } };
+  const uniforms = { uGrow: { value: reduced ? 1 : 0 }, uScale: { value: 1 }, uDim: { value: 0 }, uFilterDim: { value: S.filterDim } };
 
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(built.position, 3));
@@ -47,6 +47,10 @@ export const createScene = ({ stage, built, threadVerts, theme, config, reduced,
   const mark = new Float32Array(built.count).fill(1);
   const markAttr = new THREE.BufferAttribute(mark, 1);
   geometry.setAttribute('aMark', markAttr);
+  // Filter lit-ness per particle (1 = lit): a separate attribute, so a filter never disturbs the selection marks or rebuilds the cloud.
+  const lit = new Float32Array(built.count).fill(1);
+  const litAttr = new THREE.BufferAttribute(lit, 1);
+  geometry.setAttribute('aLit', litAttr);
   const cloudMaterial = new THREE.ShaderMaterial({
     uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexColors: true,
     vertexShader: CLOUD_VERTEX, fragmentShader: CLOUD_FRAGMENT,
@@ -121,6 +125,13 @@ export const createScene = ({ stage, built, threadVerts, theme, config, reduced,
         ringGeometry.getAttribute('position').setXYZ(0, at.x, at.y, at.z);
         ringGeometry.getAttribute('position').needsUpdate = true;
       }
+    },
+    /** Light only the particles whose mask entry is 1 (the rest dim, or vanish with `hide`); a null mask lights everything. */
+    filter(mask, hide = false) {
+      if (mask) lit.set(mask);
+      else lit.fill(1);
+      litAttr.needsUpdate = true;
+      uniforms.uFilterDim.value = hide ? 0 : S.filterDim;
     },
     setTicks: (verts) => setVerts(ticks, verts),
     render: () => renderer.render(scene, camera),

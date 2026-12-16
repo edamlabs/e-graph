@@ -17,6 +17,8 @@ export const STYLE = `
 .egraph-labels { position: absolute; inset: 0; pointer-events: none; }
 .egraph-lbl { position: absolute; left: 0; top: 0; pointer-events: auto; background: rgba(12, 10, 14, .55); border: 0; color: #e9dde2; font: 500 11px var(--eg-mono); padding: 1px 6px; border-radius: 4px; cursor: pointer; white-space: nowrap; }
 .egraph-lbl.core { color: var(--eg-core); font-weight: 600; font-size: 12px; }
+.egraph-lbl.hit { box-shadow: 0 0 0 1px var(--eg-focus); color: var(--eg-ink); }
+.egraph-lbl.dim { opacity: .35; }
 .egraph-lbl.on { background: var(--eg-ink); color: var(--eg-bg); }
 .egraph-lbl[hidden], .egraph-layer[hidden], .egraph-tip[hidden], .egraph-focus[hidden] { display: none; }
 .egraph-layer { position: absolute; left: 0; top: 0; color: rgba(255, 255, 255, .62); font: 11px var(--eg-mono); white-space: nowrap; }
@@ -34,6 +36,18 @@ export const STYLE = `
 .egraph-legend .thread { width: 16px; height: 0; border-radius: 0; border-top: 1px solid var(--eg-core); vertical-align: 3px; }
 .egraph-hint { position: absolute; z-index: 2; right: 18px; top: 18px; max-width: 50%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; margin: 0; color: #71717a; font-size: 11.5px; pointer-events: none; }
 .egraph-side { flex: none; width: 340px; box-sizing: border-box; display: flex; flex-direction: column; border-left: 1px solid #24222e; background: var(--eg-panel); }
+.egraph-find { flex: none; padding: 14px 18px 12px; border-bottom: 1px solid #24222e; }
+.egraph-q { box-sizing: border-box; width: 100%; height: 32px; padding: 0 10px; border: 1px solid #2a2834; border-radius: 9px; background: #1a1823; color: var(--eg-ink); font: 13px var(--eg-mono); }
+.egraph-q::placeholder { color: var(--eg-faint); }
+.egraph-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px; }
+.egraph-chips:empty { display: none; }
+.egraph-chips small { flex-basis: 100%; color: #71717a; font-size: 10.5px; letter-spacing: .04em; }
+.egraph-chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border: 1px solid #2a2834; border-radius: 999px; background: #1a1823; color: #a1a1aa; font-size: 11.5px; cursor: pointer; }
+.egraph-chip i { width: 7px; height: 7px; border-radius: 50%; }
+.egraph-chip[aria-pressed="true"] { border-color: var(--eg-focus); color: var(--eg-ink); background: #262130; }
+.egraph-hits { max-height: 190px; overflow-y: auto; overflow-x: hidden; margin-top: 8px; scrollbar-width: thin; }
+.egraph-hits:empty { display: none; }
+.egraph-hits .egraph-note { margin: 4px 0; }
 .egraph-body { flex: 1; min-height: 0; overflow: auto; padding: 18px; scrollbar-width: thin; }
 .egraph-kick { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0; color: #a1a1aa; font-size: 11.5px; }
 .egraph-kick i, .egraph-rel i { width: 8px; height: 8px; border-radius: 50%; }
