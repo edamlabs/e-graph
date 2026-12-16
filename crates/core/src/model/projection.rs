@@ -1,0 +1,136 @@
+//! `projection/0.1`: the computed structure, the renderer's only input. Internal references are array indices.
+
+use serde::Serialize;
+use serde_json::Value;
+
+use crate::model::graph::Severity;
+use crate::model::number::{Number, Slot};
+
+/// The schema tag this core writes.
+pub const SCHEMA: &str = "projection/0.1";
+
+/// The structure, ready to draw.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Projection {
+    pub schema: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub domain: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    pub strategy: &'static str,
+    pub containers: Vec<Container>,
+    pub units: Vec<Unit>,
+    pub elements: Vec<Element>,
+    pub links: Vec<Link>,
+    pub threads: Vec<Thread>,
+    pub signals: Vec<Signal>,
+    pub stats: Stats,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub theme: Option<Value>,
+}
+
+/// A container: a branch of the drawn tree.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Container {
+    pub id: String,
+    pub name: String,
+    pub label: String,
+    pub path: String,
+    pub depth: usize,
+    pub containment_parent: Slot,
+    pub collapsed: bool,
+    pub tree_parent: Slot,
+    pub root: usize,
+    pub rank: usize,
+    pub layer: usize,
+    pub component: usize,
+    pub in_cycle: bool,
+    pub trunk: bool,
+    pub branch_weight: Number,
+    pub reach: usize,
+    pub fan_in: usize,
+    pub fan_out: usize,
+    pub totals: Totals,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source: Option<Value>,
+}
+
+/// What lies below a container, folded parts included.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Totals {
+    pub containers: usize,
+    pub units: usize,
+    pub elements: usize,
+    pub size: Number,
+    pub worst_severity: Option<Severity>,
+}
+
+/// A unit: a blossom.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Unit {
+    pub id: String,
+    pub name: String,
+    pub label: String,
+    pub container: usize,
+    pub size: Number,
+    pub aggregated: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source: Option<Value>,
+}
+
+/// An element: a bright point inside a unit.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Element {
+    pub id: String,
+    pub name: String,
+    pub label: String,
+    pub unit: usize,
+    pub size: Number,
+    pub signal: Slot,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source: Option<Value>,
+}
+
+/// A relation lifted to units and summed per label.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Link {
+    pub from: usize,
+    pub to: usize,
+    pub label: String,
+    pub weight: Number,
+}
+
+/// An aggregated relation between containers that is not a branch.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Thread {
+    pub from: usize,
+    pub to: usize,
+    pub weight: Number,
+}
+
+/// A graph signal translated to projection indices.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Signal {
+    pub id: String,
+    pub kind: String,
+    pub severity: Severity,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
+    pub containers: Vec<usize>,
+    pub units: Vec<usize>,
+    pub elements: Vec<usize>,
+    pub links: Vec<[usize; 2]>,
+}
+
+/// Global figures of the projection.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Stats {
+    pub ranks: usize,
+    pub has_cycles: bool,
+    pub inside_links: Number,
+    pub branch_links: Number,
+    pub thread_links: Number,
+}

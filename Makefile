@@ -12,7 +12,7 @@ SHELL := bash
 MAKEFLAGS += --no-print-directory
 
 ##### TARGETS #####
-.PHONY: help install fmt lint test oracle convert deny law check build run clean
+.PHONY: help install fmt lint test oracle convert project deny law check build run clean
 
 help:
 	@printf "$(BOLD)$(CYAN)e-graph$(RESET) $(GRAY)· cargo · clippy · cargo-deny · e-law · node · vitest · prek$(RESET)\n\n"
@@ -40,6 +40,10 @@ oracle: ## regenerate the oracle documents under tests/resources/archify
 
 convert: ## regenerate graph.json and view.json of every Archify dataset
 	@node tools/convert/archify.mjs
+
+project: ## regenerate projection.json of every Archify dataset with the release CLI
+	@cargo build -q --release --locked -p egraph-cli
+	@for d in tests/resources/archify/*/; do ./target/release/egraph project --graph $$d/graph.json --view $$d/view.json --out $$d/projection.json; done
 
 deny: ## advisories, licenses, bans, sources
 	@cargo deny check

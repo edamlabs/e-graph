@@ -1,0 +1,171 @@
+//! The validated containment forest: every node's role, parent, depth and path. Building it is validation.
+
+use std::collections::HashMap;
+
+use crate::error::{Code, Error};
+use crate::model::graph::{self, Graph};
+use crate::model::view::{self, Role, View};
+
+/// The graph's nodes indexed, with containment checked against the roles.
+#[derive(Debug)]
+pub(crate) struct Tree {
+    pub index: HashMap<String, usize>,
+    pub role: Vec<Role>,
+    pub parent: Vec<Option<usize>>,
+    pub depth: Vec<usize>,
+    pub path: Vec<String>,
+}
+
+impl Tree {
+    fn build_index(graph: &Graph) -> Result<HashMap<String, usize>, Error> {
+        let mut index = HashMap::with_capacity(graph.nodes.len());
+        graph.nodes.iter().enumerate().try_for_each(|(i, node)| {
+            index.insert(node.id.clone(), i).map_or(Ok(()), |_| {
+                Err(Error::new(Code::DuplicateId, format!("node id `{}` repeats", node.id)))
+            })
+        })?;
+        Ok(index)
+    }
+
+    fn build_roles(graph: &Graph, view: &View) -> Result<Vec<Role>, Error> {
+        graph
+            .nodes
+            .iter()
+            .map(|node| {
+                view.roles.get(&node.label).copied().ok_or_else(|| {
+                    Error::new(
+                        Code::UnknownRole,
+                        format!("label `{}` of node `{}` has no role", node.label, node.id),
+                    )
+                })
+            })
+            .collect()
+    }
+
+    fn build_parents(
+        graph: &Graph,
+        index: &HashMap<String, usize>,
+        role: &[Role],
+    ) -> Result<Vec<Option<usize>>, Error> {
+        graph
+            .nodes
+            .iter()
+            .enumerate()
+            .map(|(i, node)| {
+                let parent = node
+                    .parent
+                    .as_ref()
+                    .map(|id| {
+                        index.get(id).copied().ok_or_else(|| {
+                            Error::new(
+                                Code::UnknownParent,
+                                format!("parent `{id}` of node `{}` does not exist", node.id),
+                            )
+                        })
+                    })
+                    .transpose()?;
+                let allowed = matches!(
+                    (role[i], parent.map(|p| role[p])),
+                    (Role::Container, None | Some(Role::Container))
+                        | (Role::Unit, Some(Role::Container))
+                        | (Role::Element, Some(Role::Unit))
+                );
+                allowed.then_some(parent).ok_or_else(|| {
+                    Error::new(
+                        Code::RoleViolation,
+                        format!("node `{}` cannot sit under its parent by role", node.id),
+                    )
+                })
+            })
+            .collect()
+    }
+
+    /// Depth (containers above) and path of every node, failing on a containment cycle. Each node is walked once.
+    fn build_depths(
+        graph: &Graph,
+        parent: &[Option<usize>],
+        role: &[Role],
+    ) -> Result<(Vec<usize>, Vec<String>), Error> {
+        let n = parent.len();
+        let mut depth = vec![0; n];
+        let mut path = vec![String::new(); n];
+        let mut seen: Vec<Option<usize>> = vec![None; n];
+        (0..n).try_for_each(|start| {
+            let mut chain = Vec::new();
+            let mut at = Some(start);
+            while let Some(node) = at {
+                match seen[node] {
+                    Some(walk) if walk == start => {
+                        return Err(Error::new(
+                            Code::ContainmentCycle,
+                            format!("containment of `{}` loops", graph.nodes[node].id),
+                        ));
+                    }
+                    Some(_) => break,
+                    None => {
+                        seen[node] = Some(start);
+                        chain.push(node);
+                        at = parent[node];
+                    }
+                }
+            }
+            chain.iter().rev().for_each(|&node| {
+                let above = parent[node].filter(|&p| role[p] == Role::Container);
+                depth[node] = parent[node].map_or(0, |p| depth[p] + usize::from(above.is_some()));
+                let name = &graph.nodes[node].name;
+                path[node] = above.map_or_else(|| name.clone(), |p| format!("{}/{name}", path[p]));
+            });
+            Ok(())
+        })?;
+        Ok((depth, path))
+    }
+
+    fn build_references(graph: &Graph, index: &HashMap<String, usize>) -> Result<(), Error> {
+        let missing =
+            |code: Code, owner: &str, id: &str| Error::new(code, format!("{owner} names unknown node `{id}`"));
+        graph.edges.iter().try_for_each(|edge| {
+            [&edge.from, &edge.to]
+                .into_iter()
+                .find(|id| !index.contains_key(id.as_str()))
+                .map_or(Ok(()), |id| Err(missing(Code::UnknownEdgeNode, "an edge", id)))
+        })?;
+        graph.signals.iter().try_for_each(|signal| {
+            signal
+                .nodes
+                .iter()
+                .chain(signal.edges.iter().flatten())
+                .find(|id| !index.contains_key(id.as_str()))
+                .map_or(Ok(()), |id| {
+                    Err(missing(Code::UnknownSignalNode, &format!("signal `{}`", signal.id), id))
+                })
+        })
+    }
+
+    /// The forest of a graph read through a view, or the first contract violation found.
+    pub fn build(graph: &Graph, view: &View) -> Result<Self, Error> {
+        [
+            (graph.schema.as_str(), graph::SCHEMA),
+            (view.schema.as_str(), view::SCHEMA),
+        ]
+        .into_iter()
+        .find(|(found, wanted)| found != wanted)
+        .map_or(Ok(()), |(found, wanted)| {
+            Err(Error::new(
+                Code::UnsupportedSchema,
+                format!("schema `{found}`, expected `{wanted}`"),
+            ))
+        })?;
+        let index = Self::build_index(graph)?;
+        let role = Self::build_roles(graph, view)?;
+        let parent = Self::build_parents(graph, &index, &role)?;
+        let (depth, path) = Self::build_depths(graph, &parent, &role)?;
+        Self::build_references(graph, &index)?;
+        Ok(Self {
+            index,
+            role,
+            parent,
+            depth,
+            path,
+        })
+    }
+}

@@ -1,3 +1,69 @@
 //! egraph core: a graph and its view in, a projection out. Pure: no I/O, no threads, no clock.
 //!
 //! The `dependency-layers` method derives from the Atlas 3D view of Archify (<https://github.com/tt-a1i/archify>).
+
+pub mod error;
+pub mod model;
+
+mod catalog;
+mod emit;
+mod lift;
+mod strategy;
+mod totals;
+mod tree;
+
+use crate::catalog::Catalog;
+use crate::emit::Emit;
+use crate::error::Error;
+use crate::lift::Lift;
+use crate::model::graph::Graph;
+use crate::model::projection::Projection;
+use crate::model::view::{self, Cut, View};
+use crate::strategy::Ground;
+use crate::totals::Census;
+use crate::tree::Tree;
+
+/// Check a graph against its view; the first violation, with its stable code.
+///
+/// # Errors
+/// Any contract violation: schema, duplicate id, unknown parent, containment cycle, label without role, role
+/// violation, edge or signal naming an unknown node.
+pub fn validate(graph: &Graph, view: &View) -> Result<(), Error> {
+    Tree::build(graph, view).map(|_| ())
+}
+
+/// Project a graph through its view and cut.
+///
+/// # Errors
+/// The same violations [`validate`] reports.
+pub fn project(graph: &Graph, view: &View, _cut: &Cut) -> Result<Projection, Error> {
+    let tree = Tree::build(graph, view)?;
+    let relations = match &view.strategy {
+        view::Strategy::DependencyLayers { relations, .. } => Some(relations.as_slice()),
+        view::Strategy::Containment => None,
+    };
+    let catalog = Catalog::build(graph, view, &tree, relations.is_none());
+    let lift = Lift::build(graph, &tree, &catalog, relations);
+    let census = Census::build(graph, view, &tree);
+    let ground = Ground {
+        names: catalog
+            .containers
+            .iter()
+            .map(|&c| graph.nodes[c].name.as_str())
+            .collect(),
+        sizes: catalog.containers.iter().map(|&c| census.size(c)).collect(),
+        edges: &lift.edges,
+        first: &lift.first,
+    };
+    let shape = strategy::of(&view.strategy).run(&ground);
+    let (signals, strongest) = totals::signals(graph, &tree, &catalog);
+    let emit = Emit {
+        graph,
+        view,
+        tree: &tree,
+        catalog: &catalog,
+        census: &census,
+        shape: &shape,
+    };
+    Ok(emit.run(lift, signals, &strongest))
+}

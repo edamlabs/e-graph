@@ -37,3 +37,18 @@
   test in phase 2. P4 is void: Atlas `fanIn` and `fanOut` equal the distinct-neighbour counts on every dataset.
 - **Rejected.** `name` = short label: `explainer/vendor` → `vendor` reorders the containers and breaks every
   index tie-break.
+
+## 2026-12-16 — Branch-growth tie-break: the edge whose first unit link comes first
+
+- **Context.** Parity trap P1. When two candidate branches tie on weight, target `reach`, name and container, the
+  spec breaks the tie with the smaller target index. Archify keeps the target seen first in its Map insertion
+  order: the order in which each module pair first appears in `edges`.
+- **Decision.** Before the target index, a tie goes to the container edge whose first unit link `(from unit, to
+  unit)` comes first in contract order. `buildAtlas` sorts file edges by `(from, to)` file index
+  (`overlay/atlas.mjs:192-196`), and units follow file order, so this is exactly Archify's first-seen pair. It does
+  not depend on input order.
+- **Evidence.** `aivo`: `aivo_agents/api` ties at weight 66 and reach 11 between `logic` (index 5) and `models`
+  (index 7). Archify picks `models`, the spec's rule picks `logic`. With the new tie-break, all five datasets match
+  the oracle on every container. The shuffle property test (256 random graphs) still holds.
+- **Rejected.** Raw input edge order: it breaks shuffle invariance. Keeping the spec's rule: it gives up parity on a
+  real dataset.
