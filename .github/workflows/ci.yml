@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  quality:
+    name: fmt · clippy · test · oracle · deny · law
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@18101caa61cb89118e2ee749786f33c6d1f8a8cb  # v2.90.9
+        with:
+          tool: cargo-deny,wasm-bindgen@0.2.130
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+      - name: Tools
+        run: |
+          npm ci
+          uv tool install e-law==0.12.0
+          echo "$(uv tool dir --bin)" >> "$GITHUB_PATH"
+      - name: Gate
+        run: make check
+
+  integration:
+    name: integration · Playwright
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@18101caa61cb89118e2ee749786f33c6d1f8a8cb  # v2.90.9
+        with:
+          tool: wasm-bindgen@0.2.130
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: Tools
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Integration
+        run: make integration
+        env:
+          CI: "1"

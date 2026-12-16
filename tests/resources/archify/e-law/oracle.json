@@ -1,0 +1,148 @@
+{
+  "dataset": "e-law",
+  "counts": {
+    "modules": 7,
+    "files": 155,
+    "edges": 462,
+    "functions": 1281,
+    "findings": 13
+  },
+  "modules": [
+    {
+      "id": "rust-crates-law-cli-cargo-toml-bin-law",
+      "label": "Cargo.toml#bin:law",
+      "path": "rust:crates/law-cli/Cargo.toml#bin:law"
+    },
+    {
+      "id": "rust-crates-law-config-cargo-toml-lib-law_config",
+      "label": "Cargo.toml#lib:law_config",
+      "path": "rust:crates/law-config/Cargo.toml#lib:law_config"
+    },
+    {
+      "id": "rust-crates-law-engine-cargo-toml-lib-law_engine",
+      "label": "Cargo.toml#lib:law_engine",
+      "path": "rust:crates/law-engine/Cargo.toml#lib:law_engine"
+    },
+    {
+      "id": "rust-crates-law-external-cargo-toml-lib-law_external",
+      "label": "Cargo.toml#lib:law_external",
+      "path": "rust:crates/law-external/Cargo.toml#lib:law_external"
+    },
+    {
+      "id": "rust-crates-law-fix-cargo-toml-lib-law_fix",
+      "label": "Cargo.toml#lib:law_fix",
+      "path": "rust:crates/law-fix/Cargo.toml#lib:law_fix"
+    },
+    {
+      "id": "rust-crates-law-model-cargo-toml-lib-law_model",
+      "label": "Cargo.toml#lib:law_model",
+      "path": "rust:crates/law-model/Cargo.toml#lib:law_model"
+    },
+    {
+      "id": "rust-crates-law-report-cargo-toml-lib-law_report",
+      "label": "Cargo.toml#lib:law_report",
+      "path": "rust:crates/law-report/Cargo.toml#lib:law_report"
+    }
+  ],
+  "trunk": 5,
+  "parent": [
+    2,
+    5,
+    5,
+    2,
+    -1,
+    -1,
+    5
+  ],
+  "rootOf": [
+    5,
+    5,
+    5,
+    5,
+    4,
+    5,
+    5
+  ],
+  "rank": [
+    4,
+    1,
+    2,
+    3,
+    0,
+    0,
+    1
+  ],
+  "layer": [
+    4,
+    1,
+    2,
+    3,
+    0,
+    0,
+    1
+  ],
+  "comp": [
+    5,
+    1,
+    2,
+    4,
+    6,
+    0,
+    3
+  ],
+  "inCycle": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+  ],
+  "reach": [
+    0,
+    3,
+    2,
+    1,
+    0,
+    5,
+    1
+  ],
+  "order": [
+    5,
+    1,
+    2,
+    0,
+    3,
+    6,
+    4
+  ],
+  "insideDeps": 414,
+  "threads": [
+    {
+      "from": 0,
+      "to": 1,
+      "weight": 3
+    },
+    {
+      "from": 0,
+      "to": 6,
+      "weight": 5
+    },
+    {
+      "from": 0,
+      "to": 3,
+      "weight": 3
+    },
+    {
+      "from": 2,
+      "to": 1,
+      "weight": 2
+    },
+    {
+      "from": 3,
+      "to": 1,
+      "weight": 3
+    }
+  ]
+}

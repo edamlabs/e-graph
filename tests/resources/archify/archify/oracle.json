@@ -1,0 +1,342 @@
+{
+  "dataset": "archify",
+  "counts": {
+    "modules": 20,
+    "files": 138,
+    "edges": 387,
+    "functions": 2841,
+    "findings": 318
+  },
+  "modules": [
+    {
+      "id": "bin",
+      "label": "bin",
+      "path": "bin"
+    },
+    {
+      "id": "delta",
+      "label": "delta",
+      "path": "delta"
+    },
+    {
+      "id": "explainer",
+      "label": "explainer",
+      "path": "explainer"
+    },
+    {
+      "id": "explainer-vendor",
+      "label": "vendor",
+      "path": "explainer/vendor"
+    },
+    {
+      "id": "migrations",
+      "label": "migrations",
+      "path": "migrations"
+    },
+    {
+      "id": "modules-code-analysis",
+      "label": "code-analysis",
+      "path": "modules/code-analysis"
+    },
+    {
+      "id": "recipes",
+      "label": "recipes",
+      "path": "recipes"
+    },
+    {
+      "id": "renderers-architecture",
+      "label": "architecture",
+      "path": "renderers/architecture"
+    },
+    {
+      "id": "renderers-class",
+      "label": "class",
+      "path": "renderers/class"
+    },
+    {
+      "id": "renderers-dataflow",
+      "label": "dataflow",
+      "path": "renderers/dataflow"
+    },
+    {
+      "id": "renderers-erd",
+      "label": "erd",
+      "path": "renderers/erd"
+    },
+    {
+      "id": "renderers-explainer",
+      "label": "renderers/explainer",
+      "path": "renderers/explainer"
+    },
+    {
+      "id": "renderers-lifecycle",
+      "label": "lifecycle",
+      "path": "renderers/lifecycle"
+    },
+    {
+      "id": "renderers-sequence",
+      "label": "sequence",
+      "path": "renderers/sequence"
+    },
+    {
+      "id": "renderers-shared",
+      "label": "shared",
+      "path": "renderers/shared"
+    },
+    {
+      "id": "renderers-timeline",
+      "label": "timeline",
+      "path": "renderers/timeline"
+    },
+    {
+      "id": "renderers-tree",
+      "label": "tree",
+      "path": "renderers/tree"
+    },
+    {
+      "id": "renderers-waterfall",
+      "label": "waterfall",
+      "path": "renderers/waterfall"
+    },
+    {
+      "id": "renderers-workflow",
+      "label": "workflow",
+      "path": "renderers/workflow"
+    },
+    {
+      "id": "scripts",
+      "label": "scripts",
+      "path": "scripts"
+    }
+  ],
+  "trunk": 14,
+  "parent": [
+    14,
+    14,
+    14,
+    -1,
+    18,
+    -1,
+    -1,
+    14,
+    14,
+    14,
+    14,
+    14,
+    14,
+    14,
+    -1,
+    14,
+    14,
+    14,
+    14,
+    14
+  ],
+  "rootOf": [
+    14,
+    14,
+    14,
+    3,
+    14,
+    5,
+    6,
+    14,
+    14,
+    14,
+    14,
+    14,
+    14,
+    14,
+    14,
+    14,
+    14,
+    14,
+    14,
+    14
+  ],
+  "rank": [
+    3,
+    1,
+    1,
+    0,
+    2,
+    0,
+    0,
+    1,
+    3,
+    1,
+    2,
+    2,
+    1,
+    1,
+    0,
+    1,
+    1,
+    1,
+    1,
+    2
+  ],
+  "layer": [
+    3,
+    1,
+    1,
+    0,
+    2,
+    0,
+    0,
+    1,
+    3,
+    1,
+    2,
+    2,
+    1,
+    1,
+    0,
+    1,
+    1,
+    1,
+    1,
+    2
+  ],
+  "comp": [
+    6,
+    7,
+    2,
+    0,
+    4,
+    5,
+    8,
+    9,
+    11,
+    12,
+    10,
+    13,
+    14,
+    15,
+    1,
+    16,
+    17,
+    18,
+    3,
+    19
+  ],
+  "inCycle": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+  ],
+  "reach": [
+    0,
+    0,
+    3,
+    4,
+    1,
+    1,
+    0,
+    2,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    16,
+    0,
+    0,
+    0,
+    2,
+    0
+  ],
+  "order": [
+    14,
+    0,
+    9,
+    7,
+    18,
+    2,
+    8,
+    10,
+    12,
+    13,
+    15,
+    17,
+    16,
+    19,
+    11,
+    4,
+    1,
+    3,
+    5,
+    6
+  ],
+  "insideDeps": 219,
+  "threads": [
+    {
+      "from": 0,
+      "to": 2,
+      "weight": 6
+    },
+    {
+      "from": 0,
+      "to": 4,
+      "weight": 1
+    },
+    {
+      "from": 0,
+      "to": 5,
+      "weight": 1
+    },
+    {
+      "from": 2,
+      "to": 3,
+      "weight": 7
+    },
+    {
+      "from": 4,
+      "to": 14,
+      "weight": 1
+    },
+    {
+      "from": 8,
+      "to": 7,
+      "weight": 1
+    },
+    {
+      "from": 8,
+      "to": 10,
+      "weight": 1
+    },
+    {
+      "from": 10,
+      "to": 7,
+      "weight": 1
+    },
+    {
+      "from": 11,
+      "to": 2,
+      "weight": 2
+    },
+    {
+      "from": 19,
+      "to": 2,
+      "weight": 1
+    }
+  ]
+}

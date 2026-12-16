@@ -1,0 +1,88 @@
+# Decisions
+
+## 2026-12-16 — Names, licence, language
+
+- **Context.** The spec carried provisional values (`grafo`, licence open, Spanish docs, one file per decision).
+- **Decision.** Project `egraph`. Crates live in `crates/core`, `crates/cli`, `crates/wasm`, with package names
+  `egraph-core`, `egraph-cli` (binary `egraph`) and `egraph-wasm`. Renderer: `@edamlabs/egraph-renderer`. Licence MIT.
+  Everything in English. Decisions live in this file.
+- **Evidence.** A package cannot be named `core`, because it shadows Rust's built-in `core` crate. crates.io already
+  has `egraph` 0.3.0 and `egraph-core` 6.0.0-rc.5 (egraph-rs), so every crate is `publish = false` until a public name
+  is chosen.
+- **Rejected.** `grafo-*`. Directories carrying the prefix (`crates/egraph-core`): the path already says it.
+
+## 2026-12-16 — The oracle runs Archify's own code; particle buffers are not committed
+
+- **Context.** Phases 2 and 3 measure parity against Archify. A port of its algorithm could not serve as the
+  reference, because it might carry the same mistakes as the core under test.
+- **Decision.** `tools/oracle` vendors `atlas3d.js` byte for byte, with a pinned hash. It slices the file between two
+  of its own lines and runs the slice in `node:vm` against a three.js r128 shim, which was checked against the r128
+  sources. Only the structure (`oracle.json`) and a particle digest (`digest.json`) are committed. The full buffers
+  are regenerated on demand.
+- **Evidence.** The datasets yield 6.5k to 31.8k particles, each with 12 numbers: tens of MB of JSON per commit. The
+  vendored oracle is deterministic, and a test proves it: two runs give the same bytes, and a fresh run matches the
+  committed files.
+- **Rejected.** Rewriting the block (the spec forbids it). Committing the buffers (weight with no signal). A headless
+  browser (more moving parts for the same numbers).
+
+## 2026-12-16 — Archify converter: a container's name is the module path
+
+- **Context.** Parity traps P2 and P3 (`docs/archify-reference.md`). Archify indexes modules by `path`, then `id`.
+  The projection orders containers by `path` (ancestor names joined), then `id`.
+- **Decision.** A converted module is a root container whose `name` is Archify's module path. Its short label goes
+  to `props.label`, which the core ignores. Function ids are `function:<6-digit Atlas index>`, so their final `id`
+  tie-break keeps Archify's order. A function belongs to exactly one signal, the one its `fn[6]` points to: Archify
+  colours a function by that index alone.
+- **Evidence.** The container order then equals Archify's module order on all five datasets, checked by the parity
+  test in phase 2. P4 is void: Atlas `fanIn` and `fanOut` equal the distinct-neighbour counts on every dataset.
+- **Rejected.** `name` = short label: `explainer/vendor` → `vendor` reorders the containers and breaks every
+  index tie-break.
+
+## 2026-12-16 — Branch-growth tie-break: the edge whose first unit link comes first
+
+- **Context.** Parity trap P1. When two candidate branches tie on weight, target `reach`, name and container, the
+  spec breaks the tie with the smaller target index. Archify keeps the target seen first in its Map insertion
+  order: the order in which each module pair first appears in `edges`.
+- **Decision.** Before the target index, a tie goes to the container edge whose first unit link `(from unit, to
+  unit)` comes first in contract order. `buildAtlas` sorts file edges by `(from, to)` file index
+  (`overlay/atlas.mjs:192-196`), and units follow file order, so this is exactly Archify's first-seen pair. It does
+  not depend on input order.
+- **Evidence.** `aivo`: `aivo_agents/api` ties at weight 66 and reach 11 between `logic` (index 5) and `models`
+  (index 7). Archify picks `models`, the spec's rule picks `logic`. With the new tie-break, all five datasets match
+  the oracle on every container. The shuffle property test (256 random graphs) still holds.
+- **Rejected.** Raw input edge order: it breaks shuffle invariance. Keeping the spec's rule: it gives up parity on a
+  real dataset.
+
+## 2026-12-16 — The cut's open and closed lists act on a container's children
+
+- **Context.** `03-CONTRACTS` rule 5 adds explicit lists to open or close containers over depth, without saying what
+  "open" applies to, nor how the lists meet the budgets.
+- **Decision.** `cut.expanded: [X]` shows X's children whatever the depth. `cut.collapsed: [X]` folds X's children
+  into X even when depth would show them. `collapsed` wins over `expanded`. An expanded container under a closed
+  ancestor stays hidden. `containerBudget` lowers depth but never overrides the lists. `maxDepth: 0` acts as 1.
+  An aggregated unit is `<container id>#units`, named `<n> units`, labelled `aggregate`. An id that is not a
+  container is `unknown-cut-node`.
+- **Evidence.** `crates/core/tests/cut.rs` (16 tests; a proptest keeps every total under random cuts). With no
+  limits and an empty cut, the committed projections are byte-identical. Toggling in the renderer is one id moved
+  between the two lists (`renderer/src/collapse/`).
+- **Rejected.** Lists acting on the container itself (opening X would mean showing X): a folded container is already
+  visible, so "open" has to mean its contents. Budgets overriding the lists: a click would then be ignored.
+
+## 2026-12-16 — Past Archify's range, sizes grow by the logarithm and particles have a budget
+
+- **Context.** Archify's formulas grow with the square root of size: blob radius by container lines, unit spread
+  by unit lines, branch thickness by weight. One particle per thing, haze one per 4 lines. They were tuned on real
+  modules. A folded container carries a whole subtree. On a synthetic 2,000-container graph cut to depth 2: a blob of
+  radius 12.3 against 0.8 between layers, and 3.2 M particles against the 500 k target (`09-OPEN-DECISIONS` row 8).
+- **Decision.** Each law keeps its square root up to a knee above every real dataset, then grows by the logarithm:
+  - blob radius: knee 40,000 lines; the largest real container is 20,101.
+  - unit spread: knee 20,000 lines; the largest real unit is 7,323.
+  - branch thickness: knee weight 400; the largest real weight is 186.
+
+  Haze and branch particles each have a budget, 380,000 and 60,000. Past it, every unit or branch thins by the same
+  factor, and each unit keeps at least one speck. All are config values.
+- **Evidence.** The particle parity with the oracle at 1e-5 is unchanged on all five datasets. Synthetic graph:
+  about 485 k particles, a readable tree, 40 FPS on an Intel integrated GPU, i9-14900K, headless Chromium.
+  Screenshots are `egraph-synth-*.png` in `.ergon/scratch/grafo/shots/`.
+- **Rejected.** A hard cap: every folded container would draw the same size and size would carry no information.
+  Shrinking Archify's constants: it breaks parity.

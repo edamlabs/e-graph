@@ -1,0 +1,109 @@
+{
+  "schema": "graph/0.1",
+  "domain": "code",
+  "title": "Minimal example",
+  "nodes": [
+    {
+      "id": "m-app",
+      "label": "Module",
+      "name": "app",
+      "parent": null
+    },
+    {
+      "id": "m-services",
+      "label": "Module",
+      "name": "services",
+      "parent": null
+    },
+    {
+      "id": "m-core",
+      "label": "Module",
+      "name": "core",
+      "parent": null
+    },
+    {
+      "id": "f-main",
+      "label": "File",
+      "name": "app/main.ts",
+      "parent": "m-app",
+      "metrics": {
+        "loc": 40
+      },
+      "source": {
+        "uri": "app/main.ts"
+      }
+    },
+    {
+      "id": "f-user",
+      "label": "File",
+      "name": "services/user.ts",
+      "parent": "m-services",
+      "metrics": {
+        "loc": 120
+      },
+      "source": {
+        "uri": "services/user.ts"
+      }
+    },
+    {
+      "id": "f-db",
+      "label": "File",
+      "name": "core/db.ts",
+      "parent": "m-core",
+      "metrics": {
+        "loc": 200
+      },
+      "source": {
+        "uri": "core/db.ts"
+      }
+    },
+    {
+      "id": "fn-getUser",
+      "label": "Function",
+      "name": "getUser",
+      "parent": "f-user",
+      "metrics": {
+        "complexity": 3,
+        "order": 8
+      }
+    },
+    {
+      "id": "fn-connect",
+      "label": "Function",
+      "name": "connect",
+      "parent": "f-db",
+      "metrics": {
+        "complexity": 14,
+        "order": 12
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "f-main",
+      "to": "f-user",
+      "label": "imports"
+    },
+    {
+      "from": "f-main",
+      "to": "f-db",
+      "label": "imports"
+    },
+    {
+      "from": "f-user",
+      "to": "f-db",
+      "label": "imports"
+    }
+  ],
+  "signals": [
+    {
+      "id": "s1",
+      "kind": "complexity/function",
+      "severity": "warning",
+      "message": "Function too complex",
+      "nodes": [
+        "fn-connect"
+      ]
+    }
+  ]
+}

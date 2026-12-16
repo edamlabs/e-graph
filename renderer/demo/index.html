@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>egraph renderer demo</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #0c0a0e; color: #f4ecef; font: 13px system-ui, sans-serif; }
+      body { display: flex; flex-direction: column; }
+      #egraph-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 12px; border-bottom: 1px solid #24222e; }
+      #egraph-bar button { padding: 4px 10px; border: 1px solid #2e2c38; border-radius: 6px; background: #1a1823; color: inherit; cursor: pointer; }
+      #egraph-bar button[aria-pressed="true"] { border-color: #ff8fb1; }
+      #egraph-bar span { color: #a99ca4; margin-left: auto; }
+      #egraph-host { flex: 1; min-height: 0; }
+    </style>
+  </head>
+  <body>
+    <nav id="egraph-bar" aria-label="datasets"></nav>
+    <div id="egraph-host"></div>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

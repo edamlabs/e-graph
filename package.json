@@ -1,0 +1,25 @@
+{
+  "name": "e-graph",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "renderer"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "oracle": "node tools/oracle/all.mjs",
+    "demo": "vite",
+    "build:demo": "vite build",
+    "predemo": "make wasm synth",
+    "integration": "playwright test -c tests/integration/playwright.config.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "ajv": "^8.20.0",
+    "vite": "8.4.4",
+    "vitest": "5.1.2"
+  }
+}
