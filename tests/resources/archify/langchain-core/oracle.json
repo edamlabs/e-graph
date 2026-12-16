@@ -1,0 +1,810 @@
+{
+  "dataset": "langchain-core",
+  "counts": {
+    "modules": 21,
+    "files": 185,
+    "edges": 784,
+    "functions": 2305,
+    "findings": 125
+  },
+  "modules": [
+    {
+      "id": "langchain_core",
+      "label": "langchain_core",
+      "path": "langchain_core"
+    },
+    {
+      "id": "langchain_core-_api",
+      "label": "_api",
+      "path": "langchain_core/_api"
+    },
+    {
+      "id": "langchain_core-_security",
+      "label": "_security",
+      "path": "langchain_core/_security"
+    },
+    {
+      "id": "langchain_core-callbacks",
+      "label": "callbacks",
+      "path": "langchain_core/callbacks"
+    },
+    {
+      "id": "langchain_core-document_loaders",
+      "label": "document_loaders",
+      "path": "langchain_core/document_loaders"
+    },
+    {
+      "id": "langchain_core-documents",
+      "label": "documents",
+      "path": "langchain_core/documents"
+    },
+    {
+      "id": "langchain_core-embeddings",
+      "label": "embeddings",
+      "path": "langchain_core/embeddings"
+    },
+    {
+      "id": "langchain_core-example_selectors",
+      "label": "example_selectors",
+      "path": "langchain_core/example_selectors"
+    },
+    {
+      "id": "langchain_core-indexing",
+      "label": "indexing",
+      "path": "langchain_core/indexing"
+    },
+    {
+      "id": "langchain_core-language_models",
+      "label": "language_models",
+      "path": "langchain_core/language_models"
+    },
+    {
+      "id": "langchain_core-load",
+      "label": "load",
+      "path": "langchain_core/load"
+    },
+    {
+      "id": "langchain_core-messages",
+      "label": "messages",
+      "path": "langchain_core/messages"
+    },
+    {
+      "id": "langchain_core-output_parsers",
+      "label": "output_parsers",
+      "path": "langchain_core/output_parsers"
+    },
+    {
+      "id": "langchain_core-outputs",
+      "label": "outputs",
+      "path": "langchain_core/outputs"
+    },
+    {
+      "id": "langchain_core-prompts",
+      "label": "prompts",
+      "path": "langchain_core/prompts"
+    },
+    {
+      "id": "langchain_core-runnables",
+      "label": "runnables",
+      "path": "langchain_core/runnables"
+    },
+    {
+      "id": "langchain_core-tools",
+      "label": "tools",
+      "path": "langchain_core/tools"
+    },
+    {
+      "id": "langchain_core-tracers",
+      "label": "tracers",
+      "path": "langchain_core/tracers"
+    },
+    {
+      "id": "langchain_core-utils",
+      "label": "utils",
+      "path": "langchain_core/utils"
+    },
+    {
+      "id": "langchain_core-vectorstores",
+      "label": "vectorstores",
+      "path": "langchain_core/vectorstores"
+    },
+    {
+      "id": "scripts",
+      "label": "scripts",
+      "path": "scripts"
+    }
+  ],
+  "trunk": 0,
+  "parent": [
+    -1,
+    0,
+    -1,
+    0,
+    5,
+    15,
+    15,
+    14,
+    0,
+    0,
+    1,
+    0,
+    0,
+    18,
+    15,
+    3,
+    15,
+    3,
+    0,
+    0,
+    -1
+  ],
+  "rootOf": [
+    0,
+    0,
+    2,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    20
+  ],
+  "rank": [
+    0,
+    1,
+    0,
+    1,
+    4,
+    3,
+    3,
+    4,
+    2,
+    1,
+    2,
+    1,
+    1,
+    2,
+    3,
+    2,
+    3,
+    2,
+    1,
+    1,
+    0
+  ],
+  "layer": [
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    2,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "comp": [
+    0,
+    0,
+    1,
+    0,
+    2,
+    0,
+    0,
+    0,
+    3,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    4
+  ],
+  "inCycle": [
+    true,
+    true,
+    false,
+    true,
+    false,
+    true,
+    true,
+    true,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    false
+  ],
+  "reach": [
+    18,
+    18,
+    0,
+    18,
+    1,
+    18,
+    18,
+    18,
+    0,
+    18,
+    18,
+    18,
+    18,
+    18,
+    18,
+    18,
+    18,
+    18,
+    18,
+    18,
+    0
+  ],
+  "order": [
+    0,
+    9,
+    3,
+    15,
+    14,
+    17,
+    12,
+    16,
+    5,
+    4,
+    8,
+    11,
+    6,
+    7,
+    18,
+    13,
+    19,
+    1,
+    10,
+    2,
+    20
+  ],
+  "insideDeps": 329,
+  "threads": [
+    {
+      "from": 0,
+      "to": 1,
+      "weight": 2
+    },
+    {
+      "from": 0,
+      "to": 10,
+      "weight": 4
+    },
+    {
+      "from": 0,
+      "to": 11,
+      "weight": 4
+    },
+    {
+      "from": 0,
+      "to": 13,
+      "weight": 1
+    },
+    {
+      "from": 0,
+      "to": 15,
+      "weight": 6
+    },
+    {
+      "from": 0,
+      "to": 3,
+      "weight": 2
+    },
+    {
+      "from": 0,
+      "to": 5,
+      "weight": 1
+    },
+    {
+      "from": 0,
+      "to": 18,
+      "weight": 2
+    },
+    {
+      "from": 3,
+      "to": 5,
+      "weight": 2
+    },
+    {
+      "from": 3,
+      "to": 11,
+      "weight": 5
+    },
+    {
+      "from": 3,
+      "to": 13,
+      "weight": 4
+    },
+    {
+      "from": 3,
+      "to": 15,
+      "weight": 4
+    },
+    {
+      "from": 3,
+      "to": 1,
+      "weight": 1
+    },
+    {
+      "from": 3,
+      "to": 18,
+      "weight": 6
+    },
+    {
+      "from": 3,
+      "to": 17,
+      "weight": 7
+    },
+    {
+      "from": 4,
+      "to": 0,
+      "weight": 1
+    },
+    {
+      "from": 4,
+      "to": 15,
+      "weight": 1
+    },
+    {
+      "from": 4,
+      "to": 17,
+      "weight": 2
+    },
+    {
+      "from": 5,
+      "to": 0,
+      "weight": 1
+    },
+    {
+      "from": 5,
+      "to": 10,
+      "weight": 2
+    },
+    {
+      "from": 5,
+      "to": 3,
+      "weight": 1
+    },
+    {
+      "from": 6,
+      "to": 0,
+      "weight": 1
+    },
+    {
+      "from": 7,
+      "to": 0,
+      "weight": 1
+    },
+    {
+      "from": 7,
+      "to": 15,
+      "weight": 1
+    },
+    {
+      "from": 7,
+      "to": 5,
+      "weight": 1
+    },
+    {
+      "from": 7,
+      "to": 6,
+      "weight": 1
+    },
+    {
+      "from": 7,
+      "to": 19,
+      "weight": 1
+    },
+    {
+      "from": 8,
+      "to": 4,
+      "weight": 2
+    },
+    {
+      "from": 8,
+      "to": 5,
+      "weight": 3
+    },
+    {
+      "from": 8,
+      "to": 19,
+      "weight": 1
+    },
+    {
+      "from": 8,
+      "to": 1,
+      "weight": 2
+    },
+    {
+      "from": 8,
+      "to": 15,
+      "weight": 1
+    },
+    {
+      "from": 8,
+      "to": 3,
+      "weight": 1
+    },
+    {
+      "from": 9,
+      "to": 11,
+      "weight": 15
+    },
+    {
+      "from": 9,
+      "to": 13,
+      "weight": 6
+    },
+    {
+      "from": 9,
+      "to": 18,
+      "weight": 11
+    },
+    {
+      "from": 9,
+      "to": 3,
+      "weight": 5
+    },
+    {
+      "from": 9,
+      "to": 15,
+      "weight": 8
+    },
+    {
+      "from": 9,
+      "to": 1,
+      "weight": 2
+    },
+    {
+      "from": 9,
+      "to": 10,
+      "weight": 2
+    },
+    {
+      "from": 9,
+      "to": 12,
+      "weight": 2
+    },
+    {
+      "from": 9,
+      "to": 16,
+      "weight": 1
+    },
+    {
+      "from": 9,
+      "to": 17,
+      "weight": 2
+    },
+    {
+      "from": 10,
+      "to": 0,
+      "weight": 1
+    },
+    {
+      "from": 10,
+      "to": 11,
+      "weight": 1
+    },
+    {
+      "from": 10,
+      "to": 13,
+      "weight": 1
+    },
+    {
+      "from": 11,
+      "to": 18,
+      "weight": 20
+    },
+    {
+      "from": 11,
+      "to": 1,
+      "weight": 2
+    },
+    {
+      "from": 11,
+      "to": 10,
+      "weight": 2
+    },
+    {
+      "from": 11,
+      "to": 14,
+      "weight": 2
+    },
+    {
+      "from": 11,
+      "to": 9,
+      "weight": 3
+    },
+    {
+      "from": 11,
+      "to": 15,
+      "weight": 2
+    },
+    {
+      "from": 11,
+      "to": 16,
+      "weight": 1
+    },
+    {
+      "from": 12,
+      "to": 1,
+      "weight": 1
+    },
+    {
+      "from": 12,
+      "to": 9,
+      "weight": 1
+    },
+    {
+      "from": 12,
+      "to": 11,
+      "weight": 6
+    },
+    {
+      "from": 12,
+      "to": 13,
+      "weight": 6
+    },
+    {
+      "from": 12,
+      "to": 15,
+      "weight": 6
+    },
+    {
+      "from": 12,
+      "to": 18,
+      "weight": 9
+    },
+    {
+      "from": 13,
+      "to": 0,
+      "weight": 1
+    },
+    {
+      "from": 13,
+      "to": 11,
+      "weight": 1
+    },
+    {
+      "from": 13,
+      "to": 10,
+      "weight": 1
+    },
+    {
+      "from": 14,
+      "to": 0,
+      "weight": 7
+    },
+    {
+      "from": 14,
+      "to": 1,
+      "weight": 7
+    },
+    {
+      "from": 14,
+      "to": 5,
+      "weight": 1
+    },
+    {
+      "from": 14,
+      "to": 10,
+      "weight": 3
+    },
+    {
+      "from": 14,
+      "to": 12,
+      "weight": 4
+    },
+    {
+      "from": 14,
+      "to": 18,
+      "weight": 11
+    },
+    {
+      "from": 14,
+      "to": 11,
+      "weight": 4
+    },
+    {
+      "from": 14,
+      "to": 7,
+      "weight": 2
+    },
+    {
+      "from": 14,
+      "to": 9,
+      "weight": 2
+    },
+    {
+      "from": 15,
+      "to": 0,
+      "weight": 2
+    },
+    {
+      "from": 15,
+      "to": 1,
+      "weight": 5
+    },
+    {
+      "from": 15,
+      "to": 10,
+      "weight": 6
+    },
+    {
+      "from": 15,
+      "to": 14,
+      "weight": 2
+    },
+    {
+      "from": 15,
+      "to": 16,
+      "weight": 1
+    },
+    {
+      "from": 15,
+      "to": 17,
+      "weight": 10
+    },
+    {
+      "from": 15,
+      "to": 18,
+      "weight": 23
+    },
+    {
+      "from": 15,
+      "to": 9,
+      "weight": 2
+    },
+    {
+      "from": 15,
+      "to": 11,
+      "weight": 1
+    },
+    {
+      "from": 16,
+      "to": 0,
+      "weight": 2
+    },
+    {
+      "from": 16,
+      "to": 3,
+      "weight": 5
+    },
+    {
+      "from": 16,
+      "to": 11,
+      "weight": 4
+    },
+    {
+      "from": 16,
+      "to": 18,
+      "weight": 11
+    },
+    {
+      "from": 16,
+      "to": 5,
+      "weight": 1
+    },
+    {
+      "from": 16,
+      "to": 14,
+      "weight": 1
+    },
+    {
+      "from": 17,
+      "to": 0,
+      "weight": 4
+    },
+    {
+      "from": 17,
+      "to": 5,
+      "weight": 3
+    },
+    {
+      "from": 17,
+      "to": 11,
+      "weight": 5
+    },
+    {
+      "from": 17,
+      "to": 13,
+      "weight": 5
+    },
+    {
+      "from": 17,
+      "to": 10,
+      "weight": 4
+    },
+    {
+      "from": 17,
+      "to": 18,
+      "weight": 7
+    },
+    {
+      "from": 17,
+      "to": 15,
+      "weight": 7
+    },
+    {
+      "from": 18,
+      "to": 1,
+      "weight": 3
+    },
+    {
+      "from": 18,
+      "to": 11,
+      "weight": 1
+    },
+    {
+      "from": 18,
+      "to": 16,
+      "weight": 2
+    },
+    {
+      "from": 19,
+      "to": 3,
+      "weight": 2
+    },
+    {
+      "from": 19,
+      "to": 5,
+      "weight": 2
+    },
+    {
+      "from": 19,
+      "to": 6,
+      "weight": 2
+    },
+    {
+      "from": 19,
+      "to": 15,
+      "weight": 2
+    },
+    {
+      "from": 19,
+      "to": 10,
+      "weight": 2
+    }
+  ]
+}

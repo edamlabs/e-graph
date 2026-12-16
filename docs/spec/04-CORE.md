@@ -1,0 +1,140 @@
+# Core (Rust)
+
+## Responsibility
+
+Turn a graph and a view into a projection. Nothing more. The core knows no domain and computes no coordinates.
+
+## Projection steps
+
+```
+graph + view + cut
+   1. validate
+   2. apply the cut                -> visible containers, units, elements
+   3. lift and aggregate relations -> links between units, edges between containers
+   4. apply the strategy           -> treeParent, root, rank, layer, component, trunk
+   5. separate branches and threads -> branchWeight, threads
+   6. compute totals and signals   -> totals, signals, elements[].signal
+   7. sort and emit                -> projection
+```
+
+### 1. Validate
+
+Returns an error with a stable code, without `panic`, in these cases:
+
+- Duplicate node identifier.
+- `parent` that does not exist, or containment with a cycle.
+- Node label with no role in the view.
+- Containment that breaks the role rules (see `03-CONTRACTS.md`).
+- Edge or signal naming a node that does not exist.
+- `dependency-layers` strategy with no edge carrying the declared labels: not an error, but flagged in `stats`.
+
+### 2. Apply the cut
+
+Per the rules of `03-CONTRACTS.md`. Without `limits`, everything is visible.
+
+### 3. Lift and aggregate relations
+
+- Each edge is lifted to units: if an endpoint is an element, its unit is used. If an endpoint is a container, the edge produces no `link` but does count towards the aggregation of the next step.
+- Lifted edges with the same endpoints and label are summed into one `link` with its weight.
+- For the strategy, the **container graph** is built: for each `link` whose label is in `strategy.relations` and whose endpoints are in distinct visible containers, its weight is added to the edge `source container → target container`. Those that stay within one container are counted in `stats.insideLinks`.
+
+### 4a. Strategy `dependency-layers`
+
+Reproduces the computation of Archify's Atlas 3D view, generalised. Recall that `A → B` means "A relies on B".
+
+**Reach (`reach`).** For each container, the number of distinct containers that reach it by following the edges, not counting itself.
+
+**Cycle groups.** Strongly connected components of the container graph via `petgraph::algo::tarjan_scc`. A group with more than one member is a cycle.
+
+**Layers.** On the condensed graph (each group as one node), a group's layer is 0 if it has no outgoing edges to other groups and, if it does, 1 plus the largest layer of its targets. All members of a group share the layer. `tarjan_scc` returns the groups in reverse topological order, so a single pass in that order suffices.
+
+**Trunk.** The container with the largest `reach`. Tie-breaks, in this order: largest `fanIn`, largest total size, smallest container index.
+
+**Branch growth.** The tree starts with the trunk. Repeat until there are no candidates:
+
+- Candidate: a container `m` outside the tree with an edge `m → x` to a container `x` already in the tree.
+- Pick the candidate with the largest weight on that edge. Tie-breaks, in this order: largest `reach` of `x`, name of `m` alphabetically smallest, smallest index of `m`, smallest index of `x`.
+- `m` enters the tree with `treeParent = x` and the same root as `x`.
+
+**Forest.** If containers remain outside, pick a new root and repeat the growth from it:
+
+- Preference: remaining containers that have no edges to other remaining containers of a different group.
+- Among them (or among all remaining ones if there are none): largest `reach`, then largest total size, then smallest index.
+- The new root has `treeParent = -1` and is its own root.
+
+**Height level (`rank`).** Assigned in the order in which containers entered the tree:
+
+- Root: 0.
+- Same cycle group as its parent: the parent's `rank` plus 1.
+- Otherwise: the larger of the parent's `rank` plus 1 and the difference between its layer and its root's layer.
+
+**Cycle signals.** If the view asks for them, one signal per group with more than one member, naming its containers.
+
+### 4b. Strategy `containment`
+
+For domains with no ordering relation.
+
+- `treeParent` is `containmentParent`.
+- `rank` and `layer` are `depth`.
+- The trunk is the root container. If there are several roots, the one with the largest total size (tie-break by smallest index); the others are roots of their own tree.
+- `reach` is the number of descendant containers. `fanIn` is the number of direct children and `fanOut` is 1 if it has a parent and 0 otherwise.
+- Each container is its own group; `inCycle` is always false.
+- `branchWeight` is the number of units below.
+- There is no container graph to order by, but `links` between units of different containers are still aggregated as `threads`.
+
+### 5. Branches and threads
+
+- A container's `branchWeight` is the weight of its edge to `treeParent`.
+- Every edge of the container graph that is not `m → treeParent(m)` is a thread.
+- `stats.branchLinks` and `stats.threadLinks` are the sums of the weights of each.
+
+### 6. Totals and signals
+
+- Each container's `totals` includes everything below it in the containment, visible or folded.
+- `worstSeverity` is the highest severity among the signals that name the container or something below it.
+- Each graph signal is translated to projection indices. A folded node is replaced by its visible ancestor.
+- `elements[].signal` is the index of the most severe signal naming that element; on a tie, the one with the smallest index.
+
+### 7. Sort and emit
+
+Per the order in `03-CONTRACTS.md`. Serialisation must be stable: same inputs, same bytes.
+
+## Performance
+
+Archify's branch growth walks every container at each step, which grows with the square of their number. Acceptable for a few hundred, not for tens of thousands.
+
+- Implement the direct version first; it serves as the reference.
+- Then a priority-queue version whose key reproduces the tie-breaks exactly. A property test must check that both give the same result on random graphs, with and without cycles.
+- Provisional target (see `09-OPEN-DECISIONS.md`): project 10,000 containers and 200,000 units in under one second on an ordinary laptop.
+
+## Interface
+
+Library (`egraph-core`), indicative names:
+
+```rust
+pub struct Graph { /* nodes, edges, signals */ }
+pub struct View { /* roles, strategy, metrics, limits, theme */ }
+pub struct Cut { /* expanded, collapsed */ }
+pub struct Projection { /* see contract */ }
+
+pub fn validate(graph: &Graph, view: &View) -> Result<(), Error>;
+pub fn project(graph: &Graph, view: &View, cut: &Cut) -> Result<Projection, Error>;
+```
+
+Strategies are implemented behind an internal `trait` so more can be added without touching the rest. It need not be exposed yet.
+
+Command line (`egraph-cli`, binary `egraph`):
+
+```
+egraph validate --graph graph.json --view view.json
+egraph project  --graph graph.json --view view.json --out projection.json
+```
+
+Errors go to standard error with their code and the process exits with a non-zero status.
+
+## Tests
+
+- **Minimal example.** `tests/resources/contracts/graph.json` and `tests/resources/contracts/view.json` must produce exactly `tests/resources/contracts/projection.json`. This example has been checked against Archify's original code.
+- **Parity.** For each Archify dataset, the values `trunk`, `treeParent`, `root`, `rank`, `layer`, `inCycle` and the list of threads must match the oracle's (see `06-PHASES.md`, phase 0).
+- **Properties.** On random graphs: there is exactly one trunk; `treeParent` forms a forest; a child's `rank` is greater than its parent's; the members of a cycle share `layer`; `insideLinks + branchLinks + threadLinks` equals the total weight of the ordering `links`; the output does not change when the order of input nodes and edges is shuffled.
+- **Validation.** One case per error code.

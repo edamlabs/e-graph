@@ -1,0 +1,76 @@
+{
+  "dataset": "minimal",
+  "counts": {
+    "modules": 3,
+    "files": 3,
+    "edges": 3,
+    "functions": 2,
+    "findings": 1
+  },
+  "modules": [
+    {
+      "id": "m-app",
+      "label": "app",
+      "path": "app"
+    },
+    {
+      "id": "m-core",
+      "label": "core",
+      "path": "core"
+    },
+    {
+      "id": "m-services",
+      "label": "services",
+      "path": "services"
+    }
+  ],
+  "trunk": 1,
+  "parent": [
+    1,
+    -1,
+    1
+  ],
+  "rootOf": [
+    1,
+    1,
+    1
+  ],
+  "rank": [
+    2,
+    0,
+    1
+  ],
+  "layer": [
+    2,
+    0,
+    1
+  ],
+  "comp": [
+    2,
+    0,
+    1
+  ],
+  "inCycle": [
+    false,
+    false,
+    false
+  ],
+  "reach": [
+    0,
+    2,
+    1
+  ],
+  "order": [
+    1,
+    0,
+    2
+  ],
+  "insideDeps": 0,
+  "threads": [
+    {
+      "from": 0,
+      "to": 2,
+      "weight": 1
+    }
+  ]
+}

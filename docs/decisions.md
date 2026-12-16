@@ -1,0 +1,26 @@
+# Decisions
+
+## 2026-12-16 — Names, licence, language
+
+- **Context.** The spec carried provisional values (`grafo`, licence open, Spanish docs, one file per decision).
+- **Decision.** Project `egraph`. Crates live in `crates/core`, `crates/cli`, `crates/wasm`, with package names
+  `egraph-core`, `egraph-cli` (binary `egraph`) and `egraph-wasm`. Renderer: `@edamlabs/egraph-renderer`. Licence MIT.
+  Everything in English. Decisions live in this file.
+- **Evidence.** A package cannot be named `core`, because it shadows Rust's built-in `core` crate. crates.io already
+  has `egraph` 0.3.0 and `egraph-core` 6.0.0-rc.5 (egraph-rs), so every crate is `publish = false` until a public name
+  is chosen.
+- **Rejected.** `grafo-*`. Directories carrying the prefix (`crates/egraph-core`): the path already says it.
+
+## 2026-12-16 — The oracle runs Archify's own code; particle buffers are not committed
+
+- **Context.** Phases 2 and 3 measure parity against Archify. A port of its algorithm could not serve as the
+  reference, because it might carry the same mistakes as the core under test.
+- **Decision.** `tools/oracle` vendors `atlas3d.js` byte for byte, with a pinned hash. It slices the file between two
+  of its own lines and runs the slice in `node:vm` against a three.js r128 shim, which was checked against the r128
+  sources. Only the structure (`oracle.json`) and a particle digest (`digest.json`) are committed. The full buffers
+  are regenerated on demand.
+- **Evidence.** The datasets yield 6.5k to 31.8k particles, each with 12 numbers: tens of MB of JSON per commit. The
+  vendored oracle is deterministic, and a test proves it: two runs give the same bytes, and a fresh run matches the
+  committed files.
+- **Rejected.** Rewriting the block (the spec forbids it). Committing the buffers (weight with no signal). A headless
+  browser (more moving parts for the same numbers).

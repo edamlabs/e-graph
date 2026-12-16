@@ -1,0 +1,81 @@
+# Third-party notices
+
+## Archify — Atlas 3D view (MIT)
+
+Source: <https://github.com/tt-a1i/archify> at commit `694919b8b402137380e97b4f65f0f9ae244cf622`,
+module `archify/modules/code-analysis/` (its own `LICENSE`, MIT).
+
+Used by:
+- `tools/oracle/vendor/atlas3d.js` — `overlay/client/atlas3d.js`, vendored verbatim, never shipped; it runs the oracle.
+- Every renderer file that derives from `atlas3d.js` or `atlas3d.css` carries a header saying so.
+- `crates/core` reimplements the `dependency-layers` method from its description; no code is translated.
+
+```
+MIT License
+
+Copyright (c) 2026 theshyfan
+
+Portions of this software were first developed as a proposed subsystem of
+Archify (https://github.com/tt-a1i/archify, MIT) in pull request #352 and
+include contributions by tt-a1i. See NOTICE.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## Archify repository notice (Apache-2.0)
+
+The datasets under `tests/resources/archify/archify/` and `tests/resources/archify/langchain-core/` come from
+`experiments/atlas-3d/` of the same commit, which carries the repository licence, Apache-2.0
+(<https://www.apache.org/licenses/LICENSE-2.0>). They are test data only. `langchain-core` is Archify's analysis of a
+third-party project: [langchain-ai/langchain](https://github.com/langchain-ai/langchain) `libs/core` at `2775506` (MIT).
+The repository's `NOTICE`, verbatim:
+
+```
+Archify
+Copyright (c) 2026 tt-a1i (Archify)
+Copyright (c) 2025 Cocoon AI
+
+Archify is distributed under the Apache License, Version 2.0 (LICENSE),
+except where a file, package manifest, or third-party notice specifies otherwise.
+The separately versioned DeepSeek Harness adapter remains MIT; its bundled
+Skill retains the license of the immutable source selected in release.json.
+
+Code and contributions received under the MIT License through pre-transition
+commit 82c7e0f089a02a4d514714adf37dc2061682da5f remain available under their
+original terms. Previously published releases keep their existing licenses. The complete historical MIT
+copyright and permission notice is preserved in LICENSE-MIT. This transition
+does not revoke existing MIT grants or assert a new patent grant on behalf
+of historical contributors.
+
+Archify originated from Cocoon-AI/architecture-diagram-generator:
+https://github.com/Cocoon-AI/architecture-diagram-generator
+
+Third-party components retain their own licenses; see THIRD_PARTY_NOTICES.md
+and the license files beside those components. Names and logos do not imply
+official endorsement, and the software license grants no general trademark
+permission.
+
+These software licenses cover Archify's embedded runtime and templates, not
+ownership of a user's authored content, business data, or source repository.
+```
+
+## three.js (MIT)
+
+`tools/oracle/three.mjs` reproduces the r128 formulas of `Vector3`, `Color` and `CubicBezierCurve3`.
+Copyright © 2010-2026 three.js authors, <https://github.com/mrdoob/three.js>, MIT.

@@ -1,0 +1,3 @@
+##### LAW #####
+catalog = ["rust/eager"]
+roots = ["crates"]

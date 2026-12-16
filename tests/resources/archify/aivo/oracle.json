@@ -1,0 +1,328 @@
+{
+  "dataset": "aivo",
+  "counts": {
+    "modules": 12,
+    "files": 332,
+    "edges": 1696,
+    "functions": 1593,
+    "findings": 28
+  },
+  "modules": [
+    {
+      "id": "aivo_agents",
+      "label": "aivo_agents",
+      "path": "aivo_agents"
+    },
+    {
+      "id": "aivo_agents-api",
+      "label": "api",
+      "path": "aivo_agents/api"
+    },
+    {
+      "id": "aivo_agents-cli",
+      "label": "cli",
+      "path": "aivo_agents/cli"
+    },
+    {
+      "id": "aivo_agents-engines",
+      "label": "engines",
+      "path": "aivo_agents/engines"
+    },
+    {
+      "id": "aivo_agents-infra",
+      "label": "infra",
+      "path": "aivo_agents/infra"
+    },
+    {
+      "id": "aivo_agents-logic",
+      "label": "logic",
+      "path": "aivo_agents/logic"
+    },
+    {
+      "id": "aivo_agents-mcp",
+      "label": "mcp",
+      "path": "aivo_agents/mcp"
+    },
+    {
+      "id": "aivo_agents-models",
+      "label": "models",
+      "path": "aivo_agents/models"
+    },
+    {
+      "id": "aivo_agents-ports",
+      "label": "ports",
+      "path": "aivo_agents/ports"
+    },
+    {
+      "id": "aivo_agents-processors",
+      "label": "processors",
+      "path": "aivo_agents/processors"
+    },
+    {
+      "id": "aivo_agents-providers",
+      "label": "providers",
+      "path": "aivo_agents/providers"
+    },
+    {
+      "id": "aivo_agents-systems",
+      "label": "systems",
+      "path": "aivo_agents/systems"
+    }
+  ],
+  "trunk": 7,
+  "parent": [
+    4,
+    7,
+    4,
+    7,
+    7,
+    7,
+    7,
+    -1,
+    7,
+    8,
+    7,
+    7
+  ],
+  "rootOf": [
+    7,
+    7,
+    7,
+    7,
+    7,
+    7,
+    7,
+    7,
+    7,
+    7,
+    7,
+    7
+  ],
+  "rank": [
+    4,
+    2,
+    3,
+    1,
+    1,
+    1,
+    1,
+    0,
+    1,
+    2,
+    1,
+    1
+  ],
+  "layer": [
+    4,
+    2,
+    3,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0
+  ],
+  "comp": [
+    5,
+    3,
+    4,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    2,
+    0
+  ],
+  "inCycle": [
+    false,
+    false,
+    false,
+    true,
+    true,
+    true,
+    false,
+    true,
+    true,
+    true,
+    false,
+    true
+  ],
+  "reach": [
+    0,
+    2,
+    1,
+    11,
+    11,
+    11,
+    3,
+    11,
+    11,
+    11,
+    3,
+    11
+  ],
+  "order": [
+    7,
+    5,
+    1,
+    3,
+    8,
+    10,
+    9,
+    4,
+    2,
+    11,
+    6,
+    0
+  ],
+  "insideDeps": 1101,
+  "threads": [
+    {
+      "from": 0,
+      "to": 2,
+      "weight": 1
+    },
+    {
+      "from": 1,
+      "to": 4,
+      "weight": 26
+    },
+    {
+      "from": 1,
+      "to": 5,
+      "weight": 66
+    },
+    {
+      "from": 1,
+      "to": 6,
+      "weight": 7
+    },
+    {
+      "from": 1,
+      "to": 8,
+      "weight": 9
+    },
+    {
+      "from": 1,
+      "to": 9,
+      "weight": 6
+    },
+    {
+      "from": 1,
+      "to": 3,
+      "weight": 10
+    },
+    {
+      "from": 1,
+      "to": 10,
+      "weight": 14
+    },
+    {
+      "from": 2,
+      "to": 7,
+      "weight": 3
+    },
+    {
+      "from": 2,
+      "to": 9,
+      "weight": 1
+    },
+    {
+      "from": 2,
+      "to": 1,
+      "weight": 2
+    },
+    {
+      "from": 3,
+      "to": 8,
+      "weight": 4
+    },
+    {
+      "from": 3,
+      "to": 4,
+      "weight": 1
+    },
+    {
+      "from": 5,
+      "to": 8,
+      "weight": 19
+    },
+    {
+      "from": 5,
+      "to": 11,
+      "weight": 13
+    },
+    {
+      "from": 5,
+      "to": 4,
+      "weight": 7
+    },
+    {
+      "from": 6,
+      "to": 5,
+      "weight": 2
+    },
+    {
+      "from": 6,
+      "to": 4,
+      "weight": 1
+    },
+    {
+      "from": 6,
+      "to": 8,
+      "weight": 1
+    },
+    {
+      "from": 7,
+      "to": 5,
+      "weight": 12
+    },
+    {
+      "from": 7,
+      "to": 9,
+      "weight": 5
+    },
+    {
+      "from": 7,
+      "to": 3,
+      "weight": 9
+    },
+    {
+      "from": 7,
+      "to": 4,
+      "weight": 1
+    },
+    {
+      "from": 7,
+      "to": 8,
+      "weight": 8
+    },
+    {
+      "from": 9,
+      "to": 7,
+      "weight": 7
+    },
+    {
+      "from": 9,
+      "to": 4,
+      "weight": 1
+    },
+    {
+      "from": 10,
+      "to": 4,
+      "weight": 6
+    },
+    {
+      "from": 10,
+      "to": 8,
+      "weight": 12
+    }
+  ]
+}

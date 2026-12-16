@@ -1,0 +1,14 @@
+{
+  "name": "e-graph",
+  "private": true,
+  "type": "module",
+  "workspaces": ["renderer"],
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "test": "vitest run",
+    "oracle": "node tools/oracle/all.mjs"
+  },
+  "devDependencies": {
+    "vitest": "5.1.2"
+  }
+}

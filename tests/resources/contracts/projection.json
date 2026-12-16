@@ -1,0 +1,193 @@
+{
+  "schema": "projection/0.1",
+  "domain": "code",
+  "title": "Minimal example",
+  "strategy": "dependency-layers",
+  "containers": [
+    {
+      "id": "m-app",
+      "name": "app",
+      "label": "Module",
+      "path": "app",
+      "depth": 0,
+      "containmentParent": -1,
+      "collapsed": false,
+      "treeParent": 1,
+      "root": 1,
+      "rank": 2,
+      "layer": 2,
+      "component": 2,
+      "inCycle": false,
+      "trunk": false,
+      "branchWeight": 1,
+      "reach": 0,
+      "fanIn": 0,
+      "fanOut": 2,
+      "totals": {
+        "containers": 0,
+        "units": 1,
+        "elements": 0,
+        "size": 40,
+        "worstSeverity": null
+      }
+    },
+    {
+      "id": "m-core",
+      "name": "core",
+      "label": "Module",
+      "path": "core",
+      "depth": 0,
+      "containmentParent": -1,
+      "collapsed": false,
+      "treeParent": -1,
+      "root": 1,
+      "rank": 0,
+      "layer": 0,
+      "component": 0,
+      "inCycle": false,
+      "trunk": true,
+      "branchWeight": 0,
+      "reach": 2,
+      "fanIn": 2,
+      "fanOut": 0,
+      "totals": {
+        "containers": 0,
+        "units": 1,
+        "elements": 1,
+        "size": 200,
+        "worstSeverity": "warning"
+      }
+    },
+    {
+      "id": "m-services",
+      "name": "services",
+      "label": "Module",
+      "path": "services",
+      "depth": 0,
+      "containmentParent": -1,
+      "collapsed": false,
+      "treeParent": 1,
+      "root": 1,
+      "rank": 1,
+      "layer": 1,
+      "component": 1,
+      "inCycle": false,
+      "trunk": false,
+      "branchWeight": 1,
+      "reach": 1,
+      "fanIn": 1,
+      "fanOut": 1,
+      "totals": {
+        "containers": 0,
+        "units": 1,
+        "elements": 1,
+        "size": 120,
+        "worstSeverity": null
+      }
+    }
+  ],
+  "units": [
+    {
+      "id": "f-main",
+      "name": "app/main.ts",
+      "label": "File",
+      "container": 0,
+      "size": 40,
+      "aggregated": false,
+      "source": {
+        "uri": "app/main.ts"
+      }
+    },
+    {
+      "id": "f-db",
+      "name": "core/db.ts",
+      "label": "File",
+      "container": 1,
+      "size": 200,
+      "aggregated": false,
+      "source": {
+        "uri": "core/db.ts"
+      }
+    },
+    {
+      "id": "f-user",
+      "name": "services/user.ts",
+      "label": "File",
+      "container": 2,
+      "size": 120,
+      "aggregated": false,
+      "source": {
+        "uri": "services/user.ts"
+      }
+    }
+  ],
+  "elements": [
+    {
+      "id": "fn-connect",
+      "name": "connect",
+      "label": "Function",
+      "unit": 1,
+      "size": 14,
+      "signal": 0
+    },
+    {
+      "id": "fn-getUser",
+      "name": "getUser",
+      "label": "Function",
+      "unit": 2,
+      "size": 3,
+      "signal": -1
+    }
+  ],
+  "links": [
+    {
+      "from": 0,
+      "to": 1,
+      "label": "imports",
+      "weight": 1
+    },
+    {
+      "from": 0,
+      "to": 2,
+      "label": "imports",
+      "weight": 1
+    },
+    {
+      "from": 2,
+      "to": 1,
+      "label": "imports",
+      "weight": 1
+    }
+  ],
+  "threads": [
+    {
+      "from": 0,
+      "to": 2,
+      "weight": 1
+    }
+  ],
+  "signals": [
+    {
+      "id": "s1",
+      "kind": "complexity/function",
+      "severity": "warning",
+      "message": "Function too complex",
+      "containers": [],
+      "units": [],
+      "elements": [
+        0
+      ],
+      "links": []
+    }
+  ],
+  "stats": {
+    "ranks": 3,
+    "hasCycles": false,
+    "insideLinks": 0,
+    "branchLinks": 2,
+    "threadLinks": 1
+  },
+  "theme": {
+    "name": "blossom"
+  }
+}

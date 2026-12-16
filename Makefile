@@ -1,0 +1,59 @@
+##### CONFIG #####
+ARGS = $(wordlist 2,$(words $(MAKECMDGOALS)),$(MAKECMDGOALS))
+
+RESET := \033[0m
+BOLD  := \033[1m
+GREEN := \033[0;32m
+CYAN  := \033[0;36m
+GRAY  := \033[0;90m
+
+SHELL := bash
+.DEFAULT_GOAL := help
+MAKEFLAGS += --no-print-directory
+
+##### TARGETS #####
+.PHONY: help install fmt lint test oracle deny law check build run clean
+
+help:
+	@printf "$(BOLD)$(CYAN)e-graph$(RESET) $(GRAY)· cargo · clippy · cargo-deny · e-law · node · vitest · prek$(RESET)\n\n"
+	@awk 'BEGIN{FS=":.*##"} /^[a-z][a-zA-Z0-9_-]*:.*##/{printf "  $(GREEN)%-10s$(RESET) $(GRAY)%s$(RESET)\n",$$1,$$2}' $(MAKEFILE_LIST)
+
+install: ## toolchain, cargo-deny, node packages and the git hooks
+	@rustup show active-toolchain >/dev/null
+	@command -v cargo-deny >/dev/null || cargo install --locked cargo-deny
+	@npm ci
+	@prek install
+
+fmt: ## format every Rust file
+	@cargo fmt --all
+
+lint: ## rustfmt check and clippy with the house lints
+	@cargo fmt --all -- --check
+	@cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+
+test: ## every test: Rust workspace, then the oracle and the renderer (vitest)
+	@cargo test --workspace --all-targets --all-features --locked --no-fail-fast $(ARGS)
+	@npx vitest run
+
+oracle: ## regenerate the oracle documents under tests/resources/archify
+	@node tools/oracle/all.mjs
+
+deny: ## advisories, licenses, bans, sources
+	@cargo deny check
+
+law: ## e-law on the crates (rust/eager)
+	@law check
+
+check: lint test deny law ## the full gate, as CI runs it
+
+build: ## release build
+	@cargo build --release --locked
+
+run: ## run the binary: make run -- <args>
+	@cargo run --release -p egraph-cli -- $(ARGS)
+
+clean: ## remove build artifacts
+	@cargo clean
+
+%:
+	@:

@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "view.schema.json",
+  "title": "View 0.1",
+  "type": "object",
+  "required": [
+    "schema",
+    "roles",
+    "strategy"
+  ],
+  "properties": {
+    "schema": {
+      "const": "view/0.1"
+    },
+    "roles": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "enum": [
+          "container",
+          "unit",
+          "element"
+        ]
+      }
+    },
+    "strategy": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "relations"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "dependency-layers"
+            },
+            "relations": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 1
+            },
+            "emitCycleSignals": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "containment"
+            }
+          }
+        }
+      ]
+    },
+    "metrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "unitSize": {
+          "type": "string"
+        },
+        "elementSize": {
+          "type": "string"
+        },
+        "elementOrder": {
+          "type": "string"
+        }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "maxDepth": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "containerBudget": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "unitBudget": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "theme": {
+      "type": "object"
+    }
+  },
+  "additionalProperties": false
+}
