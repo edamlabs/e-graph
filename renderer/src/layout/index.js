@@ -33,7 +33,13 @@ export const layout = (projection, config) => {
   const sizeOf = containers.map((c) => c.totals.size);
   const layerY = (r) => (r === 0 ? 0 : L.trunkHeight + L.layerLift + (r - 1) * L.layerHeight);
   const crownR = (r) => L.crownRadius[Math.min(r, L.crownRadius.length - 1)];
-  const blobR = (m) => L.blobBase + L.blobPerRoot * Math.sqrt(sizeOf[m]);
+  // Archify's square-root law holds up to the knee, above every real module it was tuned on; past it a folded
+  // container holding a whole subtree grows by the logarithm, so it never swallows the layer spacing.
+  const blobR = (m) =>
+    L.blobBase + L.blobPerRoot * Math.sqrt(Math.min(sizeOf[m], L.blobKnee)) + (sizeOf[m] > L.blobKnee ? L.blobTail * Math.log(sizeOf[m] / L.blobKnee) : 0);
+  // A unit's square root, the same up to the knee (above every real file) and logarithmic past it: an aggregated
+  // unit standing for thousands keeps a readable spread.
+  const rootOf = (size) => Math.sqrt(Math.min(size, L.unitKnee)) * (1 + (size > L.unitKnee ? L.unitTail * Math.log(size / L.unitKnee) : 0));
   const maxRank = containers.reduce((m, c) => Math.max(m, c.rank), 1);
   const unitsOf = groupUnits(projection);
   const children = groupChildren(containers);
@@ -110,7 +116,7 @@ export const layout = (projection, config) => {
       const y = T.floor + ((k + 0.5) / stacked.length) * (L.trunkHeight - T.margin);
       const a = k * T.spiral;
       const rr = trunkRadius(y) * T.radiusShare;
-      bloom(u, trunk, vec(Math.cos(a) * rr, y, Math.sin(a) * rr), T.spreadBase + T.spreadPerRoot * Math.sqrt(units[u].size));
+      bloom(u, trunk, vec(Math.cos(a) * rr, y, Math.sin(a) * rr), T.spreadBase + T.spreadPerRoot * rootOf(units[u].size));
     });
   }
 
@@ -127,7 +133,7 @@ export const layout = (projection, config) => {
       const th = k * C.spiral;
       const d = n === 1 ? 0 : R * C.reach * Math.cbrt((k + 1) / n);
       const center = vec(nodes[m].x + d * Math.sin(phi) * Math.cos(th), nodes[m].y + d * Math.cos(phi) * C.squash, nodes[m].z + d * Math.sin(phi) * Math.sin(th));
-      bloom(u, m, center, C.spreadBase + C.spreadPerRoot * Math.sqrt(units[u].size));
+      bloom(u, m, center, C.spreadBase + C.spreadPerRoot * rootOf(units[u].size));
     });
   });
 

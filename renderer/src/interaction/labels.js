@@ -12,7 +12,7 @@ export const createLabels = ({ layer, projection, layoutResult, scene, t, theme,
   const names = short(containers.map((c) => c.path));
   const baseLayer = containers[trunk]?.layer ?? 0;
   const buttons = containers.map((c, i) => {
-    const b = el('button', { type: 'button', class: `egraph-lbl${i === trunk ? ' core' : ''}`, text: names[i] });
+    const b = el('button', { type: 'button', class: `egraph-lbl${i === trunk ? ' core' : ''}${c.collapsed ? ' folded' : ''}`, text: c.collapsed ? `${names[i]} +` : names[i] });
     const color = theme.labels[c.label]?.color;
     if (color) b.style.color = color;
     b.addEventListener('click', () => onSelect(i));

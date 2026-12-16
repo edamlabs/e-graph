@@ -31,3 +31,4 @@ node_modules/
 
 # wasm-bindgen output (make wasm)
 /renderer/src/core/pkg/
+/renderer/demo/data/

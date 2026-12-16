@@ -40,6 +40,10 @@ export const buildParticles = (projection, layoutResult, theme, config) => {
     aElement.push(element);
   };
 
+  // Haze is one speck per few lines; past the budget every unit thins by the same factor and keeps at least one.
+  const hazeWanted = units.reduce((sum, u) => sum + Math.max(1, Math.ceil(u.size * theme.hazePerSize)), 0);
+  const hazeRate = theme.hazePerSize * Math.min(1, P.hazeMax / Math.max(1, hazeWanted));
+
   const blossom = ({ unit, container, center, spread }) => {
     const r = rand(unit * config.seeds.unitMul + config.seeds.unitAdd);
     const E = P.element, H = P.haze;
@@ -60,7 +64,7 @@ export const buildParticles = (projection, layoutResult, theme, config) => {
       );
     });
     // At least one speck, so an empty unit is still in the model.
-    const n = Math.max(1, Math.ceil(units[unit].size * theme.hazePerSize));
+    const n = Math.max(1, Math.ceil(units[unit].size * hazeRate));
     Array.from({ length: n }, () => {
       const x = center.x + gauss(r) * spread * H.scatter;
       const y = center.y + gauss(r) * spread * H.scatter;
@@ -86,6 +90,12 @@ export const buildParticles = (projection, layoutResult, theme, config) => {
 
   // Branches: a stream of particles from the parent to each container, thicker for more weight.
   const G = P.branch;
+  // Weight drives a stream's thickness by its square root up to the knee (above every real branch), then by the
+  // logarithm; and its particle count, thinned past the budget by one factor for every branch.
+  const rootOf = (w) => Math.sqrt(Math.min(w, P.weightKnee)) * (1 + (w > P.weightKnee ? 0.5 * Math.log(w / P.weightKnee) : 0));
+  const streams = containers.filter((c, m) => c.treeParent !== -1 && nodes[m] && nodes[c.treeParent]);
+  const wanted = streams.reduce((sum, c) => sum + G.base + G.perWeight * c.branchWeight, 0);
+  const thin = Math.min(1, P.branchMax / Math.max(1, wanted));
   containers.forEach((c, m) => {
     if (c.treeParent === -1 || !nodes[m] || !nodes[c.treeParent]) return;
     const to = nodes[m];
@@ -96,8 +106,8 @@ export const buildParticles = (projection, layoutResult, theme, config) => {
     const ctrl2 = { x: to.x - ox * G.ctrlB[0], y: to.y - G.ctrlB[1], z: to.z - oz * G.ctrlB[0] };
     const w = c.branchWeight;
     const r = rand(m * config.seeds.branchMul);
-    const thick = G.thick[0] + G.thick[1] * Math.sqrt(w);
-    Array.from({ length: G.base + G.perWeight * w }, () => {
+    const thick = G.thick[0] + G.thick[1] * rootOf(w);
+    Array.from({ length: thin === 1 ? G.base + G.perWeight * w : Math.max(1, Math.floor((G.base + G.perWeight * w) * thin)) }, () => {
       const t = r();
       const p = cubic(t, from, ctrl1, ctrl2, to);
       const taper = thick * (1 - G.taper * t);

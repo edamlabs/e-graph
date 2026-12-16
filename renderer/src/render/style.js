@@ -19,6 +19,8 @@ export const STYLE = `
 .egraph-lbl.core { color: var(--eg-core); font-weight: 600; font-size: 12px; }
 .egraph-lbl.hit { box-shadow: 0 0 0 1px var(--eg-focus); color: var(--eg-ink); }
 .egraph-lbl.dim { opacity: .35; }
+.egraph-lbl.folded { border: 1px dashed currentColor; }
+.egraph-fold { margin: 6px 0 10px; background: transparent; color: var(--eg-ink); border: 1px solid var(--eg-focus); border-radius: 6px; padding: 3px 10px; font: inherit; cursor: pointer; }
 .egraph-lbl.on { background: var(--eg-ink); color: var(--eg-bg); }
 .egraph-lbl[hidden], .egraph-layer[hidden], .egraph-tip[hidden], .egraph-focus[hidden] { display: none; }
 .egraph-layer { position: absolute; left: 0; top: 0; color: rgba(255, 255, 255, .62); font: 11px var(--eg-mono); white-space: nowrap; }

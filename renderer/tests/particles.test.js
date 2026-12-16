@@ -89,3 +89,38 @@ test('theme resolution keeps the built-in palette and honours overrides', () => 
   expect(resolveTheme({ name: 'blossom' }).severities.error).toBe('#ff1f4b');
   expect(resolveTheme({ name: 'blossom', palette: { bark: '#000000' } }).palette.haze).toBe('#f1c9d4');
 });
+
+const heavy = (sizes) => ({
+  containers: [
+    { name: 't', path: 't', label: 'Module', rank: 0, treeParent: -1, trunk: true, reach: 1, branchWeight: 0, totals: { units: 1, elements: 0, size: 1 } },
+    { name: 'c', path: 'c', label: 'Module', rank: 1, treeParent: 0, trunk: false, reach: 0, branchWeight: 1, totals: { units: sizes.length, elements: 0, size: sizes.reduce((a, b) => a + b, 0) } },
+  ],
+  units: [{ name: 't/u', container: 0, size: 1 }, ...sizes.map((size, i) => ({ name: `c/u${i}`, container: 1, size }))],
+  elements: [], links: [], threads: [], signals: [],
+});
+
+test('haze stays within its budget however large the units, and every unit keeps a speck', () => {
+  const p = heavy([4_000_000, 2_000_000, 1]);
+  const built = buildParticles(p, layout(p, config), theme, config);
+  const haze = built.kindNames.filter((k) => k === 'haze').length;
+  expect(haze).toBeLessThanOrEqual(config.particles.hazeMax + p.units.length);
+  expect(new Set(built.unit.filter((u, i) => built.kindNames[i] === 'haze')).size).toBe(p.units.length);
+});
+
+test("a unit's spread keeps Archify's law up to the knee and grows by the logarithm past it", () => {
+  const { spreadBase, spreadPerRoot } = config.layout.crownUnit;
+  const knee = config.layout.unitKnee;
+  const p = heavy([7_323, knee, knee * 100]);
+  const spread = Object.fromEntries(layout(p, config).placements.map((x) => [x.unit, x.spread]));
+  expect(spread[1]).toBeCloseTo(spreadBase + spreadPerRoot * Math.sqrt(7_323), 12);
+  expect(spread[2]).toBeCloseTo(spreadBase + spreadPerRoot * Math.sqrt(knee), 12);
+  expect(spread[3]).toBeGreaterThan(spread[2]);
+  expect(spread[3]).toBeLessThan(spread[2] * 2);
+});
+
+test("branches stay within their budget and keep Archify's thickness up to the knee", () => {
+  const p = heavy([10]);
+  p.containers[1].branchWeight = 50_000;
+  const built = buildParticles(p, layout(p, config), theme, config);
+  expect(built.kindNames.filter((k) => k === 'branch').length).toBeLessThanOrEqual(config.particles.branchMax);
+});

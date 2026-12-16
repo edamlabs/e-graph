@@ -52,3 +52,37 @@
   the oracle on every container. The shuffle property test (256 random graphs) still holds.
 - **Rejected.** Raw input edge order: it breaks shuffle invariance. Keeping the spec's rule: it gives up parity on a
   real dataset.
+
+## 2026-12-16 — The cut's open and closed lists act on a container's children
+
+- **Context.** `03-CONTRACTS` rule 5 adds explicit lists to open or close containers over depth, without saying what
+  "open" applies to, nor how the lists meet the budgets.
+- **Decision.** `cut.expanded: [X]` shows X's children whatever the depth. `cut.collapsed: [X]` folds X's children
+  into X even when depth would show them. `collapsed` wins over `expanded`. An expanded container under a closed
+  ancestor stays hidden. `containerBudget` lowers depth but never overrides the lists. `maxDepth: 0` acts as 1.
+  An aggregated unit is `<container id>#units`, named `<n> units`, labelled `aggregate`. An id that is not a
+  container is `unknown-cut-node`.
+- **Evidence.** `crates/core/tests/cut.rs` (16 tests; a proptest keeps every total under random cuts). With no
+  limits and an empty cut, the committed projections are byte-identical. Toggling in the renderer is one id moved
+  between the two lists (`renderer/src/collapse/`).
+- **Rejected.** Lists acting on the container itself (opening X would mean showing X): a folded container is already
+  visible, so "open" has to mean its contents. Budgets overriding the lists: a click would then be ignored.
+
+## 2026-12-16 — Past Archify's range, sizes grow by the logarithm and particles have a budget
+
+- **Context.** Archify's formulas grow with the square root of size: blob radius by container lines, unit spread
+  by unit lines, branch thickness by weight. One particle per thing, haze one per 4 lines. They were tuned on real
+  modules. A folded container carries a whole subtree. On a synthetic 2,000-container graph cut to depth 2: a blob of
+  radius 12.3 against 0.8 between layers, and 3.2 M particles against the 500 k target (`09-OPEN-DECISIONS` row 8).
+- **Decision.** Each law keeps its square root up to a knee above every real dataset, then grows by the logarithm:
+  - blob radius: knee 40,000 lines; the largest real container is 20,101.
+  - unit spread: knee 20,000 lines; the largest real unit is 7,323.
+  - branch thickness: knee weight 400; the largest real weight is 186.
+
+  Haze and branch particles each have a budget, 380,000 and 60,000. Past it, every unit or branch thins by the same
+  factor, and each unit keeps at least one speck. All are config values.
+- **Evidence.** The particle parity with the oracle at 1e-5 is unchanged on all five datasets. Synthetic graph:
+  about 485 k particles, a readable tree, 40 FPS on an Intel integrated GPU, i9-14900K, headless Chromium.
+  Screenshots are `egraph-synth-*.png` in `.ergon/scratch/grafo/shots/`.
+- **Rejected.** A hard cap: every folded container would draw the same size and size would carry no information.
+  Shrinking Archify's constants: it breaks parity.

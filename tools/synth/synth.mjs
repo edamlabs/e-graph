@@ -13,6 +13,7 @@ export const DEFAULTS = Object.freeze({
   signals: 10,
   levels: 5,
   roots: 8,
+  back: 0.01,
 });
 
 export const VIEW = Object.freeze({
@@ -23,7 +24,6 @@ export const VIEW = Object.freeze({
   theme: { name: 'blossom' },
 });
 
-const BACK_EDGE = 0.01;
 const SEVERITIES = Object.freeze(['info', 'warning', 'error']);
 
 /** mulberry32: 32-bit state, uniform in [0, 1). */
@@ -86,7 +86,7 @@ export const graph = (params) => {
   const edges = Array.from({ length: units.length > 1 ? p.edges : 0 }, () => {
     const [a, b] = [pick(units.length, next), pick(units.length, next)];
     const [from, to] = units[a].owner >= units[b].owner ? [a, b] : [b, a];
-    const flip = next() < BACK_EDGE;
+    const flip = next() < p.back;
     return {
       from: units[flip ? to : from].node.id,
       to: units[flip ? from : to].node.id,

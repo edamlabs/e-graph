@@ -2,6 +2,8 @@ export const en = Object.freeze({
   resetView: 'Reset view',
   clearSelection: 'Clear selection',
   close: 'Close',
+  unfold: 'Unfold contents',
+  fold: 'Fold contents',
   legendPlain: 'element, no signal',
   legendInfo: 'info signal',
   legendWarning: 'warning signal',

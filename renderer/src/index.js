@@ -23,6 +23,7 @@ import { resolveTheme } from './themes/index.js';
 export { DEFAULT_CONFIG, resolveConfig } from './config.js';
 export { compileFilter, labelsOf, particleMask, severitiesOf } from './interaction/filter.js';
 export { matchContainers } from './interaction/search.js';
+export { EMPTY_CUT, explore, foldable, toggle } from './collapse/index.js';
 export { layout } from './layout/index.js';
 export { buildParticles } from './particles/index.js';
 export { buildThreads } from './particles/threads.js';
@@ -159,7 +160,7 @@ export const createRenderer = (host, projection, options = {}) => {
       onChange: (spec) => ((filter = spec), applyFilter()),
       onPick: (index) => select({ type: 'container', index }),
     });
-    const panel = createPanel({ root: body, projection: next, unitNames, t, theme, consistent, onSelect: select });
+    const panel = createPanel({ root: body, projection: next, unitNames, t, theme, consistent, onSelect: select, onFold: (index) => emit('expand', { index, id: next.containers[index].id, open: next.containers[index].collapsed }) });
     if (!hasWebgl2()) {
       stage.prepend(el('p', { class: 'egraph-fallback', text: t('noWebgl') }));
       panel.show(null);

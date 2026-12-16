@@ -12,7 +12,8 @@
     "test": "vitest run",
     "oracle": "node tools/oracle/all.mjs",
     "demo": "vite",
-    "build:demo": "vite build"
+    "build:demo": "vite build",
+    "predemo": "make wasm && node tools/synth/synth.mjs renderer/demo/data/synth --containers=2000 --units=40000 --elements=80000 --edges=80000 --signals=60 --levels=5 --roots=6 --back=0.0005"
   },
   "devDependencies": {
     "ajv": "^8.20.0",

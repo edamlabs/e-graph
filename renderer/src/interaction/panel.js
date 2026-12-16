@@ -1,5 +1,6 @@
 // Derived from Archify atlas3d.js (MIT, Copyright (c) 2026 theshyfan; portions (c) 2026 tt-a1i, (c) 2025 Cocoon AI), https://github.com/tt-a1i/archify @ 694919b
 // The generic side panel: name, label, path, totals, signals and the source link of whatever is selected, or the overview.
+import { foldable } from '../collapse/index.js';
 import { el, fmt } from './dom.js';
 import { short } from './short.js';
 
@@ -10,7 +11,7 @@ const tiles = (list) => el('div', { class: 'egraph-tiles' }, list.map(([v, k]) =
 const heading = (title, note) => el('h5', { class: 'egraph-h' }, title, note ? el('small', { text: note }) : null);
 
 /** Everything the panel needs to know about one projection; `show(sel)` renders the selection into `root`. */
-export const createPanel = ({ root, projection, unitNames, t, theme, consistent, onSelect }) => {
+export const createPanel = ({ root, projection, unitNames, t, theme, consistent, onSelect, onFold }) => {
   const { containers, units, elements, signals } = projection;
   const names = short(containers.map((c) => c.path));
   const dot = (severity) => el('i', { style: `background:${theme.severities[severity] ?? theme.palette.element}` });
@@ -29,6 +30,13 @@ export const createPanel = ({ root, projection, unitNames, t, theme, consistent,
   const kick = (text, severity) => el('p', { class: 'egraph-kick' }, dot(severity), text);
   const title = (text, sub) => [el('h4', { class: 'egraph-title', text }), sub ? el('p', { class: 'egraph-sub', text: sub }) : null];
 
+  const fold = (c) => {
+    const way = foldable(projection, c);
+    if (!way) return [];
+    const b = el('button', { type: 'button', class: 'egraph-fold', text: t(way === 'open' ? 'unfold' : 'fold') });
+    b.addEventListener('click', () => onFold(c));
+    return [b];
+  };
   const touching = (test) => signals.map((_, i) => i).filter((i) => test(signals[i]));
 
   const views = {
@@ -44,6 +52,7 @@ export const createPanel = ({ root, projection, unitNames, t, theme, consistent,
       return [
         kick(`${role}${k.inCycle ? ` · ${t('inCycle')}` : ''}`, worst(list)),
         ...title(names[c], `${k.label} · ${k.path}`),
+        ...fold(c),
         tiles([[k.totals.units, t('units')], [k.totals.elements, t('elements')], [k.totals.size, t('size')]]),
         ...signalList(list),
         ...(related.length ? [heading(t('related'), fmt(related.length)), ...related.map(([i, kind, w]) => row({ type: 'container', index: i }, undefined, names[i], `${kind} · ${fmt(w)}`))] : []),
