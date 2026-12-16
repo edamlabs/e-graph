@@ -1,0 +1,11 @@
+{
+  "count": 73790,
+  "kinds": {
+    "element": 9376,
+    "haze": 41344,
+    "bark": 5200,
+    "branch": 16970,
+    "ground": 900
+  },
+  "sha256": "c7098cd5b027a4773c3969ba1c609f96f1bf896cb052988c12c6f4c4244db79a"
+}

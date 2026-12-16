@@ -38,6 +38,13 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Django (BSD-3-Clause)
+
+`tests/resources/archify/django/` is Archify's analysis (`code-analysis prepare --language py`, Archify @ 694919b, its
+`build-data.mjs`) of [django/django](https://github.com/django/django) at `7045038d1c888baf7efa694770e04b04fbfbce6b`:
+module, file and function names, sizes, imports and findings, no source text. Django is BSD-3-Clause, Copyright (c)
+Django Software Foundation and individual contributors. Test data only.
+
 ## Archify repository notice (Apache-2.0)
 
 The datasets under `tests/resources/archify/archify/` and `tests/resources/archify/langchain-core/` come from

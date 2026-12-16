@@ -1,7 +1,7 @@
 // What every spec needs: open a dataset in the demo and wait until it is drawn, read the renderer's state, record a measure.
 import { expect, test } from '@playwright/test';
 
-export const DATASETS = Object.freeze(['minimal', 'archify', 'aivo', 'e-law', 'langchain-core']);
+export const DATASETS = Object.freeze(['minimal', 'archify', 'aivo', 'e-law', 'langchain-core', 'django']);
 export const SYNTH = '/renderer/demo/data/synth/graph.json';
 
 export const projectionUrl = (name) => `/tests/resources/archify/${name}/projection.json`;

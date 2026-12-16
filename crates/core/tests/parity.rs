@@ -14,13 +14,24 @@ use egraph_core::model::graph::Graph;
 use egraph_core::model::view::{Cut, View};
 use serde_json::Value;
 
-const DATASETS: [&str; 5] = ["minimal", "archify", "langchain-core", "e-law", "aivo"];
+fn root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/resources/archify")
+}
+
+/// Every dataset directory, sorted: a new one is tested by being there.
+fn datasets() -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(root())
+        .unwrap()
+        .map(|e| e.unwrap())
+        .filter(|e| e.file_type().unwrap().is_dir())
+        .map(|e| e.file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    names
+}
 
 fn read(dataset: &str, file: &str) -> String {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/resources/archify")
-        .join(dataset)
-        .join(file);
+    let path = root().join(dataset).join(file);
     fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
 }
 
@@ -61,7 +72,7 @@ fn threads(list: &Value) -> Vec<(u64, u64, f64)> {
 
 #[test]
 fn structure_matches_oracle() {
-    for dataset in DATASETS {
+    for dataset in datasets().iter().map(String::as_str) {
         let projection: Value = serde_json::from_str(&project(dataset)).unwrap();
         let oracle: Value = serde_json::from_str(&read(dataset, "oracle.json")).unwrap();
         let names: Vec<Value> = oracle["modules"]
@@ -107,7 +118,7 @@ fn structure_matches_oracle() {
 
 #[test]
 fn committed_projections_are_fresh() {
-    for dataset in DATASETS {
+    for dataset in datasets().iter().map(String::as_str) {
         assert_eq!(
             project(dataset),
             read(dataset, "projection.json"),

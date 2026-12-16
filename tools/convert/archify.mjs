@@ -3,10 +3,8 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DATASETS, ROOT } from '../oracle/all.mjs';
 import { load } from '../oracle/oracle.mjs';
-
-const ROOT = fileURLToPath(new URL('../../tests/resources/archify/', import.meta.url));
-const DATASETS = Object.freeze(['minimal', 'archify', 'langchain-core', 'e-law', 'aivo']);
 
 const moduleId = (m) => `module:${m.id}`;
 const fileId = (path) => `file:${path}`;
