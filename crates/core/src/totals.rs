@@ -3,8 +3,9 @@
 use crate::catalog::Catalog;
 use crate::model::graph::{Graph, Severity};
 use crate::model::number::{Number, Slot};
-use crate::model::projection::{Signal, Totals};
+use crate::model::projection::{Projection, Signal, Totals};
 use crate::model::view::{Role, View};
+use crate::strategy::Shape;
 use crate::tree::Tree;
 
 /// Per graph node, the figures of everything below it.
@@ -128,4 +129,42 @@ pub(crate) fn signals(graph: &Graph, tree: &Tree, catalog: &Catalog) -> (Vec<Sig
         translated,
         strongest.into_iter().map(|s| Slot(s.map(|(_, i)| i))).collect(),
     )
+}
+
+/// One `graph/cycle` signal per cycle group, naming its containers, in group order.
+pub(crate) fn cycles(shape: &Shape) -> Vec<Signal> {
+    let groups = shape.component.iter().copied().max().map_or(0, |g| g + 1);
+    let mut members: Vec<Vec<usize>> = vec![Vec::new(); groups];
+    for (container, &group) in shape.component.iter().enumerate() {
+        members[group].push(container);
+    }
+    members
+        .into_iter()
+        .enumerate()
+        .filter(|(_, containers)| containers.len() > 1)
+        .map(|(group, containers)| Signal {
+            id: format!("cycle:{group}"),
+            kind: "graph/cycle".into(),
+            severity: Severity::Info,
+            message: Some(format!("{} containers lean on each other", containers.len())),
+            containers,
+            units: Vec::new(),
+            elements: Vec::new(),
+            links: Vec::new(),
+        })
+        .collect()
+}
+
+/// Signals that name projection containers directly (cycle signals) raise those containers' worst severity.
+pub(crate) fn raise(projection: &mut Projection) {
+    let named: Vec<(usize, Severity)> = projection
+        .signals
+        .iter()
+        .filter(|signal| signal.kind == "graph/cycle")
+        .flat_map(|signal| signal.containers.iter().map(move |&c| (c, signal.severity)))
+        .collect();
+    for (container, severity) in named {
+        let worst = &mut projection.containers[container].totals.worst_severity;
+        *worst = (*worst).max(Some(severity));
+    }
 }

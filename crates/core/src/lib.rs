@@ -56,7 +56,15 @@ pub fn project(graph: &Graph, view: &View, _cut: &Cut) -> Result<Projection, Err
         first: &lift.first,
     };
     let shape = strategy::of(&view.strategy).run(&ground);
-    let (signals, strongest) = totals::signals(graph, &tree, &catalog);
+    let (mut signals, strongest) = totals::signals(graph, &tree, &catalog);
+    let cycles = matches!(
+        view.strategy,
+        view::Strategy::DependencyLayers {
+            emit_cycle_signals: true,
+            ..
+        }
+    );
+    signals.extend(cycles.then(|| totals::cycles(&shape)).into_iter().flatten());
     let emit = Emit {
         graph,
         view,
@@ -65,5 +73,7 @@ pub fn project(graph: &Graph, view: &View, _cut: &Cut) -> Result<Projection, Err
         census: &census,
         shape: &shape,
     };
-    Ok(emit.run(lift, signals, &strongest))
+    let mut projection = emit.run(lift, signals, &strongest);
+    totals::raise(&mut projection);
+    Ok(projection)
 }
