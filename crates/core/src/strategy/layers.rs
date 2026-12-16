@@ -1,7 +1,8 @@
 //! `dependency-layers`: Tarjan cycle groups, condensation layers, reach, trunk, branch growth, height ranks.
 //! The method is the Atlas 3D view of Archify (<https://github.com/tt-a1i/archify>), reimplemented from its description.
 
-use std::cmp::Ordering;
+use std::cmp::{Ordering, Reverse};
+use std::collections::BinaryHeap;
 
 use fixedbitset::FixedBitSet;
 use petgraph::algo::tarjan_scc;
@@ -102,6 +103,30 @@ impl Groups {
     }
 }
 
+/// An `f64` ordered by `total_cmp`, so a weight can key a heap.
+#[derive(Debug, Clone, Copy)]
+struct Total(f64);
+
+impl PartialEq for Total {
+    fn eq(&self, other: &Self) -> bool {
+        self.cmp(other) == Ordering::Equal
+    }
+}
+
+impl Eq for Total {}
+
+impl PartialOrd for Total {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for Total {
+    fn cmp(&self, other: &Self) -> Ordering {
+        self.0.total_cmp(&other.0)
+    }
+}
+
 /// The tree as it grows: parents, roots and the order of entry.
 struct Growth {
     parent: Vec<Option<usize>>,
@@ -149,6 +174,52 @@ impl Growth {
             self.order.push(m);
         }
     }
+
+    /// The same growth as [`Growth::grow`], in O(E log E): every edge into the tree waits in a max-heap keyed by the
+    /// same tie-break; an edge whose source already joined is dropped when it surfaces.
+    fn grow_heap(&mut self, ground: &Ground<'_>, adjacency: &Adjacency, reach: &[usize], name_rank: &[usize]) {
+        type Key = (
+            Total,
+            usize,
+            Reverse<usize>,
+            Reverse<usize>,
+            Reverse<Option<(usize, usize)>>,
+            Reverse<usize>,
+        );
+        let key = |m: usize, x: usize, w: f64| -> Key {
+            let first = ground.first.get(&(m, x)).copied();
+            (
+                Total(w),
+                reach[x],
+                Reverse(name_rank[m]),
+                Reverse(m),
+                Reverse(first),
+                Reverse(x),
+            )
+        };
+        let mut heap: BinaryHeap<(Key, usize, usize)> = BinaryHeap::new();
+        let push = |heap: &mut BinaryHeap<(Key, usize, usize)>, inside: &[bool], x: usize| {
+            heap.extend(
+                adjacency.inn[x]
+                    .iter()
+                    .filter(|&&(m, _)| !inside[m])
+                    .map(|&(m, w)| (key(m, x, w), m, x)),
+            );
+        };
+        if let Some(&root) = self.order.last() {
+            push(&mut heap, &self.inside, root);
+        }
+        while let Some((_, m, x)) = heap.pop() {
+            if self.inside[m] {
+                continue;
+            }
+            self.parent[m] = Some(x);
+            self.root[m] = self.root[x];
+            self.inside[m] = true;
+            self.order.push(m);
+            push(&mut heap, &self.inside, m);
+        }
+    }
 }
 
 impl Layers {
@@ -192,8 +263,9 @@ impl Layers {
     }
 }
 
-impl Strategy for Layers {
-    fn run(&self, ground: &Ground<'_>) -> Shape {
+impl Layers {
+    /// The shape, growing branches with the heap (`heap`) or with the direct quadratic scan kept as reference.
+    fn shape(ground: &Ground<'_>, heap: bool) -> Shape {
         let n = ground.names.len();
         let adjacency = Adjacency::new(ground);
         let groups = Groups::new(n, &adjacency);
@@ -202,6 +274,19 @@ impl Strategy for Layers {
         let fan_in: Vec<usize> = adjacency.inn.iter().map(Vec::len).collect();
         let fan_out: Vec<usize> = adjacency.out.iter().map(Vec::len).collect();
         let trunk = Self::trunk(&reach, &fan_in, &ground.sizes);
+        let mut by_name: Vec<usize> = (0..n).collect();
+        by_name.sort_by(|&a, &b| ground.names[a].cmp(ground.names[b]));
+        let mut name_rank = vec![0; n];
+        by_name
+            .iter()
+            .enumerate()
+            .fold(None, |previous: Option<(usize, usize)>, (position, &v)| {
+                let rank = previous
+                    .filter(|&(p, _)| ground.names[p] == ground.names[v])
+                    .map_or(position, |(_, r)| r);
+                name_rank[v] = rank;
+                Some((v, rank))
+            });
         let mut growth = Growth {
             parent: vec![None; n],
             root: (0..n).collect(),
@@ -211,7 +296,11 @@ impl Strategy for Layers {
         let mut next = trunk;
         while let Some(root) = next {
             growth.plant(root);
-            growth.grow(ground, &adjacency, &reach);
+            if heap {
+                growth.grow_heap(ground, &adjacency, &reach, &name_rank);
+            } else {
+                growth.grow(ground, &adjacency, &reach);
+            }
             next = Self::next_root(&growth, &adjacency, &groups, &reach, &ground.sizes);
         }
         let layer: Vec<usize> = (0..n).map(|v| group_layer[groups.of[v]]).collect();
@@ -244,6 +333,49 @@ impl Strategy for Layers {
             reach,
             fan_in,
             fan_out,
+        }
+    }
+}
+
+impl Strategy for Layers {
+    fn run(&self, ground: &Ground<'_>) -> Shape {
+        Self::shape(ground, true)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+
+    use proptest::prelude::*;
+
+    use crate::strategy::Ground;
+    use crate::strategy::layers::Layers;
+
+    proptest! {
+        #[test]
+        fn heap_growth_equals_direct_growth(
+            n in 1usize..40,
+            raw in prop::collection::vec((0usize..40, 0usize..40, 1u8..4, 0usize..6), 0..160),
+            sizes in prop::collection::vec(0u8..4, 40),
+        ) {
+            let mut edges = BTreeMap::new();
+            let mut first = BTreeMap::new();
+            for &(a, b, w, link) in &raw {
+                let (a, b) = (a % n, b % n);
+                if a != b {
+                    *edges.entry((a, b)).or_insert(0.0) += f64::from(w);
+                    first.entry((a, b)).and_modify(|f: &mut (usize, usize)| *f = (*f).min((link, b))).or_insert((link, b));
+                }
+            }
+            let names: Vec<String> = (0..n).map(|i| format!("n{}", i % 5)).collect();
+            let ground = Ground {
+                names: names.iter().map(String::as_str).collect(),
+                sizes: sizes.iter().take(n).map(|&s| f64::from(s)).collect(),
+                edges: &edges,
+                first: &first,
+            };
+            prop_assert_eq!(Layers::shape(&ground, true), Layers::shape(&ground, false));
         }
     }
 }
