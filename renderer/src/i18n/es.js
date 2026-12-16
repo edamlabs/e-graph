@@ -47,6 +47,7 @@ export const es = Object.freeze({
   filterSeverities: 'Severidades',
   hideMode: 'Ocultar el resto',
   hits: '{n} coincidencias',
+  hits_one: '{n} coincidencia',
   noHits: 'Ningún contenedor coincide',
   moreHits: '… y {n} más',
 });

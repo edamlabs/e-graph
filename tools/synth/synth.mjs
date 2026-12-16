@@ -18,13 +18,24 @@ export const DEFAULTS = Object.freeze({
 
 export const VIEW = Object.freeze({
   schema: 'view/0.1',
-  roles: { Container: 'container', Unit: 'unit', Element: 'element' },
+  roles: { Package: 'container', Module: 'container', File: 'unit', Function: 'element', Class: 'element', Method: 'element' },
   strategy: { type: 'dependency-layers', relations: ['imports'] },
   metrics: { unitSize: 'size', elementSize: 'size', elementOrder: 'order' },
   theme: { name: 'blossom' },
 });
 
 const SEVERITIES = Object.freeze(['info', 'warning', 'error']);
+const KINDS = Object.freeze(['complexity', 'size', 'coupling', 'naming']);
+const ELEMENTS = Object.freeze(['Function', 'Function', 'Function', 'Method', 'Method', 'Class']);
+
+// Words a code base would use, drawn by their own generator so naming never moves the structure of a seed.
+const WORDS = Object.freeze([
+  'api', 'auth', 'cache', 'cli', 'config', 'core', 'db', 'engine', 'events', 'http', 'io', 'jobs', 'log', 'mail',
+  'metrics', 'models', 'net', 'parse', 'ports', 'query', 'queue', 'render', 'rpc', 'schema', 'search', 'store',
+  'stream', 'sync', 'tasks', 'text', 'time', 'utils', 'view', 'web', 'worker', 'graph', 'index', 'policy', 'audit',
+]);
+const VERBS = Object.freeze(['build', 'load', 'parse', 'read', 'write', 'resolve', 'emit', 'merge', 'split', 'check', 'run', 'open']);
+const EXT = Object.freeze(['ts', 'ts', 'py', 'rs', 'go']);
 
 /** mulberry32: 32-bit state, uniform in [0, 1). */
 export const rng = (seed) => {
@@ -40,17 +51,27 @@ export const rng = (seed) => {
 const pad = (i) => String(i).padStart(6, '0');
 
 /** Parent of container `i`: none for the first `roots`, else a random earlier container above the deepest level. */
-const containers = ({ containers: n, roots, levels }, next) => {
+const containers = ({ containers: n, roots, levels }, next, word) => {
   const depth = [];
   const open = [];
+  const taken = new Map();
+  /** A word unused among the siblings of `parent`, numbered once the words run out. */
+  const nameUnder = (parent) => {
+    const used = taken.get(parent) ?? new Set();
+    taken.set(parent, used);
+    const base = word(WORDS);
+    const name = used.has(base) ? `${base}${used.size}` : base;
+    used.add(name);
+    return name;
+  };
   return Array.from({ length: n }, (_, i) => {
     const parent = i < roots || open.length === 0 ? null : open[Math.floor(next() * open.length)];
     depth[i] = parent === null ? 0 : depth[parent] + 1;
     if (depth[i] < levels - 1) open.push(i);
     return {
       id: `c${pad(i)}`,
-      label: 'Container',
-      name: `mod${i}`,
+      label: depth[i] < levels - 1 ? 'Package' : 'Module',
+      name: nameUnder(parent),
       parent: parent === null ? null : `c${pad(parent)}`,
     };
   });
@@ -62,15 +83,19 @@ const pick = (count, next) => Math.floor(next() * count);
 export const graph = (params) => {
   const p = { ...DEFAULTS, ...params };
   const next = rng(p.seed);
-  const boxes = containers(p, next);
+  const naming = rng(p.seed ^ 0x9e3779b9);
+  const word = (bank) => bank[Math.floor(naming() * bank.length)];
+  const boxes = containers(p, next, word);
+  const paths = [];
+  boxes.forEach((b, i) => (paths[i] = b.parent === null ? b.name : `${paths[Number(b.parent.slice(1))]}/${b.name}`));
   const units = Array.from({ length: p.units }, (_, i) => {
     const owner = pick(boxes.length, next);
     return {
       owner,
       node: {
         id: `u${pad(i)}`,
-        label: 'Unit',
-        name: `file${i}.ts`,
+        label: 'File',
+        name: `${paths[owner]}/${word(VERBS)}_${word(WORDS)}${i}.${word(EXT)}`,
         parent: boxes[owner].id,
         metrics: { size: 1 + pick(500, next) },
       },
@@ -78,8 +103,8 @@ export const graph = (params) => {
   });
   const elements = Array.from({ length: p.elements }, (_, i) => ({
     id: `e${pad(i)}`,
-    label: 'Element',
-    name: `fn${i}`,
+    label: word(ELEMENTS),
+    name: `${word(VERBS)}_${word(WORDS)}`,
     parent: units[pick(units.length, next)].node.id,
     metrics: { size: 1 + pick(30, next), order: i },
   }));
@@ -97,9 +122,9 @@ export const graph = (params) => {
   const targets = [...units.map((u) => u.node.id), ...elements.map((e) => e.id)];
   const signals = Array.from({ length: targets.length > 0 ? p.signals : 0 }, (_, i) => ({
     id: `s${pad(i)}`,
-    kind: 'synth/finding',
+    kind: `synth/${KINDS[i % KINDS.length]}`,
     severity: SEVERITIES[pick(SEVERITIES.length, next)],
-    message: `finding ${i}`,
+    message: `${KINDS[i % KINDS.length]} · ${word(WORDS)}`,
     nodes: [targets[pick(targets.length, next)]],
   }));
   return {

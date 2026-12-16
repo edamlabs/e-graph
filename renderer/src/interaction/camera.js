@@ -35,5 +35,7 @@ export const createOrbit = (scene, config) => {
       Object.assign(orbit, { theta: home.theta, phi: home.phi, dist: home.dist, target: { ...home.target } });
       apply();
     },
+    /** Where the camera is, and where home is: plain numbers. */
+    state: () => ({ theta: orbit.theta, phi: orbit.phi, dist: orbit.dist, home: { theta: home.theta, phi: home.phi, dist: home.dist } }),
   };
 };

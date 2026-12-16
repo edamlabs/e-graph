@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Ajv2020 from 'ajv/dist/2020.js';
 import { expect, test } from 'vitest';
-import { generate } from '../synth.mjs';
+import { VIEW, generate } from '../synth.mjs';
 
 const SCHEMAS = fileURLToPath(new URL('../../../schemas/', import.meta.url));
 const ajv = new Ajv2020({ allErrors: true, strict: false });
@@ -27,15 +27,15 @@ test('same seed gives the same bytes, another seed does not', () => {
 
 test('counts are honoured and ids are unique', () => {
   const { graph } = generate(PARAMS);
-  const count = (label) => graph.nodes.filter((n) => n.label === label).length;
-  expect([count('Container'), count('Unit'), count('Element')]).toEqual([60, 400, 300]);
+  const count = (role) => graph.nodes.filter((n) => VIEW.roles[n.label] === role).length;
+  expect([count('container'), count('unit'), count('element')]).toEqual([60, 400, 300]);
   expect([graph.edges.length, graph.signals.length]).toEqual([900, 12]);
   expect(new Set(graph.nodes.map((n) => n.id)).size).toBe(graph.nodes.length);
 });
 
 test('containers nest several levels, parents before children, within the level cap', () => {
   const { graph } = generate({ ...PARAMS, containers: 200, levels: 4 });
-  const boxes = graph.nodes.filter((n) => n.label === 'Container');
+  const boxes = graph.nodes.filter((n) => VIEW.roles[n.label] === 'container');
   const depth = new Map();
   boxes.forEach((b) => depth.set(b.id, b.parent === null ? 0 : depth.get(b.parent) + 1));
   expect(Math.max(...depth.values())).toBe(3);

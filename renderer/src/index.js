@@ -127,7 +127,9 @@ export const createRenderer = (host, projection, options = {}) => {
   const applyFilter = () => {
     if (!live) return;
     compiled = compileFilter(live.projection, live.names, filter);
-    live.scene.filter(compiled.active ? particleMask(live.built, compiled) : null, filter.mode === 'hide');
+    const mask = compiled.active ? particleMask(live.built, compiled) : null;
+    live.scene.filter(mask, filter.mode === 'hide');
+    root.dataset.egraphLit = String(mask ? mask.reduce((n, lit) => n + (lit > 0 ? 1 : 0), 0) : live.built.count);
     live.matches = compiled.matches && new Set(compiled.matches);
     finder?.show(compiled.matches, live.names, live.projection.containers.map((c) => c.path));
     state.dirty = true;
@@ -311,6 +313,8 @@ export const createRenderer = (host, projection, options = {}) => {
       return () => handlers[type].delete(handler);
     },
     resetCamera,
+    /** The camera's orbit `{ theta, phi, dist, home }`, or null before the first draw. */
+    camera: () => live?.orbit.state() ?? null,
     dispose() {
       cancelAnimationFrame(state.frameId);
       observer?.disconnect();

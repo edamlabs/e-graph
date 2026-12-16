@@ -12,7 +12,7 @@ SHELL := bash
 MAKEFLAGS += --no-print-directory
 
 ##### TARGETS #####
-.PHONY: help install wasm fmt lint test oracle convert project bench deny law check build run clean
+.PHONY: help install wasm synth fmt lint test integration oracle convert project bench deny law check build run clean
 
 help:
 	@printf "$(BOLD)$(CYAN)e-graph$(RESET) $(GRAY)· cargo · clippy · cargo-deny · e-law · node · vitest · prek$(RESET)\n\n"
@@ -59,9 +59,15 @@ law: ## e-law on the crates (rust/eager)
 
 check: lint test deny law ## the full gate, as CI runs it
 
+synth: ## a deep synthetic code base for the demo and the integration tests (renderer/demo/data/synth, git-ignored)
+	@node tools/synth/synth.mjs renderer/demo/data/synth --containers=3000 --units=60000 --elements=120000 --edges=120000 --signals=200 --levels=7 --roots=5 --back=0.0005
+
+integration: wasm synth ## the renderer driven by Playwright: every case, judged by indicator (report in .ergon/reports/acceptance)
+	@npx playwright test -c tests/integration/playwright.config.mjs $(ARGS)
+
 wasm: ## the core as WebAssembly into renderer/src/core/pkg (wasm-bindgen-cli 0.2.130)
-	@cargo build -q --release --locked -p egraph-wasm --target wasm32-unknown-unknown
-	@wasm-bindgen --target web --out-dir renderer/src/core/pkg --out-name egraph_wasm target/wasm32-unknown-unknown/release/egraph_wasm.wasm
+	@cargo build -q --profile wasm --locked -p egraph-wasm --target wasm32-unknown-unknown
+	@wasm-bindgen --target web --remove-name-section --remove-producers-section --out-dir renderer/src/core/pkg --out-name egraph_wasm target/wasm32-unknown-unknown/wasm/egraph_wasm.wasm
 	@if command -v wasm-opt >/dev/null; then wasm-opt -Oz -o renderer/src/core/pkg/egraph_wasm_bg.wasm renderer/src/core/pkg/egraph_wasm_bg.wasm; fi
 
 build: ## release build

@@ -39,3 +39,8 @@ print_stdout = "deny"
 lto = "fat"
 codegen-units = 1
 strip = true
+
+# wasm-bindgen reads the target_features section that strip removes; wasm-bindgen strips the output itself.
+[profile.wasm]
+inherits = "release"
+strip = false

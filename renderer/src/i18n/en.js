@@ -47,6 +47,7 @@ export const en = Object.freeze({
   filterSeverities: 'Severities',
   hideMode: 'Hide the rest',
   hits: '{n} matches',
+  hits_one: '{n} match',
   noHits: 'No container matches',
   moreHits: '… and {n} more',
 });
