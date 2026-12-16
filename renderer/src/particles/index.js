@@ -40,7 +40,7 @@ export const buildParticles = (projection, layoutResult, theme, config) => {
     aElement.push(element);
   };
 
-  // Haze is one speck per few lines; past the budget every unit thins by the same factor and keeps at least one.
+  // ### Haze is one speck per few lines; past the budget every unit thins by the same factor and keeps at least one.
   const hazeWanted = units.reduce((sum, u) => sum + Math.max(1, Math.ceil(u.size * theme.hazePerSize)), 0);
   const hazeRate = theme.hazePerSize * Math.min(1, P.hazeMax / Math.max(1, hazeWanted));
 
@@ -63,7 +63,7 @@ export const buildParticles = (projection, layoutResult, theme, config) => {
         unit, container, i,
       );
     });
-    // At least one speck, so an empty unit is still in the model.
+    // ### At least one speck, so an empty unit is still in the model.
     const n = Math.max(1, Math.ceil(units[unit].size * hazeRate));
     Array.from({ length: n }, () => {
       const x = center.x + gauss(r) * spread * H.scatter;
@@ -75,7 +75,7 @@ export const buildParticles = (projection, layoutResult, theme, config) => {
 
   if (trunk !== -1) {
     placements.filter((p) => p.container === trunk).forEach(blossom);
-    // Bark and root flare: structure only, no data of their own.
+    // ### Bark and root flare: structure only, no data of their own.
     const B = P.bark;
     const r = rand(config.seeds.bark);
     const trunkRadius = (y) => config.layout.trunkUnit.radiusBase - config.layout.trunkUnit.radiusTaper * (y / trunkHeight);
@@ -88,10 +88,9 @@ export const buildParticles = (projection, layoutResult, theme, config) => {
   }
   placements.filter((p) => p.container !== trunk).forEach(blossom);
 
-  // Branches: a stream of particles from the parent to each container, thicker for more weight.
+  // ### Branches: a stream of particles from the parent to each container, thicker for more weight.
   const G = P.branch;
-  // Weight drives a stream's thickness by its square root up to the knee (above every real branch), then by the
-  // logarithm; and its particle count, thinned past the budget by one factor for every branch.
+  // ### Thickness: square root of the weight up to the knee, logarithm past it; count thinned past the budget by one factor.
   const rootOf = (w) => Math.sqrt(Math.min(w, P.weightKnee)) * (1 + (w > P.weightKnee ? 0.5 * Math.log(w / P.weightKnee) : 0));
   const streams = containers.filter((c, m) => c.treeParent !== -1 && nodes[m] && nodes[c.treeParent]);
   const wanted = streams.reduce((sum, c) => sum + G.base + G.perWeight * c.branchWeight, 0);
@@ -118,7 +117,7 @@ export const buildParticles = (projection, layoutResult, theme, config) => {
     });
   });
 
-  // Ground: a faint disc of dust so the grounded foundations read as standing on something.
+  // ### Ground: a faint disc of dust so the grounded foundations read as standing on something.
   const D = P.ground;
   const r = rand(config.seeds.ground);
   Array.from({ length: D.count }, () => {

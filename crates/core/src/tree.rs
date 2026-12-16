@@ -11,7 +11,7 @@ use crate::model::view::{self, Role, View};
 /// Node index by id; `foldhash` because `SipHash` dominated the O(E) endpoint lookups.
 pub(crate) type Ids<'g> = HashMap<&'g str, usize, RandomState>;
 
-/// 2^53: the largest integer a JS number holds exactly; weights and sizes stay at or below it so the renderer reads them as written.
+/// 2^53: the largest integer a JS number holds exactly; each weight and size stays at or below it, so every sum is finite. Sums may pass it and lose integer precision.
 const EXACT: f64 = 9_007_199_254_740_992.0;
 
 /// The graph's nodes indexed, with containment checked against the roles.

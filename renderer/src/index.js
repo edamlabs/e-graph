@@ -210,7 +210,7 @@ export const createRenderer = (host, projection, options = {}) => {
     state.frameId = requestAnimationFrame(frame);
   };
 
-  // ----- pointer
+  // ##### POINTER #####
   let drag = null;
   let hover = -1;
   const pick = (e) => {
@@ -267,7 +267,7 @@ export const createRenderer = (host, projection, options = {}) => {
     live?.orbit.reset();
     state.dirty = true;
   };
-  // The canvas is recreated with each projection; listeners sit on the stage and act only on events aimed at the canvas.
+  // ### The canvas is recreated with each projection; listeners sit on the stage and act only on events aimed at the canvas.
   const onCanvas = (fn) => (e) => live && e.target === live.scene.canvas && fn(e);
   const stageListeners = [
     ['pointerdown', onCanvas(onDown)], ['pointermove', onCanvas(onMove)], ['pointerup', onCanvas(onUp)],
@@ -307,7 +307,7 @@ export const createRenderer = (host, projection, options = {}) => {
       finder?.sync(filter);
       applyFilter();
     },
-    /** Subscribe to 'select' (`{ type, index }` or null) or 'expand' (phase 5); returns the unsubscribe function. */
+    /** Subscribe to 'select' (`{ type, index }` or null) or 'expand'; returns the unsubscribe function. */
     on(type, handler) {
       handlers[type].add(handler);
       return () => handlers[type].delete(handler);

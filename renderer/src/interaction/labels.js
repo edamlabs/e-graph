@@ -51,7 +51,7 @@ export const createLabels = ({ layer, projection, layoutResult, scene, t, theme,
         b.classList.toggle('hit', Boolean(matches?.has(i)));
         b.classList.toggle('dim', (matches !== null && !matches.has(i)) || (lit !== null && !lit[i]));
       });
-      // Layer ticks go on whichever vertical edge of the case is at the viewer's left.
+      // ### Layer ticks go on whichever vertical edge of the case is at the viewer's left.
       const screenX = corners.map(([x, z]) => scene.project({ x, y: 0, z })[0]);
       const left = screenX.indexOf(Math.min(...screenX));
       const [cx, cz] = corners[left];

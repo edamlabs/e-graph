@@ -4,7 +4,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DATASETS, ROOT } from '../oracle/all.mjs';
-import { load } from '../oracle/oracle.mjs';
+import { bytes, load } from '../oracle/oracle.mjs';
 
 const moduleId = (m) => `module:${m.id}`;
 const fileId = (path) => `file:${path}`;
@@ -71,8 +71,6 @@ export const VIEW = Object.freeze({
   metrics: { unitSize: 'loc', elementSize: 'complexity', elementOrder: 'order' },
   theme: { name: 'blossom' },
 });
-
-const bytes = (doc) => `${JSON.stringify(doc, null, 2)}\n`;
 
 /** graph.json and view.json of one dataset directory, as canonical bytes. */
 export const documents = (name) => {
