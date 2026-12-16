@@ -32,5 +32,5 @@ test("a blob keeps Archify's square-root law up to the knee, then grows by the l
   expect(blob[2]).toBeCloseTo(blobBase + blobPerRoot * Math.sqrt(blobKnee), 12);
   expect(blob[3]).toBeGreaterThan(blob[2]);
   expect(blob[4]).toBeGreaterThan(blob[3]);
-  expect(blob[4]).toBeLessThan(3);
+  expect(blob[4]).toBeLessThan(blob[2] + 1);
 });

@@ -39,6 +39,7 @@ the oracle, and `digest.json` pins them.
 | `langchain-core` | Archify `experiments/atlas-3d` | 21 | 185 | 2,305 | 125 | 17-module cycle |
 | `e-law` | `build-data.mjs` on edamlabs/e-law | 7 | 155 | 1,281 | 13 | Rust |
 | `aivo` | `build-data.mjs` on findr/aivo-agents | 12 | 332 | 1,593 | 28 | 7-module cycle |
+| `django` | `code-analysis prepare` + `build-data.mjs` on django/django `7045038` (BSD-3) | 21 | 921 | 9,376 | 307 | trunk `conf`; largest module 55,244 lines |
 
 ## Known parity traps
 

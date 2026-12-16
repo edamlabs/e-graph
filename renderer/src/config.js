@@ -14,7 +14,7 @@ export const DEFAULT_CONFIG = deepFreeze({
     crownRadius: [0, 1.2, 1.6, 1.55, 1.25, 0.9],
     blobBase: 0.3,
     blobPerRoot: 0.0068,
-    blobKnee: 40000,
+    blobKnee: 200000,
     blobTail: 0.25,
     unitKnee: 20000,
     unitTail: 0.1,

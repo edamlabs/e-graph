@@ -75,7 +75,8 @@
   modules. A folded container carries a whole subtree. On a synthetic 2,000-container graph cut to depth 2: a blob of
   radius 12.3 against 0.8 between layers, and 3.2 M particles against the 500 k target (`09-OPEN-DECISIONS` row 8).
 - **Decision.** Each law keeps its square root up to a knee above every real dataset, then grows by the logarithm:
-  - blob radius: knee 40,000 lines; the largest real container is 20,101.
+  - blob radius: knee 200,000 lines. It was first 40,000, above the five datasets' largest container (20,101), but
+    Django's `db` module has 55,244 lines and broke particle parity. Raised on that evidence (2026-12-16).
   - unit spread: knee 20,000 lines; the largest real unit is 7,323.
   - branch thickness: knee weight 400; the largest real weight is 186.
 

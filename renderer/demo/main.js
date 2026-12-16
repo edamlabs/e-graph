@@ -4,7 +4,7 @@ import { EMPTY_CUT, createRenderer, explore } from '../src/index.js';
 
 const EXAMPLE = '/tests/resources/contracts/projection.json';
 const SYNTH = '/renderer/demo/data/synth/graph.json';
-const DATASETS = ['minimal', 'archify', 'aivo', 'e-law', 'langchain-core'];
+const DATASETS = ['minimal', 'archify', 'aivo', 'e-law', 'langchain-core', 'django'];
 const params = new URLSearchParams(location.search);
 const src = params.get('src') ?? EXAMPLE;
 const locale = params.get('locale') ?? 'en';
