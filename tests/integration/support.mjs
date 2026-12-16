@@ -1,7 +1,9 @@
 // What every spec needs: open a dataset in the demo and wait until it is drawn, read the renderer's state, record a measure.
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
-export const DATASETS = Object.freeze(['minimal', 'archify', 'aivo', 'e-law', 'langchain-core', 'django']);
+/** The real repositories under regression (tests/integration/repos.json). */
+export const REPOS = JSON.parse(readFileSync(new URL('./repos.json', import.meta.url), 'utf8')).repos;
 export const SYNTH = '/renderer/demo/data/synth/graph.json';
 
 export const projectionUrl = (name) => `/tests/resources/archify/${name}/projection.json`;
