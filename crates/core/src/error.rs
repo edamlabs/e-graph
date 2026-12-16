@@ -14,6 +14,8 @@ pub enum Code {
     UnknownEdgeNode,
     UnknownSignalNode,
     UnknownCutNode,
+    InvalidWeight,
+    InvalidMetric,
 }
 
 impl Code {
@@ -30,6 +32,8 @@ impl Code {
             Self::UnknownEdgeNode => "unknown-edge-node",
             Self::UnknownSignalNode => "unknown-signal-node",
             Self::UnknownCutNode => "unknown-cut-node",
+            Self::InvalidWeight => "invalid-weight",
+            Self::InvalidMetric => "invalid-metric",
         }
     }
 }

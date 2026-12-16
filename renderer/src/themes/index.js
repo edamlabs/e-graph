@@ -1,6 +1,6 @@
 import { BLOSSOM } from './blossom.js';
 
-export const THEMES = Object.freeze({ blossom: BLOSSOM });
+const THEMES = Object.freeze({ blossom: BLOSSOM });
 
 const HEX = /^#([0-9a-f]{6})$/i;
 

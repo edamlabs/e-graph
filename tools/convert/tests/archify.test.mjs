@@ -21,9 +21,10 @@ test.each(['graph', 'view', 'projection'])('contract example %s.json validates',
 describe.each(DATASETS)('%s', (name) => {
   const dir = join(ROOT, name);
 
-  test('graph.json and view.json validate', () => {
+  test('graph.json, view.json and the projection.json of the core validate', () => {
     expect(valid('graph', json(dir, 'graph.json'))).toEqual([]);
     expect(valid('view', json(dir, 'view.json'))).toEqual([]);
+    expect(valid('projection', json(dir, 'projection.json'))).toEqual([]);
   });
 
   test('conversion loses nothing', () => {

@@ -104,3 +104,37 @@ fn unknown_signal_node() {
         Some(Code::UnknownSignalNode)
     );
 }
+
+#[test]
+fn invalid_weight() {
+    let at = |w: f64| json!([{ "from": "u", "to": "u", "label": "r", "weight": w }]);
+    for w in [0.0, -3.0, 2f64.powi(53) + 2.0] {
+        assert_eq!(
+            code(&graph(&base(), &at(w), &json!([])), &view()),
+            Some(Code::InvalidWeight),
+            "weight {w}"
+        );
+    }
+}
+
+#[test]
+fn invalid_metric() {
+    let mut v = view();
+    v["metrics"] = json!({ "unitSize": "loc", "elementSize": "size", "elementOrder": "order" });
+    let with = |loc: f64| {
+        json!([{ "id": "c", "label": "C", "name": "c" },
+               { "id": "u", "label": "U", "name": "u", "parent": "c", "metrics": { "loc": loc, "order": -7 } }])
+    };
+    for loc in [-5.0, 2f64.powi(53) + 2.0] {
+        assert_eq!(
+            code(&graph(&with(loc), &json!([]), &json!([])), &v),
+            Some(Code::InvalidMetric),
+            "loc {loc}"
+        );
+    }
+    assert_eq!(
+        code(&graph(&with(40.0), &json!([]), &json!([])), &v),
+        None,
+        "a negative order is fine"
+    );
+}

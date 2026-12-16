@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const DEFAULTS = Object.freeze({
+const DEFAULTS = Object.freeze({
   seed: 1,
   containers: 100,
   units: 1000,

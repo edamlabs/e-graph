@@ -11,6 +11,9 @@ use crate::model::view::{self, Role, View};
 /// Node index by id; `foldhash` because `SipHash` dominated the O(E) endpoint lookups.
 pub(crate) type Ids<'g> = HashMap<&'g str, usize, RandomState>;
 
+/// 2^53: the largest integer a JS number holds exactly; weights and sizes stay at or below it so the renderer reads them as written.
+const EXACT: f64 = 9_007_199_254_740_992.0;
+
 /// The graph's nodes indexed, with containment checked against the roles.
 #[derive(Debug)]
 pub(crate) struct Tree<'g> {
@@ -157,6 +160,40 @@ impl<'g> Tree<'g> {
         Ok(ends)
     }
 
+    /// Edge weights in (0, 2^53]; the size metrics the view names in [0, 2^53]. Any other metric is free.
+    fn build_numbers(graph: &Graph, view: &View) -> Result<(), Error> {
+        graph
+            .edges
+            .iter()
+            .find(|edge| !(edge.weight > 0.0 && edge.weight <= EXACT))
+            .map_or(Ok(()), |edge| {
+                Err(Error::new(
+                    Code::InvalidWeight,
+                    format!(
+                        "edge `{}` → `{}` weighs {}, outside (0, 2^53]",
+                        edge.from, edge.to, edge.weight
+                    ),
+                ))
+            })?;
+        let sizes = [&view.metrics.unit_size, &view.metrics.element_size];
+        graph
+            .nodes
+            .iter()
+            .flat_map(|node| {
+                sizes
+                    .iter()
+                    .filter_map(|key| key.as_deref())
+                    .filter_map(move |key| node.metrics.get(key).map(|&v| (node, key, v)))
+            })
+            .find(|&(_, _, v)| !(0.0..=EXACT).contains(&v))
+            .map_or(Ok(()), |(node, key, v)| {
+                Err(Error::new(
+                    Code::InvalidMetric,
+                    format!("node `{}` has {key} = {v}, outside [0, 2^53]", node.id),
+                ))
+            })
+    }
+
     /// The forest of a graph read through a view, or the first contract violation found.
     pub fn build(graph: &'g Graph, view: &View) -> Result<Self, Error> {
         [
@@ -176,6 +213,7 @@ impl<'g> Tree<'g> {
         let parent = Self::build_parents(graph, &index, &role)?;
         let (depth, path) = Self::build_depths(graph, &parent, &role)?;
         let ends = Self::build_references(graph, &index)?;
+        Self::build_numbers(graph, view)?;
         Ok(Self {
             index,
             role,

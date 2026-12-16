@@ -44,7 +44,8 @@ Rules:
 - `metrics` accepts numbers only. `props` accepts any value and the core ignores it.
 - `source` allows tracing back to the origin: `uri` and, where relevant, `range` and `hash`. The core copies it as is.
 - In `edges`, `from → to` reads "`from` relies on `to`" when the relation is used for ordering: the importer points to the imported, the subclass to the superclass, the citer to the cited.
-- `weight` is 1 when omitted.
+- `weight` is 1 when omitted; otherwise it lies in (0, 2^53].
+- The metrics the view names as sizes (`unitSize`, `elementSize`) lie in [0, 2^53]; any other metric is free.
 - A signal names the affected nodes in `nodes` and, if it refers to specific relations, the pairs in `edges`.
 
 ## 2. View (`view.json`)
