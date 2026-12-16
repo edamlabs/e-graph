@@ -4,5 +4,10 @@
   "private": true,
   "type": "module",
   "license": "MIT",
-  "exports": { ".": "./src/index.js" }
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  }
 }

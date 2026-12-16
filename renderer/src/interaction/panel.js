@@ -1,0 +1,107 @@
+// Derived from Archify atlas3d.js (MIT, Copyright (c) 2026 theshyfan; portions (c) 2026 tt-a1i, (c) 2025 Cocoon AI), https://github.com/tt-a1i/archify @ 694919b
+// The generic side panel: name, label, path, totals, signals and the source link of whatever is selected, or the overview.
+import { el, fmt } from './dom.js';
+
+const SAFE_URI = /^https?:\/\//i;
+const SEVERITY_RANK = Object.freeze({ error: 0, warning: 1, info: 2 });
+
+const tiles = (list) => el('div', { class: 'egraph-tiles' }, list.map(([v, k]) => el('div', {}, el('b', { text: fmt(v) }), el('span', { text: k }))));
+const heading = (title, note) => el('h5', { class: 'egraph-h' }, title, note ? el('small', { text: note }) : null);
+
+/** Everything the panel needs to know about one projection; `show(sel)` renders the selection into `root`. */
+export const createPanel = ({ root, projection, t, theme, consistent, onSelect }) => {
+  const { containers, units, elements, signals } = projection;
+  const dot = (severity) => el('i', { style: `background:${theme.severities[severity] ?? theme.palette.element}` });
+  const row = (sel, severity, name, note) => {
+    const b = el('button', { type: 'button', class: 'egraph-rel' }, dot(severity), el('span', { text: name }), el('em', { text: note ?? '' }));
+    b.addEventListener('click', () => onSelect(sel));
+    return b;
+  };
+  const worst = (list) => list.map((s) => signals[s].severity).sort((a, b) => (SEVERITY_RANK[a] ?? 3) - (SEVERITY_RANK[b] ?? 3))[0];
+  const signalRow = (i) => row({ type: 'signal', index: i }, signals[i].severity, signals[i].message || signals[i].kind, signals[i].severity);
+  const signalList = (list) => (list.length ? [heading(t('signals'), fmt(list.length)), ...list.map(signalRow)] : [heading(t('signals')), el('p', { class: 'egraph-note', text: t('noSignals') })]);
+  const sourceOf = (item) => {
+    const uri = item.source?.uri;
+    return uri ? [heading(t('source')), SAFE_URI.test(uri) ? el('a', { class: 'egraph-loc', href: uri, target: '_blank', rel: 'noopener', text: uri }) : el('p', { class: 'egraph-loc', text: uri })] : [];
+  };
+  const kick = (text, severity) => el('p', { class: 'egraph-kick' }, dot(severity), text);
+  const title = (text, sub) => [el('h4', { class: 'egraph-title', text }), sub ? el('p', { class: 'egraph-sub', text: sub }) : null];
+
+  const touching = (test) => signals.map((_, i) => i).filter((i) => test(signals[i]));
+
+  const views = {
+    container: (c) => {
+      const k = containers[c];
+      const list = touching((s) => s.containers.includes(c) || s.units.some((u) => units[u].container === c) || s.elements.some((e) => units[elements[e].unit].container === c));
+      const role = k.trunk ? t('trunkRole') : k.treeParent === -1 ? t('groundRole') : t('layerOf', { n: k.layer });
+      const related = [
+        ...(k.treeParent === -1 ? [] : [[k.treeParent, t('branch'), k.branchWeight]]),
+        ...containers.flatMap((o, i) => (o.treeParent === c ? [[i, t('branch'), o.branchWeight]] : [])),
+        ...projection.threads.flatMap((th) => (th.from === c ? [[th.to, t('thread'), th.weight]] : th.to === c ? [[th.from, t('thread'), th.weight]] : [])),
+      ];
+      return [
+        kick(`${role}${k.inCycle ? ` · ${t('inCycle')}` : ''}`, worst(list)),
+        ...title(k.name, `${k.label} · ${k.path}`),
+        tiles([[k.totals.units, t('units')], [k.totals.elements, t('elements')], [k.totals.size, t('size')]]),
+        ...signalList(list),
+        ...(related.length ? [heading(t('related'), fmt(related.length)), ...related.map(([i, kind, w]) => row({ type: 'container', index: i }, undefined, containers[i].name, `${kind} · ${fmt(w)}`))] : []),
+      ];
+    },
+    unit: (u) => {
+      const k = units[u];
+      const own = elements.map((_, i) => i).filter((i) => elements[i].unit === u);
+      const list = touching((s) => s.units.includes(u) || s.elements.some((e) => elements[e].unit === u));
+      return [
+        kick(k.label, worst(list)),
+        ...title(k.name, `${t('belongsTo')} ${containers[k.container].path}`),
+        tiles([[k.size, t('size')], [own.length, t('elements')]]),
+        ...signalList(list),
+        ...(own.length ? [heading(t('elements'), fmt(own.length)), ...own.slice().sort((a, b) => elements[b].size - elements[a].size).slice(0, 8).map((i) => row({ type: 'element', index: i }, signals[elements[i].signal]?.severity, elements[i].name, fmt(elements[i].size)))] : []),
+        ...sourceOf(k),
+      ];
+    },
+    element: (e) => {
+      const k = elements[e];
+      const s = signals[k.signal];
+      return [
+        kick(k.label, s?.severity),
+        ...title(k.name, `${t('belongsTo')} ${units[k.unit].name}`),
+        tiles([[k.size, t('size')]]),
+        ...signalList(k.signal === -1 ? [] : [k.signal]),
+        ...sourceOf(k),
+      ];
+    },
+    signal: (i) => {
+      const s = signals[i];
+      return [
+        kick(`${s.kind} · ${s.severity}`, s.severity),
+        ...title(s.message || s.kind, s.id),
+        tiles([[s.containers.length, t('containers')], [s.units.length, t('units')], [s.elements.length, t('elements')]]),
+        heading(t('affects')),
+        ...s.containers.map((c) => row({ type: 'container', index: c }, undefined, containers[c].name)),
+        ...s.units.map((u) => row({ type: 'unit', index: u }, undefined, units[u].name)),
+        ...s.elements.map((e) => row({ type: 'element', index: e }, s.severity, elements[e].name)),
+      ];
+    },
+  };
+
+  const overview = () => {
+    const ranked = signals.map((_, i) => i).sort((a, b) => (SEVERITY_RANK[signals[a].severity] ?? 3) - (SEVERITY_RANK[signals[b].severity] ?? 3));
+    return [
+      kick(projection.strategy ?? projection.domain ?? ''),
+      ...title(projection.title ?? t('overview'), projection.domain),
+      tiles([[containers.length, t('containers')], [units.length, t('units')], [elements.length, t('elements')]]),
+      tiles([[signals.length, t('signals')], [projection.links.length, t('links')], [projection.threads.length, t('threads')]]),
+      el('p', { class: `egraph-note ${consistent.ok ? 'ok' : 'bad'}`, text: consistent.ok ? t('consistent', { elements: fmt(elements.length), units: fmt(units.length) }) : t('inconsistent') }),
+      ...signalList(ranked.slice(0, 12)),
+    ];
+  };
+
+  return {
+    /** Render `sel` ({ type, index }) or, with a falsy `sel`, the overview. */
+    show(sel) {
+      root.replaceChildren(...(views[sel?.type]?.(sel.index) ?? overview()).filter(Boolean));
+      root.scrollTop = 0;
+    },
+  };
+};
