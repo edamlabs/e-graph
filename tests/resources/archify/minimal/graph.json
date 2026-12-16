@@ -1,0 +1,133 @@
+{
+  "schema": "graph/0.1",
+  "domain": "code",
+  "title": "minimal",
+  "nodes": [
+    {
+      "id": "module:m-app",
+      "label": "Module",
+      "name": "app",
+      "parent": null,
+      "props": {
+        "label": "app"
+      }
+    },
+    {
+      "id": "module:m-core",
+      "label": "Module",
+      "name": "core",
+      "parent": null,
+      "props": {
+        "label": "core"
+      }
+    },
+    {
+      "id": "module:m-services",
+      "label": "Module",
+      "name": "services",
+      "parent": null,
+      "props": {
+        "label": "services"
+      }
+    },
+    {
+      "id": "file:app/main.ts",
+      "label": "File",
+      "name": "app/main.ts",
+      "parent": "module:m-app",
+      "metrics": {
+        "loc": 40
+      },
+      "source": {
+        "uri": "app/main.ts"
+      }
+    },
+    {
+      "id": "file:core/db.ts",
+      "label": "File",
+      "name": "core/db.ts",
+      "parent": "module:m-core",
+      "metrics": {
+        "loc": 200
+      },
+      "source": {
+        "uri": "core/db.ts"
+      }
+    },
+    {
+      "id": "file:services/user.ts",
+      "label": "File",
+      "name": "services/user.ts",
+      "parent": "module:m-services",
+      "metrics": {
+        "loc": 120
+      },
+      "source": {
+        "uri": "services/user.ts"
+      }
+    },
+    {
+      "id": "function:000000",
+      "label": "Function",
+      "name": "connect",
+      "parent": "file:core/db.ts",
+      "metrics": {
+        "complexity": 14,
+        "order": 12,
+        "nesting": 0,
+        "length": 0
+      },
+      "source": {
+        "uri": "core/db.ts",
+        "range": {
+          "line": 12
+        }
+      }
+    },
+    {
+      "id": "function:000001",
+      "label": "Function",
+      "name": "getUser",
+      "parent": "file:services/user.ts",
+      "metrics": {
+        "complexity": 3,
+        "order": 8,
+        "nesting": 0,
+        "length": 0
+      },
+      "source": {
+        "uri": "services/user.ts",
+        "range": {
+          "line": 8
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "file:app/main.ts",
+      "to": "file:core/db.ts",
+      "label": "imports"
+    },
+    {
+      "from": "file:app/main.ts",
+      "to": "file:services/user.ts",
+      "label": "imports"
+    },
+    {
+      "from": "file:services/user.ts",
+      "to": "file:core/db.ts",
+      "label": "imports"
+    }
+  ],
+  "signals": [
+    {
+      "id": "s1",
+      "kind": "complexity/function",
+      "severity": "warning",
+      "nodes": [
+        "function:000000"
+      ]
+    }
+  ]
+}

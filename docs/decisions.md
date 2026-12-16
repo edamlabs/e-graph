@@ -24,3 +24,16 @@
   committed files.
 - **Rejected.** Rewriting the block (the spec forbids it). Committing the buffers (weight with no signal). A headless
   browser (more moving parts for the same numbers).
+
+## 2026-12-16 — Archify converter: a container's name is the module path
+
+- **Context.** Parity traps P2 and P3 (`docs/archify-reference.md`). Archify indexes modules by `path`, then `id`.
+  The projection orders containers by `path` (ancestor names joined), then `id`.
+- **Decision.** A converted module is a root container whose `name` is Archify's module path. Its short label goes
+  to `props.label`, which the core ignores. Function ids are `function:<6-digit Atlas index>`, so their final `id`
+  tie-break keeps Archify's order. A function belongs to exactly one signal, the one its `fn[6]` points to: Archify
+  colours a function by that index alone.
+- **Evidence.** The container order then equals Archify's module order on all five datasets, checked by the parity
+  test in phase 2. P4 is void: Atlas `fanIn` and `fanOut` equal the distinct-neighbour counts on every dataset.
+- **Rejected.** `name` = short label: `explainer/vendor` → `vendor` reorders the containers and breaks every
+  index tie-break.

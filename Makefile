@@ -12,7 +12,7 @@ SHELL := bash
 MAKEFLAGS += --no-print-directory
 
 ##### TARGETS #####
-.PHONY: help install fmt lint test oracle deny law check build run clean
+.PHONY: help install fmt lint test oracle convert deny law check build run clean
 
 help:
 	@printf "$(BOLD)$(CYAN)e-graph$(RESET) $(GRAY)· cargo · clippy · cargo-deny · e-law · node · vitest · prek$(RESET)\n\n"
@@ -37,6 +37,9 @@ test: ## every test: Rust workspace, then the oracle and the renderer (vitest)
 
 oracle: ## regenerate the oracle documents under tests/resources/archify
 	@node tools/oracle/all.mjs
+
+convert: ## regenerate graph.json and view.json of every Archify dataset
+	@node tools/convert/archify.mjs
 
 deny: ## advisories, licenses, bans, sources
 	@cargo deny check
