@@ -39,7 +39,7 @@ export const DEFAULT_CONFIG = deepFreeze({
     delay: { span: 0.85, pad: 0.3, top: 0.6 },
   },
   threads: { segments: 24, lift: 0.15, spread: 0.12, selectionLift: 0.05 },
-  camera: { fov: 38, near: 0.05, far: 100, theta: 0.65, phi: 1.36, phiMin: 0.35, phiMax: 1.62, distFactor: 1.55, distMin: 0.28, distMax: 2.2, targetShare: 0.9, idleMs: 2500, idleSpeed: 0.0016 },
+  camera: { fov: 38, near: 0.05, far: 100, theta: 0.65, phi: 1.36, phiMin: 0.35, phiMax: 1.62, distFactor: 1.55, distMin: 0.28, distMax: 2.2, targetShare: 0.9, idleMs: 2500, idleSpanMs: 20000, idleSpeed: 0.0016 },
   scene: { growMs: 2600, growOvershoot: 1.18, scaleDivisor: 95, pixelRatioCap: 2, boxMargin: 0.18, threadOpacity: [0.08, 0.03], selectionOpacity: 0.55, filterDim: 0.07 },
   labels: { max: 24 },
   find: { maxResults: 40 },
