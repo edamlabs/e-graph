@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { DATASETS, SYNTH, open, projectionUrl, state } from './support.mjs';
+import { SYNTH, open, projectionUrl, state } from './support.mjs';
 
+// The real repositories are drawn by repos.spec.mjs, from the registry; here, what is not a repository.
 test.describe('every dataset loads and draws what its projection holds', { tag: '@integrity' }, () => {
-  for (const name of DATASETS) {
+  for (const name of ['minimal']) {
     test(name, async ({ page, request }) => {
       const projection = await (await request.get(projectionUrl(name))).json();
       const { errors } = await open(page, { src: projectionUrl(name) });

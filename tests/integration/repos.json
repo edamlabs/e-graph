@@ -1,0 +1,51 @@
+{
+  "analyser": { "name": "archify", "url": "https://github.com/tt-a1i/archify", "commit": "694919b8b402137380e97b4f65f0f9ae244cf622" },
+  "repos": [
+    {
+      "name": "django",
+      "url": "https://github.com/django/django",
+      "commit": "7045038d1c888baf7efa694770e04b04fbfbce6b",
+      "language": "py",
+      "licence": "BSD-3-Clause",
+      "label": "Django",
+      "regenerate": true
+    },
+    {
+      "name": "e-law",
+      "url": "https://github.com/edamlabs/e-law",
+      "commit": "a7edd81252e616ee69b358e2e9252fec97c0e3c4",
+      "language": "rust",
+      "licence": "MIT",
+      "label": "e-law · Rust",
+      "regenerate": true
+    },
+    {
+      "name": "langchain-core",
+      "url": "https://github.com/langchain-ai/langchain",
+      "commit": "2775506076baf2cba8126b21b9e63424fcd97ab9",
+      "scope": "libs/core",
+      "language": "py",
+      "licence": "MIT",
+      "regenerate": false,
+      "note": "Archify's own experiments dataset, made by an older analyser (python@3.13.18); kept frozen"
+    },
+    {
+      "name": "archify",
+      "url": "https://github.com/tt-a1i/archify",
+      "commit": "f94aef4b545bac88a93385dc12ae6d1c9fd5dff6",
+      "language": "ts",
+      "licence": "MIT",
+      "regenerate": false,
+      "note": "Archify's own experiments dataset, made by an older analyser; kept frozen"
+    },
+    {
+      "name": "aivo",
+      "url": null,
+      "commit": "7947fedd5b717025cbd9b46e8f0c145db492acde",
+      "language": "py",
+      "licence": "private",
+      "regenerate": false,
+      "note": "findr/aivo-agents feat/mcp, private: the dataset is the record"
+    }
+  ]
+}

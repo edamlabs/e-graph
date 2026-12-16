@@ -41,6 +41,11 @@ the oracle, and `digest.json` pins them.
 | `aivo` | `build-data.mjs` on findr/aivo-agents | 12 | 332 | 1,593 | 28 | 7-module cycle |
 | `django` | `code-analysis prepare` + `build-data.mjs` on django/django `7045038` (BSD-3) | 21 | 921 | 9,376 | 307 | trunk `conf`; largest module 55,244 lines |
 
+The real repositories behind these fixtures are listed with their pinned commit in `tests/integration/repos.json`.
+`make repos` checks each one out, reruns Archify at its pin where the fixture can be regenerated (`regenerate: true`),
+checks every committed file still comes out byte for byte, and times each stage. The report goes to
+`.ergon/reports/repos/<stamp>/`. The integration tier draws every repository of the list (`repos.spec.mjs`).
+
 ## Known parity traps
 
 The structure block breaks some ties by insertion order and by names the contracts do not carry yet. They are
