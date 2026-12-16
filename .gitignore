@@ -28,3 +28,6 @@ node_modules/
 
 # Vite demo build
 /dist/
+
+# wasm-bindgen output (make wasm)
+/renderer/src/core/pkg/
