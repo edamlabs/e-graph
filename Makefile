@@ -12,7 +12,7 @@ SHELL := bash
 MAKEFLAGS += --no-print-directory
 
 ##### TARGETS #####
-.PHONY: help install wasm fmt lint test oracle convert project deny law check build run clean
+.PHONY: help install wasm fmt lint test oracle convert project bench deny law check build run clean
 
 help:
 	@printf "$(BOLD)$(CYAN)e-graph$(RESET) $(GRAY)· cargo · clippy · cargo-deny · e-law · node · vitest · prek$(RESET)\n\n"
@@ -45,6 +45,11 @@ convert: ## regenerate graph.json and view.json of every Archify dataset
 project: ## regenerate projection.json of every Archify dataset with the release CLI
 	@cargo build -q --release --locked -p egraph-cli
 	@for d in tests/resources/archify/*/; do ./target/release/egraph project --graph $$d/graph.json --view $$d/view.json --out $$d/projection.json; done
+
+bench: ## time `egraph project` in release on a synthetic 10k containers / 200k units graph (measure only)
+	@node tools/synth/synth.mjs target/bench --seed=1 --containers=10000 --units=200000 --elements=200000 --edges=400000 --signals=100
+	@cargo build -q --release --locked -p egraph-cli
+	@TIMEFORMAT='egraph project, 10k containers / 200k units: %Rs'; time ./target/release/egraph project --graph target/bench/graph.json --view target/bench/view.json --out target/bench/projection.json
 
 deny: ## advisories, licenses, bans, sources
 	@cargo deny check

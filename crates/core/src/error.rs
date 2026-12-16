@@ -13,6 +13,7 @@ pub enum Code {
     RoleViolation,
     UnknownEdgeNode,
     UnknownSignalNode,
+    UnknownCutNode,
 }
 
 impl Code {
@@ -28,6 +29,7 @@ impl Code {
             Self::RoleViolation => "role-violation",
             Self::UnknownEdgeNode => "unknown-edge-node",
             Self::UnknownSignalNode => "unknown-signal-node",
+            Self::UnknownCutNode => "unknown-cut-node",
         }
     }
 }

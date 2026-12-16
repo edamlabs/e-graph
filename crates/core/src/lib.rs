@@ -7,6 +7,7 @@ pub mod model;
 
 mod catalog;
 mod emit;
+mod fold;
 mod lift;
 mod strategy;
 mod totals;
@@ -15,6 +16,7 @@ mod tree;
 use crate::catalog::Catalog;
 use crate::emit::Emit;
 use crate::error::Error;
+use crate::fold::Fold;
 use crate::lift::Lift;
 use crate::model::graph::Graph;
 use crate::model::projection::Projection;
@@ -35,14 +37,15 @@ pub fn validate(graph: &Graph, view: &View) -> Result<(), Error> {
 /// Project a graph through its view and cut.
 ///
 /// # Errors
-/// The same violations [`validate`] reports.
-pub fn project(graph: &Graph, view: &View, _cut: &Cut) -> Result<Projection, Error> {
+/// The same violations [`validate`] reports, and a cut naming an id that is not a container.
+pub fn project(graph: &Graph, view: &View, cut: &Cut) -> Result<Projection, Error> {
     let tree = Tree::build(graph, view)?;
+    let fold = Fold::build(graph, view, &tree, cut)?;
     let relations = match &view.strategy {
         view::Strategy::DependencyLayers { relations, .. } => Some(relations.as_slice()),
         view::Strategy::Containment => None,
     };
-    let catalog = Catalog::build(graph, view, &tree, relations.is_none());
+    let catalog = Catalog::build(graph, view, &tree, &fold, relations.is_none());
     let lift = Lift::build(graph, &tree, &catalog, relations);
     let census = Census::build(graph, view, &tree);
     let ground = Ground {
@@ -70,6 +73,7 @@ pub fn project(graph: &Graph, view: &View, _cut: &Cut) -> Result<Projection, Err
         view,
         tree: &tree,
         catalog: &catalog,
+        fold: &fold,
         census: &census,
         shape: &shape,
     };

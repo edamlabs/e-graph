@@ -1,6 +1,7 @@
 //! Step 7: the computed parts assembled into a projection, in contract order.
 
 use crate::catalog::Catalog;
+use crate::fold::Fold;
 use crate::lift::Lift;
 use crate::model::graph::{Graph, Node};
 use crate::model::number::{Number, Slot};
@@ -10,12 +11,16 @@ use crate::strategy::Shape;
 use crate::totals::Census;
 use crate::tree::Tree;
 
+/// Label of the unit that stands for a container's units once the unit budget aggregates them.
+const AGGREGATE_LABEL: &str = "aggregate";
+
 /// Everything a projection is made of, computed.
 pub(crate) struct Emit<'a> {
     pub graph: &'a Graph,
     pub view: &'a View,
     pub tree: &'a Tree,
     pub catalog: &'a Catalog,
+    pub fold: &'a Fold,
     pub census: &'a Census,
     pub shape: &'a Shape,
 }
@@ -38,7 +43,7 @@ impl Emit<'_> {
                 path: tree.path[c].clone(),
                 depth: tree.depth[c],
                 containment_parent: Slot(tree.parent[c].and_then(|p| catalog.container[p])),
-                collapsed: false,
+                collapsed: self.fold.collapsed[c],
                 tree_parent: Slot(shape.tree_parent[i]),
                 root: shape.root[i],
                 rank: shape.rank[i],
@@ -61,16 +66,20 @@ impl Emit<'_> {
         self.catalog
             .units
             .iter()
-            .map(|&u| Unit {
-                id: self.node(u).id.clone(),
-                name: self.node(u).name.clone(),
-                label: self.node(u).label.clone(),
+            .zip(&self.catalog.aggregate)
+            .map(|(&u, aggregate)| Unit {
+                id: aggregate.map_or_else(
+                    || self.node(u).id.clone(),
+                    |a| format!("{}#units", self.node(a.owner).id),
+                ),
+                name: aggregate.map_or_else(|| self.node(u).name.clone(), |a| format!("{} units", a.count)),
+                label: aggregate.map_or_else(|| self.node(u).label.clone(), |_| AGGREGATE_LABEL.into()),
                 container: self.tree.parent[u]
                     .and_then(|p| self.catalog.container[p])
                     .unwrap_or_default(),
-                size: Number(self.node(u).metric(size)),
-                aggregated: false,
-                source: self.node(u).source.clone(),
+                size: Number(aggregate.map_or_else(|| self.node(u).metric(size), |a| a.size)),
+                aggregated: aggregate.is_some(),
+                source: aggregate.is_none().then(|| self.node(u).source.clone()).flatten(),
             })
             .collect()
     }

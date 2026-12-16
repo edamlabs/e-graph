@@ -2,15 +2,28 @@
 
 use std::cmp::Ordering;
 
+use crate::fold::Fold;
 use crate::model::graph::Graph;
 use crate::model::view::{Role, View};
 use crate::tree::Tree;
+
+/// The single unit that stands for every unit of a container the unit budget aggregated.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Aggregate {
+    /// The container node that owns the aggregated unit.
+    pub owner: usize,
+    pub count: usize,
+    pub size: f64,
+}
 
 /// Listed nodes in contract order, and every node's projection slot.
 #[derive(Debug)]
 pub(crate) struct Catalog {
     pub containers: Vec<usize>,
+    /// One node per listed unit; an aggregated container keeps only its first unit, as the carrier.
     pub units: Vec<usize>,
+    /// Parallel to `units`: what the unit stands for when it is an aggregate.
+    pub aggregate: Vec<Option<Aggregate>>,
     pub elements: Vec<usize>,
     /// Projection index of a listed container node, of a unit node, of an element node.
     pub slot: Vec<Option<usize>>,
@@ -33,9 +46,9 @@ impl Catalog {
         containers
     }
 
-    fn order_units(graph: &Graph, tree: &Tree, slot: &[Option<usize>]) -> Vec<usize> {
+    fn order_units(graph: &Graph, tree: &Tree, fold: &Fold, slot: &[Option<usize>]) -> Vec<usize> {
         let mut units: Vec<usize> = (0..graph.nodes.len()).filter(|&n| tree.role[n] == Role::Unit).collect();
-        let owner = |n: usize| tree.parent[n].and_then(|p| slot[p]);
+        let owner = |n: usize| tree.parent[n].and_then(|p| fold.near[p]).and_then(|v| slot[v]);
         units.sort_by(|&a, &b| {
             owner(a)
                 .cmp(&owner(b))
@@ -45,9 +58,15 @@ impl Catalog {
         units
     }
 
-    fn order_elements(graph: &Graph, view: &View, tree: &Tree, slot: &[Option<usize>]) -> Vec<usize> {
+    fn order_elements(graph: &Graph, view: &View, tree: &Tree, fold: &Fold, slot: &[Option<usize>]) -> Vec<usize> {
+        let aggregated = |n: usize| {
+            tree.parent[n]
+                .and_then(|u| tree.parent[u])
+                .and_then(|c| fold.near[c])
+                .is_some_and(|v| fold.aggregate[v])
+        };
         let mut elements: Vec<usize> = (0..graph.nodes.len())
-            .filter(|&n| tree.role[n] == Role::Element)
+            .filter(|&n| tree.role[n] == Role::Element && !aggregated(n))
             .collect();
         let owner = |n: usize| tree.parent[n].and_then(|p| slot[p]);
         let order = |n: usize| graph.nodes[n].metric(view.metrics.element_order.as_deref());
@@ -62,20 +81,53 @@ impl Catalog {
         elements
     }
 
-    /// The catalog of a validated graph. `all` lists every container; otherwise only those with units of their own.
-    pub fn build(graph: &Graph, view: &View, tree: &Tree, all: bool) -> Self {
+    /// The catalog of a validated graph cut by `fold`. `all` lists every visible container; otherwise only those
+    /// with units of their own once the folded ones have handed theirs up.
+    pub fn build(graph: &Graph, view: &View, tree: &Tree, fold: &Fold, all: bool) -> Self {
         let n = graph.nodes.len();
+        let unit_size = view.metrics.unit_size.as_deref();
+        let holder = |u: usize| tree.parent[u].and_then(|p| fold.near[p]);
         let mut owns = vec![false; n];
         (0..n)
             .filter(|&u| tree.role[u] == Role::Unit)
-            .filter_map(|u| tree.parent[u])
+            .filter_map(holder)
             .for_each(|c| owns[c] = true);
-        let containers = Self::order_containers(graph, tree, |c| all || owns[c]);
+        let containers = Self::order_containers(graph, tree, |c| fold.near[c] == Some(c) && (all || owns[c]));
         let mut slot = vec![None; n];
         containers.iter().enumerate().for_each(|(i, &c)| slot[c] = Some(i));
-        let units = Self::order_units(graph, tree, &slot);
+        let sorted = Self::order_units(graph, tree, fold, &slot);
+        let mut carrier: Vec<Option<usize>> = vec![None; n];
+        let mut totals: Vec<(usize, f64)> = vec![(0, 0.0); n];
+        sorted
+            .iter()
+            .filter_map(|&u| holder(u).map(|c| (u, c)))
+            .for_each(|(u, c)| {
+                carrier[c].get_or_insert(u);
+                totals[c].0 += 1;
+                totals[c].1 += graph.nodes[u].metric(unit_size);
+            });
+        let units: Vec<usize> = sorted
+            .iter()
+            .copied()
+            .filter(|&u| holder(u).is_none_or(|c| !fold.aggregate[c] || carrier[c] == Some(u)))
+            .collect();
+        let aggregate = units
+            .iter()
+            .map(|&u| {
+                holder(u).filter(|&c| fold.aggregate[c]).map(|c| Aggregate {
+                    owner: c,
+                    count: totals[c].0,
+                    size: totals[c].1,
+                })
+            })
+            .collect();
         units.iter().enumerate().for_each(|(i, &u)| slot[u] = Some(i));
-        let elements = Self::order_elements(graph, view, tree, &slot);
+        for &u in &sorted {
+            if let Some(c) = holder(u).filter(|&c| fold.aggregate[c]) {
+                slot[u] = carrier[c].and_then(|rep| slot[rep]);
+            }
+        }
+        let elements = Self::order_elements(graph, view, tree, fold, &slot);
         elements.iter().enumerate().for_each(|(i, &e)| slot[e] = Some(i));
         let mut container = vec![None; n];
         let mut unit = vec![None; n];
@@ -94,6 +146,7 @@ impl Catalog {
         Self {
             containers,
             units,
+            aggregate,
             elements,
             slot,
             container,
