@@ -1,6 +1,7 @@
 // Derived from Archify atlas3d.js (MIT, Copyright (c) 2026 theshyfan; portions (c) 2026 tt-a1i, (c) 2025 Cocoon AI), https://github.com/tt-a1i/archify @ 694919b
 // The generic side panel: name, label, path, totals, signals and the source link of whatever is selected, or the overview.
 import { el, fmt } from './dom.js';
+import { short } from './short.js';
 
 const SAFE_URI = /^https?:\/\//i;
 const SEVERITY_RANK = Object.freeze({ error: 0, warning: 1, info: 2 });
@@ -11,6 +12,7 @@ const heading = (title, note) => el('h5', { class: 'egraph-h' }, title, note ? e
 /** Everything the panel needs to know about one projection; `show(sel)` renders the selection into `root`. */
 export const createPanel = ({ root, projection, t, theme, consistent, onSelect }) => {
   const { containers, units, elements, signals } = projection;
+  const names = short(containers.map((c) => c.path));
   const dot = (severity) => el('i', { style: `background:${theme.severities[severity] ?? theme.palette.element}` });
   const row = (sel, severity, name, note) => {
     const b = el('button', { type: 'button', class: 'egraph-rel' }, dot(severity), el('span', { text: name }), el('em', { text: note ?? '' }));
@@ -41,10 +43,10 @@ export const createPanel = ({ root, projection, t, theme, consistent, onSelect }
       ];
       return [
         kick(`${role}${k.inCycle ? ` · ${t('inCycle')}` : ''}`, worst(list)),
-        ...title(k.name, `${k.label} · ${k.path}`),
+        ...title(names[c], `${k.label} · ${k.path}`),
         tiles([[k.totals.units, t('units')], [k.totals.elements, t('elements')], [k.totals.size, t('size')]]),
         ...signalList(list),
-        ...(related.length ? [heading(t('related'), fmt(related.length)), ...related.map(([i, kind, w]) => row({ type: 'container', index: i }, undefined, containers[i].name, `${kind} · ${fmt(w)}`))] : []),
+        ...(related.length ? [heading(t('related'), fmt(related.length)), ...related.map(([i, kind, w]) => row({ type: 'container', index: i }, undefined, names[i], `${kind} · ${fmt(w)}`))] : []),
       ];
     },
     unit: (u) => {
@@ -78,7 +80,7 @@ export const createPanel = ({ root, projection, t, theme, consistent, onSelect }
         ...title(s.message || s.kind, s.id),
         tiles([[s.containers.length, t('containers')], [s.units.length, t('units')], [s.elements.length, t('elements')]]),
         heading(t('affects')),
-        ...s.containers.map((c) => row({ type: 'container', index: c }, undefined, containers[c].name)),
+        ...s.containers.map((c) => row({ type: 'container', index: c }, undefined, names[c])),
         ...s.units.map((u) => row({ type: 'unit', index: u }, undefined, units[u].name)),
         ...s.elements.map((e) => row({ type: 'element', index: e }, s.severity, elements[e].name)),
       ];

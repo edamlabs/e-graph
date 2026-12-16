@@ -1,15 +1,17 @@
 // Derived from Archify atlas3d.js (MIT, Copyright (c) 2026 theshyfan; portions (c) 2026 tt-a1i, (c) 2025 Cocoon AI), https://github.com/tt-a1i/archify @ 694919b
 // HTML labels over containers and the layer ticks on the case's left edge, projected to the screen each frame.
 import { el } from './dom.js';
+import { short } from './short.js';
 
 /** Label buttons for every container and a tick label per height level; `place()` repositions them for the current camera. */
 export const createLabels = ({ layer, projection, layoutResult, scene, t, theme, onSelect }) => {
   const { containers } = projection;
   const hasCycles = projection.stats?.hasCycles ?? false;
   const { nodes, trunk, blob, maxRank, layerY, trunkHeight } = layoutResult;
+  const names = short(containers.map((c) => c.path));
   const baseLayer = containers[trunk]?.layer ?? 0;
   const buttons = containers.map((c, i) => {
-    const b = el('button', { type: 'button', class: `egraph-lbl${i === trunk ? ' core' : ''}`, text: c.name });
+    const b = el('button', { type: 'button', class: `egraph-lbl${i === trunk ? ' core' : ''}`, text: names[i] });
     const color = theme.labels[c.label]?.color;
     if (color) b.style.color = color;
     b.addEventListener('click', () => onSelect(i));

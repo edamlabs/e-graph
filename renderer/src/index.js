@@ -7,6 +7,7 @@ import { createLabels } from './interaction/labels.js';
 import { createPanel } from './interaction/panel.js';
 import { pickUnit } from './interaction/pick.js';
 import { selectionOf } from './interaction/selection.js';
+import { short } from './interaction/short.js';
 import { translator } from './i18n/index.js';
 import { layout } from './layout/index.js';
 import { consistency } from './particles/consistency.js';
@@ -139,7 +140,7 @@ export const createRenderer = (host, projection, options = {}) => {
       layer: labelLayer, projection: next, layoutResult, scene, t, theme,
       onSelect: (index) => (state.sel?.type === 'container' && state.sel.index === index ? select(null) : select({ type: 'container', index })),
     });
-    live = { projection: next, layoutResult, built, scene, orbit, labels, panel };
+    live = { projection: next, names: short(next.containers.map((c) => c.path)), layoutResult, built, scene, orbit, labels, panel };
     panel.show(null);
     resize();
   };
@@ -204,9 +205,9 @@ export const createRenderer = (host, projection, options = {}) => {
     }
     tip.hidden = u === -1;
     if (u === -1) return;
-    const { units, containers, elements } = live.projection;
+    const { units, elements } = live.projection;
     const count = elements.filter((x) => x.unit === u).length;
-    tip.replaceChildren(el('b', { text: units[u].name }), `${containers[units[u].container].name} · ${fmt(units[u].size)} ${t('size')} · ${fmt(count)} ${t('elements')}`);
+    tip.replaceChildren(el('b', { text: units[u].name }), `${live.names[units[u].container]} · ${fmt(units[u].size)} ${t('size')} · ${fmt(count)} ${t('elements')}`);
     tip.style.transform = `translate(${Math.min(e.clientX - r.left + 14, r.width - 300)}px, ${e.clientY - r.top + 14}px)`;
   };
   const onUp = (e) => {
