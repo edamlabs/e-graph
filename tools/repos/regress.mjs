@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { documents, ROOT } from '../convert/archify.mjs';
 import { load } from '../oracle/oracle.mjs';
+import { parity } from './parity.mjs';
 import { resolveConfig } from '../../renderer/src/config.js';
 import { layout } from '../../renderer/src/layout/index.js';
 import { buildParticles } from '../../renderer/src/particles/index.js';
@@ -65,6 +66,19 @@ const regenerate = (repo, archify) => {
   }
 };
 
+/** Our engine on the repository's checkout: its graph against the committed one, and its time. */
+const scan = (repo) => {
+  const src = checkout(repo.name, repo.url, repo.commit);
+  const out = mkdtempSync(join(tmpdir(), `egraph-scan-${repo.name}-`));
+  try {
+    const args = ['scan', repo.scope ? join(src, repo.scope) : src, '--language', repo.language, '--out', out, '--timing'];
+    const ms = Math.min(...Array.from({ length: 3 }, () => Number(spawnSync(CLI, args).stderr.toString().match(/scan\s+([\d.]+)/)[1])));
+    return { ms, ...parity(JSON.parse(readFileSync(join(out, 'graph.json'), 'utf8')), JSON.parse(readFileSync(join(ROOT, repo.name, 'graph.json'), 'utf8'))) };
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+};
+
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /** One repository: regenerated when it can be, then convert, core and renderer checked and timed. */
@@ -77,6 +91,13 @@ const run = (repo, archify) => {
     row.analyseMs = Math.round(fresh.analyse);
     row.buildMs = Math.round(fresh.build);
     row.checks.dataset = same(fresh.payload, committed);
+  }
+  if (repo.engine) {
+    const ours = scan(repo);
+    row.scanMs = Math.round(ours.ms);
+    row.parity = ours.score;
+    row.checks.engine = ours.ok;
+    row.checks.tenfold = row.analyseMs === undefined || ours.ms * 10 <= row.analyseMs;
   }
   const docs = documents(repo.name);
   row.checks.graph = docs['graph.json'] === readFileSync(join(dir, 'graph.json'), 'utf8');
@@ -117,9 +138,9 @@ const report = (rows) => {
     '',
     `Analyser ${REGISTRY.analyser.name} @ ${REGISTRY.analyser.commit.slice(0, 7)}. Times in ms, best of 3 for ours.`,
     '',
-    '| Repo | Commit | Files | Modules | Functions | Analyse | Build | Convert | Parse | Core | Layout | Particles | Checks |',
-    '|---|---|---|---|---|---|---|---|---|---|---|---|---|',
-    ...rows.map((r) => `| ${r.name} | ${r.commit.slice(0, 7)} | ${r.files} | ${r.modules} | ${r.functions} | ${cell(r.analyseMs)} | ${cell(r.buildMs)} | ${r.convertMs} | ${r.parseMs} | ${r.coreMs} | ${r.layoutMs} | ${r.particlesMs} | ${Object.entries(r.checks).map(([k, v]) => `${k} ${v ? '✓' : '✗'}`).join(', ')} |`),
+    '| Repo | Commit | Files | Modules | Functions | Analyse | Scan (ours) | Parity m·f·fn·imp | Build | Convert | Parse | Core | Layout | Particles | Checks |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|',
+    ...rows.map((r) => `| ${r.name} | ${r.commit.slice(0, 7)} | ${r.files} | ${r.modules} | ${r.functions} | ${cell(r.analyseMs)} | ${cell(r.scanMs)} | ${r.parity ? Object.values(r.parity).map((v) => v.toFixed(3)).join(' · ') : '—'} | ${cell(r.buildMs)} | ${r.convertMs} | ${r.parseMs} | ${r.coreMs} | ${r.layoutMs} | ${r.particlesMs} | ${Object.entries(r.checks).map(([k, v]) => `${k} ${v ? '✓' : '✗'}`).join(', ')} |`),
     '',
   ].join('\n');
   writeFileSync(join(out, 'report.md'), md);

@@ -1,0 +1,157 @@
+//! The Python adapter: Archify's function, measure and import rules, one case each.
+
+#![allow(clippy::unwrap_used, clippy::panic, reason = "a failed lookup is the test failing")]
+
+use egraph_code::adapters::python::Python;
+use egraph_code::adapters::{Language, Tree};
+use egraph_code::facts::{Facts, Import};
+use egraph_engine::Source;
+
+fn parse(text: &str) -> Facts {
+    Python.parse(&Source {
+        path: "m.py".to_owned(),
+        text: text.to_owned(),
+    })
+}
+
+fn measure(text: &str) -> (u32, u32) {
+    let facts = parse(text);
+    (facts.functions[0].complexity, facts.functions[0].nesting)
+}
+
+#[test]
+fn names_follow_classes_and_enclosing_functions() {
+    let facts =
+        parse("class A:\n    def m(self):\n        def inner(): pass\n\n@d\nasync def f(): pass\nx = lambda: 0\n");
+    let names = facts
+        .functions
+        .iter()
+        .map(|f| (f.name.as_str(), f.line, f.end))
+        .collect::<Vec<_>>();
+    assert_eq!(names, [("A.m", 2, 3), ("A.m.<locals>.inner", 3, 3), ("f", 6, 6)]);
+}
+
+#[test]
+fn branches_loops_handlers_and_boolean_operands_add_paths() {
+    assert_eq!(measure("def f(a, b):\n    pass\n"), (1, 0));
+    assert_eq!(
+        measure("def f(a):\n    if a:\n        pass\n    elif a:\n        pass\n    else:\n        pass\n"),
+        (3, 1)
+    );
+    assert_eq!(measure("def f(a, b, c):\n    return a and b or c\n"), (3, 0));
+    assert_eq!(
+        measure("def f(a):\n    for x in a:\n        while x:\n            pass\n"),
+        (3, 2)
+    );
+    assert_eq!(
+        measure("def f(a):\n    try:\n        pass\n    except E:\n        pass\n    except F:\n        pass\n"),
+        (3, 1)
+    );
+    assert_eq!(
+        measure("def f(a):\n    return [x for x in a if x if x > 1] if a else 0\n"),
+        (5, 0)
+    );
+}
+
+#[test]
+fn with_and_try_nest_without_adding_paths() {
+    assert_eq!(
+        measure("def f(a):\n    with a:\n        try:\n            pass\n        finally:\n            pass\n"),
+        (1, 2)
+    );
+}
+
+#[test]
+fn a_case_counts_unless_it_matches_anything() {
+    assert_eq!(
+        measure(
+            "def f(a):\n    match a:\n        case 1:\n            pass\n        case x if x:\n            pass\n        case _:\n            pass\n"
+        ),
+        (3, 1)
+    );
+}
+
+#[test]
+fn a_lambda_belongs_to_its_function_and_a_nested_function_does_not() {
+    assert_eq!(
+        measure("def f(a):\n    g = lambda x: x if x else 0\n    def h():\n        if a: pass\n"),
+        (2, 0)
+    );
+}
+
+#[test]
+fn lines_are_counted_as_python_splits_them() {
+    assert_eq!(parse("").loc, 0);
+    assert_eq!(parse("a = 1").loc, 1);
+    assert_eq!(parse("a = 1\r\nb = 2\n").loc, 2);
+    assert_eq!(parse("a = '\x0c'\n").loc, 2);
+}
+
+#[test]
+fn imports_keep_their_level_module_and_sorted_names() {
+    let facts = parse("import a.b as c, d\nfrom ..p import z, y\nfrom . import *\ndef f():\n    import late\n");
+    let seen = facts
+        .imports
+        .iter()
+        .map(|i| (i.level, i.module.as_str(), i.names.join(",")))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        seen,
+        [
+            (0, "a.b", "*".into()),
+            (0, "d", "*".into()),
+            (2, "p", "y,z".into()),
+            (1, "", "*".into()),
+            (0, "late", "*".into())
+        ]
+    );
+}
+
+fn resolve(level: u32, module: &str, names: &[&str], from: &str, files: &[&str]) -> Vec<String> {
+    let import = Import {
+        level,
+        module: module.to_owned(),
+        names: names.iter().map(|&n| n.to_owned()).collect(),
+    };
+    Python.resolve(&import, from, &Tree::of(files.iter().copied()))
+}
+
+const TREE: &[&str] = &[
+    "pkg/__init__.py",
+    "pkg/a.py",
+    "pkg/sub/__init__.py",
+    "pkg/sub/b.py",
+    "src/lib/c.py",
+    "ns/d.py",
+    "main.py",
+];
+
+#[test]
+fn an_absolute_import_finds_its_module_and_the_packages_above_it() {
+    assert_eq!(
+        resolve(0, "pkg.sub.b", &["*"], "main.py", TREE),
+        ["pkg/sub/b.py", "pkg/__init__.py", "pkg/sub/__init__.py"]
+    );
+    assert_eq!(resolve(0, "lib.c", &["*"], "main.py", TREE), ["src/lib/c.py"]);
+    assert_eq!(resolve(0, "requests", &["*"], "main.py", TREE), [] as [String; 0]);
+}
+
+#[test]
+fn a_name_imported_from_a_package_is_a_submodule_before_it_is_an_attribute() {
+    assert_eq!(
+        resolve(0, "pkg", &["a"], "main.py", TREE),
+        ["pkg/a.py", "pkg/__init__.py"]
+    );
+    assert_eq!(
+        resolve(0, "pkg", &["a", "thing"], "main.py", TREE),
+        ["pkg/__init__.py", "pkg/a.py"]
+    );
+    assert_eq!(resolve(0, "ns", &["d", "missing"], "main.py", TREE), ["ns/d.py"]);
+}
+
+#[test]
+fn a_relative_import_starts_at_its_package_and_never_reenters_its_own() {
+    assert_eq!(resolve(1, "", &["a"], "pkg/sub/b.py", TREE), ["pkg/sub/__init__.py"]);
+    assert_eq!(resolve(2, "a", &["*"], "pkg/sub/b.py", TREE), ["pkg/a.py"]);
+    assert_eq!(resolve(3, "a", &["*"], "pkg/a.py", TREE), [] as [String; 0]);
+}

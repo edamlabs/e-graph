@@ -6,7 +6,7 @@ yanked = "deny"
 ##### LICENSES #####
 [licenses]
 version = 2
-allow = ["MIT", "Apache-2.0", "Apache-2.0 WITH LLVM-exception", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Unicode-3.0", "Zlib"]
+allow = ["MIT", "Apache-2.0", "Apache-2.0 WITH LLVM-exception", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Unicode-3.0", "Unicode-DFS-2016", "Zlib"]
 confidence-threshold = 0.9
 unused-allowed-license = "allow"
 
@@ -14,6 +14,10 @@ unused-allowed-license = "allow"
 [bans]
 multiple-versions = "warn"
 wildcards = "deny"
+# A parser is reachable only through its domain: nothing else may link it.
+deny = [
+    { crate = "ruff_python_parser", wrappers = ["egraph-code"] },
+]
 
 ##### SOURCES #####
 [sources]

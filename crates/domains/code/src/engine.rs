@@ -1,0 +1,69 @@
+//! The code engine: the domain's side of the generic mechanism.
+
+use egraph_engine::{Domain, Emit, Harvest, Source, Want};
+
+use crate::adapters::{self, Language};
+use crate::bank;
+use crate::facts::Facts;
+use crate::model::{Model, Select};
+use crate::view;
+
+/// The code domain, over the languages it was given.
+pub struct Code {
+    select: Select,
+    languages: Vec<&'static dyn Language>,
+}
+
+impl Code {
+    /// The domain reading only the languages whose extensions are named; all of them when none is.
+    #[must_use]
+    pub fn of(extensions: &[String]) -> Self {
+        let named = |language: &&'static dyn Language| {
+            extensions.is_empty() || language.extensions().iter().any(|e| extensions.iter().any(|x| x == e))
+        };
+        Self {
+            select: Select::of(),
+            languages: adapters::LANGUAGES.iter().copied().filter(named).collect(),
+        }
+    }
+
+    fn parse_language(&self, path: &str) -> Option<&'static dyn Language> {
+        let extension = path.rsplit_once('.').map(|(_, e)| e)?;
+        self.languages
+            .iter()
+            .copied()
+            .find(|language| language.extensions().contains(&extension))
+    }
+}
+
+impl Domain for Code {
+    type Facts = Facts;
+
+    fn enters(&self, dir: &str) -> bool {
+        !self.select.excluded(&format!("{dir}/"))
+    }
+
+    fn wants(&self, path: &str) -> Want {
+        let marker = path
+            .rsplit('/')
+            .next()
+            .is_some_and(|name| bank::MARKERS.contains(&name));
+        match (self.select.excluded(path), self.parse_language(path).is_some(), marker) {
+            (true, _, _) | (false, false, false) => Want::Skip,
+            (false, true, _) => Want::Parse,
+            (false, false, true) => Want::Note,
+        }
+    }
+
+    fn parse(&self, source: &Source) -> Facts {
+        self.parse_language(&source.path)
+            .map_or_else(Facts::default, |language| language.parse(source))
+    }
+
+    fn emit(&self, harvest: Harvest<Facts>) -> Emit {
+        Emit {
+            graph: Model::of(&harvest, &self.select).graph(&harvest.title),
+            view: view::of(),
+        }
+    }
+}

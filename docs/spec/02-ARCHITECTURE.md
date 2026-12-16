@@ -82,6 +82,9 @@ egraph/
     core/                    egraph-core: model, validation, strategies, projection
     cli/                     egraph-cli (binary egraph): validate, project
     wasm/                    egraph-wasm: WebAssembly wrapper
+    engine/                  egraph-engine: the generic mechanism a domain runs through (walk, parse, emit)
+    domains/<domain>/        one crate per domain: facts, adapters/, model, rules/, view, bank, engine
+      code/                  egraph-code: source code; adapters/python.rs
   renderer/                  JavaScript package @edamlabs/egraph-renderer
     src/
       layout/                3D positions from the projection

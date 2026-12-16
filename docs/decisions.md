@@ -87,3 +87,20 @@
   Screenshots are `egraph-synth-*.png` in `.ergon/scratch/grafo/shots/`.
 - **Rejected.** A hard cap: every folded container would draw the same size and size would carry no information.
   Shrinking Archify's constants: it breaks parity.
+
+## 2026-12-16 — Domains in Rust behind one generic engine; parsers native where they win
+
+**Decision.** A domain is a crate under `crates/domains/` with one fixed taxonomy (`facts`, `adapters/`, `model`,
+`rules/`, `view`, `bank`, `engine`). `crates/engine` holds the generic mechanism (walk, parallel parse, emit) behind the
+trait `Domain`, statically dispatched; a domain's `engine.rs` is its implementation. Graph algorithms stay in the core:
+an engine builds a model, the core computes on it. Parsers: `ruff_python_parser` (Python), `oxc` (JS/TS), `syn` (Rust);
+tree-sitter for languages without a native Rust parser.
+
+**Evidence.** Parser bench, 10 interleaved rounds: tree-sitter/native = 8.72 (Python, Django), 21.59 (JS, Archify),
+1.34 (Rust, e-law), equal facts in both arms. First adapter: Django scanned in 56 ms against Archify's 15.5 s, with
+modules, files, function measures and import edges all equal.
+
+**Rejected.** The framework in Python with bindings (spec 08's presumption): the parsers are Rust, the speed bar and
+wasm ask for it; bindings come later. One engine type per domain with its own mechanics: the walk and the parallel parse
+would be written once per domain. tree-sitter everywhere for one adapter shape: 9× and 22× slower where a native parser
+exists. `syn` is kept at 1.34× for parity — Archify uses it — not for speed.

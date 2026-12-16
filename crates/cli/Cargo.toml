@@ -14,7 +14,9 @@ path = "src/main.rs"
 
 [dependencies]
 clap.workspace = true
+egraph-code.workspace = true
 egraph-core.workspace = true
+egraph-engine.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 

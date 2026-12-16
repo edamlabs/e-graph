@@ -1,0 +1,66 @@
+//! Every literal of the code domain that means something: selection, kinds, markers, labels.
+//!
+//! Selection and kinds are Archify's defaults (`config/defaults.json` @ 694919b8), kept equal for parity.
+
+/// Paths never read.
+pub const EXCLUDE: &[&str] = &[
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/build/**",
+    "**/coverage/**",
+    "**/venv/**",
+    "**/venv-*/**",
+    "**/.venv/**",
+    "**/site-packages/**",
+    "**/__pycache__/**",
+    "**/.pytest_cache/**",
+    "**/.git/**",
+    "**/_archive/**",
+];
+
+/// Files that are tests: parsed, resolved against, left out of the graph.
+pub const TEST: &[&str] = &[
+    "**/test/**",
+    "**/tests/**",
+    "**/__tests__/**",
+    "**/*.test.*",
+    "**/*.spec.*",
+    "**/test_*.py",
+    "**/*_test.py",
+    "**/conftest.py",
+    "**/*_test.go",
+    "**/{vitest,jest,playwright,cypress}.config.*",
+    "**/vitest.workspace.*",
+    "**/karma.conf.*",
+];
+
+/// Files that are generated or vendored: same treatment as tests.
+pub const GENERATED: &[&str] = &[
+    "**/generated-*",
+    "**/*.generated.*",
+    "**/vendor/**",
+    "**/vendored/**",
+    "**/third_party/**",
+    "**/third-party/**",
+];
+
+/// File names that make their directory a package boundary.
+pub const MARKERS: &[&str] = &["package.json", "pyproject.toml", "__init__.py"];
+
+/// Directory segments a module key keeps.
+pub const DEPTH: usize = 2;
+
+/// Node labels, as the view gives them roles.
+pub const MODULE: &str = "Module";
+pub const FILE: &str = "File";
+pub const FUNCTION: &str = "Function";
+
+/// The ordering relation.
+pub const IMPORTS: &str = "imports";
+
+/// Metric keys.
+pub const LOC: &str = "loc";
+pub const COMPLEXITY: &str = "complexity";
+pub const ORDER: &str = "order";
+pub const NESTING: &str = "nesting";
+pub const LENGTH: &str = "length";
