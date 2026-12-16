@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { open, projectionUrl } from './support.mjs';
+import { open, projectionUrl, SYNTH } from './support.mjs';
 
 test.describe('what is shown says what the projection says', { tag: '@fidelity' }, () => {
   test('the overview figures are the projection counts', async ({ page, request }) => {
@@ -27,7 +27,7 @@ test.describe('what is shown says what the projection says', { tag: '@fidelity' 
   });
 
   test('the HTML labels respect their budget on a large graph', async ({ page }) => {
-    await open(page, { graph: '/renderer/demo/data/synth/graph.json' });
+    await open(page, { graph: SYNTH });
     const visible = await page.locator('.egraph-lbl:visible').count();
     expect(visible).toBeLessThanOrEqual(24);
     expect(visible).toBeGreaterThan(0);

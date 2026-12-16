@@ -80,7 +80,7 @@ pub struct Limits {
     pub unit_budget: Option<u32>,
 }
 
-/// Explicit containers to open or close; takes precedence over depth (phase 5).
+/// Explicit containers to open or close; takes precedence over depth.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Cut {

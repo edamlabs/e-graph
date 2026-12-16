@@ -26,6 +26,8 @@ Returns an error with a stable code, without `panic`, in these cases:
 - Node label with no role in the view.
 - Containment that breaks the role rules (see `03-CONTRACTS.md`).
 - Edge or signal naming a node that does not exist.
+- Edge weight outside (0, 2^53] (`invalid-weight`), or a size metric named by the view outside [0, 2^53] (`invalid-metric`): 2^53 is the largest integer a JS number holds exactly, and a negative or infinite size has no drawing. The bound is per value: it keeps every sum finite, but a total may pass 2^53 and lose integer precision.
+- Cut naming an id that is not a container (`unknown-cut-node`).
 - `dependency-layers` strategy with no edge carrying the declared labels: not an error, but flagged in `stats`.
 
 ### 2. Apply the cut

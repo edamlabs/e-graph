@@ -81,14 +81,14 @@ egraph/
   crates/
     core/                    egraph-core: model, validation, strategies, projection
     cli/                     egraph-cli (binary egraph): validate, project
-    wasm/                    egraph-wasm: WebAssembly wrapper (phase 5)
+    wasm/                    egraph-wasm: WebAssembly wrapper
   renderer/                  JavaScript package @edamlabs/egraph-renderer
     src/
       layout/                3D positions from the projection
       particles/             generation of the particle buffers
       render/                scene, materials, shaders
-      interaction/           camera, selection, labels, panel
-      collapse/              budget, open and close (phase 5)
+      interaction/           camera, selection, labels, panel, search, filters, label budget
+      collapse/              fold and unfold: the cut, re-projected through the wasm core
       themes/                themes; Archify's as the default theme
       i18n/                  interface string dictionaries
     demo/                    demo page that loads a projection
@@ -98,13 +98,14 @@ egraph/
     resources/
       contracts/             minimal example of each contract
       archify/<dataset>/     Archify sample data converted to graph.json
-      filesystem/            a folder tree converted to graph.json
+    integration/             Playwright cases; repos.json, the registry of real repositories
   tools/
     oracle/                  Archify's original computation, for comparison
     convert/
       archify.mjs            converter from Archify data to graph.json
-      filesystem.mjs         converter from a folder tree to graph.json
-    synth/                   generator of large synthetic graphs (phase 5)
+    synth/                   generator of large synthetic graphs
+    acceptance/              indicators, bars and the Playwright reporter
+    repos/                   regression over the registry of real repositories
   docs/
     spec/                    this specification
     decisions.md             decision record, one dated entry each
