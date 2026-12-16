@@ -51,7 +51,7 @@ impl Lift {
                 _ => {}
             }
         });
-        // Stable sort, then adjacent runs summed in edge order: the same sums as a map entry per key, in O(E log E).
+        // ### Stable sort, then runs summed in edge order: the sums a map per key gave, in O(E log E).
         raw.sort_by(|x, y| (x.0, x.1, x.2).cmp(&(y.0, y.1, y.2)));
         let links: Vec<_> = raw
             .chunk_by(|x, y| (x.0, x.1, x.2) == (y.0, y.1, y.2))
