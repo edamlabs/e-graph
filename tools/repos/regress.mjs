@@ -16,7 +16,7 @@ import { resolveTheme } from '../../renderer/src/themes/index.js';
 
 const HOME = fileURLToPath(new URL('../../', import.meta.url));
 const REGISTRY = JSON.parse(readFileSync(join(HOME, 'tests/integration/repos.json'), 'utf8'));
-const SCRATCH = join(HOME, '.ergon/scratch/repos');
+const SCRATCH = join(HOME, '.ergon/scratch/engines/repos');
 const REPORTS = join(HOME, '.ergon/reports/repos');
 const CLI = join(HOME, 'target/release/egraph');
 
