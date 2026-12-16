@@ -18,13 +18,14 @@ export const createMotion = (matchMedia) => {
 
 /**
  * What a frame may animate. Returns `{ grown, idle, moving }`: the growth progress after `dt` ms, whether the camera turns
- * on its own (idle for `idleFor` ms), and whether either asks for a redraw. Reduced motion: grown at once, never idle.
+ * on its own (idle for `idleFor` ms, for at most `idleSpanMs`), and whether either asks for a redraw. Reduced motion:
+ * grown at once, never idle. Past the span the model rests and no frame is drawn until something changes.
  */
 export const advance = ({ reduced, grown, dt, idleFor, config }) =>
   reduced
     ? { grown: 1, idle: false, moving: false }
     : (() => {
         const next = Math.min(1, grown + dt / config.scene.growMs);
-        const idle = idleFor > config.camera.idleMs;
+        const idle = idleFor > config.camera.idleMs && idleFor < config.camera.idleMs + config.camera.idleSpanMs;
         return { grown: next, idle, moving: grown < 1 || idle };
       })();

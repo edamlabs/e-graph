@@ -31,7 +31,7 @@ test('a missing matchMedia means motion is allowed', () => {
 });
 
 const K = DEFAULT_CONFIG;
-const run = (reduced, state) => advance({ reduced, dt: 16, idleFor: 1e6, config: K, ...state });
+const run = (reduced, state) => advance({ reduced, dt: 16, idleFor: K.camera.idleMs + 1, config: K, ...state });
 
 test('reduced motion: fully grown at once and never idle-rotating', () => {
   expect(run(true, { grown: 0 })).toEqual({ grown: 1, idle: false, moving: false });
@@ -43,4 +43,10 @@ test('full motion: growth advances by dt/growMs and idle rotation starts after i
   expect(g).toMatchObject({ idle: false, moving: true });
   expect(run(false, { grown: 1 })).toEqual({ grown: 1, idle: true, moving: true });
   expect(run(false, { grown: 1, idleFor: K.camera.idleMs - 1 }).idle).toBe(false);
+});
+
+test('the idle turn ends after its span, and then nothing asks for a frame', () => {
+  const end = K.camera.idleMs + K.camera.idleSpanMs;
+  expect(run(false, { grown: 1, idleFor: end - 1 }).idle).toBe(true);
+  expect(run(false, { grown: 1, idleFor: end + 1 })).toEqual({ grown: 1, idle: false, moving: false });
 });
