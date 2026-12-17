@@ -3,6 +3,7 @@
 pub mod c;
 pub mod cpp;
 pub mod go;
+pub mod java;
 pub mod python;
 pub mod rust;
 pub mod script;
@@ -74,7 +75,15 @@ pub trait Scope {
 }
 
 /// Every language the domain reads: the registry, one row each.
-pub static LANGUAGES: &[&dyn Language] = &[&python::Python, &go::Go, &rust::Rust, &script::Script, &c::C, &cpp::Cpp];
+pub static LANGUAGES: &[&dyn Language] = &[
+    &python::Python,
+    &go::Go,
+    &rust::Rust,
+    &script::Script,
+    &c::C,
+    &cpp::Cpp,
+    &java::Java,
+];
 
 /// The language that reads a path, by its extension.
 #[must_use]

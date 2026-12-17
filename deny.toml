@@ -22,6 +22,7 @@ deny = [
     { crate = "tree-sitter-cpp", wrappers = ["egraph-code"] },
     { crate = "tree-sitter-go", wrappers = ["egraph-code"] },
     { crate = "oxc_parser", wrappers = ["egraph-code"] },
+    { crate = "tree-sitter-java", wrappers = ["egraph-code"] },
 ]
 
 ##### SOURCES #####

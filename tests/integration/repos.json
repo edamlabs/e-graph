@@ -71,7 +71,9 @@
       "language": "java",
       "licence": "Apache-2.0",
       "label": "gson \u00b7 Java",
-      "regenerate": true
+      "regenerate": true,
+      "engine": true,
+      "extensions": "java"
     },
     {
       "name": "hono",

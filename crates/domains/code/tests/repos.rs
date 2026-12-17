@@ -183,3 +183,9 @@ fn typescript_hono() {
 fn cpp_json() {
     integrity("json", "", "cpp,hpp", [400, 4680, 290]);
 }
+
+#[test]
+#[ignore = "needs the pinned checkout: make fetch, then make parity"]
+fn java_gson() {
+    parity("gson", "", "java");
+}
