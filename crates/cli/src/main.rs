@@ -1,5 +1,7 @@
 //! `egraph` binary: the only place that reads and writes files around the core.
 
+mod jobs;
+
 use std::fs::{self, File};
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
@@ -10,6 +12,7 @@ use clap::{Parser, Subcommand};
 use egraph_core::model::annotation::Document;
 use egraph_core::model::graph::Graph;
 use egraph_core::model::view::{Cut, View};
+use egraph_engine::config::Config;
 use serde::de::DeserializeOwned;
 
 /// Validate and project egraph documents.
@@ -72,7 +75,16 @@ enum Command {
         /// Print the time of each phase to stderr.
         #[arg(long)]
         timing: bool,
+        /// An `annotators.toml`: direct annotators run in the scan, job annotators are submitted and their ids printed.
+        #[arg(long)]
+        annotators: Option<PathBuf>,
+        /// Where jobs are kept (`<dir>/jobs`); the output directory when absent.
+        #[arg(long)]
+        jobs: Option<PathBuf>,
     },
+    /// Submit, poll, fetch and cancel annotator jobs.
+    #[command(subcommand)]
+    Jobs(jobs::Jobs),
 }
 
 /// The domains this binary was built with: the composition root's registry.
@@ -82,7 +94,7 @@ enum Domain {
 }
 
 /// A failure as printed: stable code, then message.
-struct Failure(&'static str, String);
+pub struct Failure(&'static str, String);
 
 /// Phase durations, printed to stderr under `--timing`.
 struct Clock(Instant);
@@ -119,18 +131,47 @@ fn write<T: serde::Serialize>(projection: &T, out: &Path) -> Result<(), Failure>
     file.write_all(b"\n").and_then(|()| file.flush()).map_err(|e| io(&e))
 }
 
-fn scan(domain: Domain, root: &Path, language: &[String], depth: u32, out: &Path, timing: bool) -> Result<(), Failure> {
+/// What a scan was asked: the tree, how to read it, where to write, and which annotators to plug in.
+struct Scan<'a> {
+    domain: Domain,
+    root: &'a Path,
+    language: &'a [String],
+    depth: u32,
+    out: &'a Path,
+    timing: bool,
+    annotators: Option<&'a Path>,
+    jobs: Option<&'a Path>,
+}
+
+fn scan(job: &Scan<'_>) -> Result<(), Failure> {
     let mut clock = Clock(Instant::now());
-    let emit = match domain {
-        Domain::Code => egraph_engine::run(&egraph_code::engine::Code::of(language).with_depth(depth), root),
+    let loaded = job
+        .annotators
+        .map(|path| Config::load(path).map(|config| config.registry()))
+        .transpose()
+        .map_err(|e| Failure("annotators", e.to_string()))?;
+    let registry = loaded.as_ref().map(|l| &l.registry);
+    let emit = match (job.domain, registry) {
+        (Domain::Code, None) => egraph_engine::run(
+            &egraph_code::engine::Code::of(job.language).with_depth(job.depth),
+            job.root,
+        ),
+        (Domain::Code, Some(registry)) => egraph_engine::run_with(
+            &egraph_code::engine::Code::of(job.language).with_depth(job.depth),
+            job.root,
+            registry,
+        ),
     }
     .map_err(|e| Failure("io", format!("{}: {}", e.path.display(), e.source)))?;
-    clock.lap(timing, "scan");
-    fs::create_dir_all(out).map_err(|e| Failure("io", format!("{}: {e}", out.display())))?;
-    write(&emit.graph, &out.join("graph.json"))?;
-    write(&emit.view, &out.join("view.json"))?;
-    clock.lap(timing, "write");
-    Ok(())
+    clock.lap(job.timing, "scan");
+    fs::create_dir_all(job.out).map_err(|e| Failure("io", format!("{}: {e}", job.out.display())))?;
+    let graph = job.out.join("graph.json");
+    write(&emit.graph, &graph)?;
+    write(&emit.view, &job.out.join("view.json"))?;
+    clock.lap(job.timing, "write");
+    loaded
+        .iter()
+        .try_for_each(|l| jobs::submit(job.jobs.unwrap_or(job.out), &graph, l).map(drop))
 }
 
 fn run(command: Command) -> Result<(), Failure> {
@@ -157,7 +198,19 @@ fn run(command: Command) -> Result<(), Failure> {
             depth,
             out,
             timing,
-        } => scan(domain, &root, &language, depth, &out, timing),
+            annotators,
+            jobs,
+        } => scan(&Scan {
+            domain,
+            root: &root,
+            language: &language,
+            depth,
+            out: &out,
+            timing,
+            annotators: annotators.as_deref(),
+            jobs: jobs.as_deref(),
+        }),
+        Command::Jobs(command) => command.run(),
         Command::Project {
             graph,
             view,
