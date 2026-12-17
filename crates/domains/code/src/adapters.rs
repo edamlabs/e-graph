@@ -2,6 +2,7 @@
 
 pub mod go;
 pub mod python;
+pub mod rust;
 
 use egraph_engine::Source;
 use foldhash::{HashMap, HashMapExt, HashSet, HashSetExt};
@@ -70,7 +71,7 @@ pub trait Scope {
 }
 
 /// Every language the domain reads: the registry, one row each.
-pub static LANGUAGES: &[&dyn Language] = &[&python::Python, &go::Go];
+pub static LANGUAGES: &[&dyn Language] = &[&python::Python, &go::Go, &rust::Rust];
 
 /// The language that reads a path, by its extension.
 #[must_use]

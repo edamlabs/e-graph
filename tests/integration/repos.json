@@ -22,7 +22,9 @@
       "language": "rust",
       "licence": "MIT",
       "label": "e-law \u00b7 Rust",
-      "regenerate": true
+      "regenerate": true,
+      "engine": true,
+      "extensions": "rs"
     },
     {
       "name": "langchain-core",

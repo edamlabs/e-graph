@@ -109,3 +109,9 @@ fn python_django() {
 fn go_gin() {
     parity("gin", "", "go");
 }
+
+#[test]
+#[ignore = "needs the pinned checkout: make fetch, then make parity"]
+fn rust_e_law() {
+    parity("e-law", "", "rs");
+}
