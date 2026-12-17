@@ -247,6 +247,11 @@ impl Rollup {
         self.by_node.get(&node).cloned().unwrap_or_default()
     }
 
+    /// The roll-up of a node, borrowed: none when nothing was declared or annotated below it.
+    pub fn at(&self, node: usize) -> Option<&Layers> {
+        self.by_node.get(&node)
+    }
+
     /// The roll-up of a node under one name: what the traits roll-up carries, flat.
     pub fn of_one(&self, node: usize, name: &str) -> Values {
         self.by_node

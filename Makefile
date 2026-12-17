@@ -77,11 +77,11 @@ boundaries: ## the boundary rule against Archify's on every repository with a co
 	@cargo build -q --release --locked -p egraph-cli
 	@node tools/repos/boundaries.mjs $(ARGS)
 
-acceptance: fetch ## end to end on every registry repository: adapters at parity (signals included), Archify rerun beside our scan (≥10× faster), the viewer drawing our documents, the annotator door (probes, jobs, overhead)
+acceptance: fetch ## end to end on every registry repository: adapters at parity (signals included), Archify rerun beside our scan (≥10× faster), the viewer drawing our documents, the annotator door (probes, jobs, overhead), the lazy door (traits at once, layers on demand)
 	@$(MAKE) --no-print-directory parity
 	@$(MAKE) --no-print-directory repos
 	@$(MAKE) --no-print-directory boundaries
-	@$(MAKE) --no-print-directory integration ARGS="engine.spec.mjs annotators.spec.mjs"
+	@$(MAKE) --no-print-directory integration ARGS="engine.spec.mjs annotators.spec.mjs lazy.spec.mjs"
 	@cargo test -q --release --locked -p egraph-code --test annotators -- --ignored --nocapture --test-threads=1
 
 integration: wasm synth fetch ## the renderer driven by Playwright: every case, judged by indicator (report in .ergon/reports/acceptance)

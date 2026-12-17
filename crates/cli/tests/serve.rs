@@ -126,7 +126,7 @@ fn a_subtree_answers_every_annotated_node_below_and_the_rollup() {
     assert_eq!(code, 200);
     let layers = slice["layers"].as_object().unwrap();
     assert_eq!(layers.keys().collect::<Vec<_>>(), ["f-db", "fn-connect", "m-core"]);
-    assert!(slice["rollup"]["acme.risk"].is_object(), "{slice}");
+    assert!(slice["rollups"]["m-core"]["acme.risk"].is_object(), "{slice}");
 }
 
 #[test]
@@ -139,7 +139,7 @@ fn a_namespace_filter_keeps_only_the_named_layers() {
         .flat_map(|layers| layers.as_object().unwrap().keys().cloned())
         .collect();
     assert!(names.iter().all(|n| n == "acme.tags"), "{slice}");
-    assert!(slice["rollup"].get("acme.risk").is_none(), "{slice}");
+    assert!(slice["rollups"]["m-core"].get("acme.risk").is_none(), "{slice}");
 }
 
 #[test]

@@ -14,13 +14,22 @@ export const severitiesOf = ({ signals }) => {
   return [...SEVERITY_ORDER.filter((s) => present.has(s)), ...[...present].filter((s) => !SEVERITY_ORDER.includes(s)).sort()];
 };
 
-/** Every `{ namespace, key }` some container, unit or element carries as its own annotation, sorted. */
-export const annotationKeysOf = ({ containers, units, elements }) => {
+/** The layer an item holds under `namespace`: its traits under the intrinsics' name, else its own annotation. */
+const layerOf = (item, namespace, intrinsics) => (namespace === intrinsics?.name ? item.traits : item.annotations?.[namespace]);
+
+/** The distinct `{ namespace, key }` pairs `fill(add)` reports, sorted. */
+const pairsOf = (fill) => {
   const seen = new Map();
-  [...containers, ...units, ...elements].forEach((item) =>
-    Object.entries(item.annotations ?? {}).forEach(([namespace, values]) => Object.keys(values).forEach((key) => seen.set(`${namespace}\0${key}`, { namespace, key }))),
-  );
+  fill((namespace, key) => seen.set(`${namespace}\0${key}`, { namespace, key }));
   return [...seen.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, pair]) => pair);
+};
+
+/** Every `{ namespace, key }` some container, unit or element carries as its own: traits first, under the intrinsics' name, then annotations. */
+export const annotationKeysOf = ({ containers, units, elements, intrinsics }) => {
+  const items = [...containers, ...units, ...elements];
+  const traits = intrinsics ? pairsOf((add) => items.forEach((item) => Object.keys(item.traits ?? {}).forEach((key) => add(intrinsics.name, key)))) : [];
+  const own = pairsOf((add) => items.forEach((item) => Object.entries(item.annotations ?? {}).forEach(([namespace, values]) => Object.keys(values).forEach((key) => add(namespace, key)))));
+  return [...traits, ...own];
 };
 
 /**
@@ -28,7 +37,8 @@ export const annotationKeysOf = ({ containers, units, elements }) => {
  * an empty list or blank query is no criterion. Returns `{ active, matches, containers, units, elements }` where the three
  * masks are Uint8Array (1 = stays lit) and `matches` is the container indices the query hit (null without a query).
  *
- * `annotation` is `{ namespace, key, value }`: an item holds it when its own annotation under that key is the value (as text;
+ * `annotation` is `{ namespace, key, value }`: an item holds it when its own annotation, or its trait when the namespace is
+ * the intrinsics' name, under that key is the value (as text;
  * any member of a list), or, with no value, merely has the key.
  *
  * An element passes when its own label, its unit's or its container's is chosen (so a label can name any level; so can an
@@ -49,7 +59,7 @@ export const compileFilter = (projection, names, spec = {}) => {
   const queryOk = (c) => hits === null || hits.has(c);
   const labelOk = (...names_) => labels.size === 0 || names_.some((n) => labels.has(n));
   const holds = (item) => {
-    const found = item.annotations?.[wanted.namespace]?.[wanted.key];
+    const found = layerOf(item, wanted.namespace, projection.intrinsics)?.[wanted.key];
     return found !== undefined && (!wanted.value || [found].flat().some((x) => String(x) === String(wanted.value)));
   };
   const annotationOk = (...items) => wanted === null || items.some(holds);

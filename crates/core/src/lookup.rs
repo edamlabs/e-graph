@@ -78,8 +78,7 @@ impl Lookup {
         &self.graph
     }
 
-    /// The extrinsic layers of `node`, or of every annotated node under it with its roll-up, kept to `namespaces`
-    /// (all when empty).
+    /// The extrinsic layers and roll-ups of `node`, or of every node under it, kept to `namespaces` (all when empty).
     ///
     /// # Errors
     /// A node the graph does not hold, a namespace it does not declare.
@@ -94,22 +93,19 @@ impl Lookup {
             Depth::Subtree => self.run_subtree(at),
         };
         let own = &self.graph.annotations.nodes;
-        let layers: BTreeMap<String, Layers> = reached
-            .into_iter()
-            .filter_map(|i| {
-                let id = &self.graph.nodes[i].id;
-                let kept = Self::run_keep(own.get(id)?, namespaces);
-                (!kept.is_empty()).then(|| (id.clone(), kept))
-            })
-            .collect();
-        let rollup = match depth {
-            Depth::Node => Layers::new(),
-            Depth::Subtree => Self::run_keep(&self.rollup.of(at), namespaces),
+        let pick = |i: usize, layers: Option<&Layers>| {
+            let kept = Self::run_keep(layers?, namespaces);
+            (!kept.is_empty()).then(|| (self.graph.nodes[i].id.clone(), kept))
         };
+        let layers: BTreeMap<String, Layers> = reached
+            .iter()
+            .filter_map(|&i| pick(i, own.get(&self.graph.nodes[i].id)))
+            .collect();
+        let rollups: BTreeMap<String, Layers> = reached.iter().filter_map(|&i| pick(i, self.rollup.at(i))).collect();
         Ok(Slice {
             node: node.to_owned(),
             layers,
-            rollup,
+            rollups,
         })
     }
 }

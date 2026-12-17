@@ -6,6 +6,17 @@ import { el } from './dom.js';
 export const valueText = (value) =>
   Array.isArray(value) ? value.map(valueText).join(', ') : value !== null && typeof value === 'object' ? JSON.stringify(value) : String(value);
 
+/**
+ * What the panel and the filter read of an item: its traits as one more layer under the intrinsics' name, first, then its
+ * extrinsic annotations; its trait roll-up likewise before its roll-up. Without intrinsics, the item as it is.
+ */
+export const layersOf = (item, intrinsics) => {
+  const [own, rollup] = [item.annotations ?? {}, item.rollup ?? {}];
+  if (!intrinsics) return { annotations: own, rollup };
+  const named = (values) => (values && Object.keys(values).length ? { [intrinsics.name]: values } : {});
+  return { annotations: { ...named(item.traits), ...own }, rollup: { ...named(item.traitRollup), ...rollup } };
+};
+
 const text = (layer, key) => (layer && Object.hasOwn(layer, key) ? valueText(layer[key]) : null);
 
 /**

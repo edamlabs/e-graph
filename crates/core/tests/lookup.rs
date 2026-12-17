@@ -68,13 +68,16 @@ fn node_depth_answers_only_its_own_layers() {
 }
 
 #[test]
-fn subtree_answers_every_annotated_node_below_and_the_rollup() {
+fn subtree_answers_every_annotated_node_below_and_every_rollup() {
     assert_eq!(
         slice("d", Depth::Subtree, &[]),
         json!({
             "node": "d",
             "layers": { "e2": { "risk": { "score": 3 } }, "u2": { "tags": { "tag": "hot" } } },
-            "rollup": { "risk": { "score": 3 }, "tags": { "tag": ["hot"] } }
+            "rollups": {
+                "d": { "risk": { "score": 3 }, "tags": { "tag": ["hot"] } },
+                "u2": { "risk": { "score": 3 }, "tags": { "tag": ["hot"] } }
+            }
         })
     );
 }
@@ -83,7 +86,7 @@ fn subtree_answers_every_annotated_node_below_and_the_rollup() {
 fn the_rollup_covers_every_namespace_whatever_the_view_preloads() {
     let value = slice("c", Depth::Subtree, &[]);
     assert_eq!(
-        value["rollup"],
+        value["rollups"]["c"],
         json!({ "risk": { "score": 5 }, "tags": { "tag": ["hot", "io"] } })
     );
 }
@@ -95,12 +98,20 @@ fn a_namespace_filter_keeps_only_the_named_layers() {
         value["layers"],
         json!({ "e1": { "tags": { "tag": "io" } }, "u2": { "tags": { "tag": "hot" } } })
     );
-    assert_eq!(value["rollup"], json!({ "tags": { "tag": ["hot", "io"] } }));
+    assert_eq!(value["rollups"]["c"], json!({ "tags": { "tag": ["hot", "io"] } }));
 }
 
 #[test]
-fn a_node_with_nothing_annotated_answers_empty() {
-    assert_eq!(slice("u1", Depth::Node, &[]), json!({ "node": "u1" }));
+fn node_depth_brings_the_rollup_without_the_layers_below() {
+    assert_eq!(
+        slice("d", Depth::Node, &[]),
+        json!({ "node": "d", "rollups": { "d": { "risk": { "score": 3 }, "tags": { "tag": ["hot"] } } } })
+    );
+}
+
+#[test]
+fn an_element_with_nothing_annotated_answers_empty() {
+    assert_eq!(slice("e2", Depth::Node, &["tags"]), json!({ "node": "e2" }));
 }
 
 #[test]
