@@ -73,7 +73,8 @@ repos: ## regression over the real repositories of tests/integration/repos.json:
 	@cargo build -q --release --locked -p egraph-cli
 	@node tools/repos/regress.mjs $(ARGS)
 
-integration: wasm synth ## the renderer driven by Playwright: every case, judged by indicator (report in .ergon/reports/acceptance)
+integration: wasm synth fetch ## the renderer driven by Playwright: every case, judged by indicator (report in .ergon/reports/acceptance)
+	@cargo build -q --release --locked -p egraph-cli
 	@npx playwright test -c tests/integration/playwright.config.mjs $(ARGS)
 
 wasm: ## the core as WebAssembly into renderer/src/core/pkg (wasm-bindgen-cli 0.2.130)

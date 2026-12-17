@@ -3,6 +3,7 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
   root: '.',
-  server: { port: 45173, strictPort: true, host: '127.0.0.1' },
+  // Downloaded repositories, build output and work files are never watched: they hold tens of thousands of files.
+  server: { port: 45173, strictPort: true, host: '127.0.0.1', watch: { ignored: ['**/tests/resources/repos/**', '**/.ergon/**', '**/target/**', '**/.serena/**'] } },
   build: { rollupOptions: { input: 'renderer/demo/index.html' }, outDir: 'dist/demo', emptyOutDir: true },
 });
