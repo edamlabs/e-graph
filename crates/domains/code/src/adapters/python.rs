@@ -2,6 +2,7 @@
 //! adapter (`extract/py/{facts,collect}.ts`, `extract/py/index.mjs` @ 694919b8) so the two graphs compare.
 
 pub mod collect;
+pub mod intrinsics;
 pub mod measure;
 
 use egraph_engine::Source;

@@ -16,3 +16,11 @@ pub const TYPE_CHECKING: &str = "TYPE_CHECKING";
 pub const LOADERS: &[&str] = &["__import__", "import_module"];
 pub const IMPORT_MODULE: &str = "import_module";
 pub const IMPORTLIB: &str = "importlib";
+/// The prefixes that make a name a dunder, a private, a test, a test class.
+pub const DUNDER: &str = "__";
+pub const PRIVATE: &str = "_";
+pub const TEST: &str = "test";
+pub const TEST_CLASS: &str = "Test";
+/// The main guard: `if __name__ == "__main__"`.
+pub const NAME: &str = "__name__";
+pub const MAIN: &str = "__main__";
