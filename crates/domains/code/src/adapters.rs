@@ -1,5 +1,7 @@
 //! Language adapters: one file each, all behind [`Language`], all returning the same [`Facts`].
 
+pub mod c;
+pub mod cpp;
 pub mod go;
 pub mod python;
 pub mod rust;
@@ -72,7 +74,7 @@ pub trait Scope {
 }
 
 /// Every language the domain reads: the registry, one row each.
-pub static LANGUAGES: &[&dyn Language] = &[&python::Python, &go::Go, &rust::Rust, &script::Script];
+pub static LANGUAGES: &[&dyn Language] = &[&python::Python, &go::Go, &rust::Rust, &script::Script, &c::C, &cpp::Cpp];
 
 /// The language that reads a path, by its extension.
 #[must_use]

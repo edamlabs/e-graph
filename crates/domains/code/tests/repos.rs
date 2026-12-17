@@ -10,12 +10,14 @@
     reason = "a failed read or lookup is the test failing; set sizes are far below 2^52"
 )]
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::path::PathBuf;
 
+use egraph_code::adapters;
 use egraph_code::engine::Code;
 use egraph_core::model::graph::{Graph, Node};
+use egraph_engine::Source;
 
 /// Lowest agreement (Jaccard) each set may show: the bars of `tools/repos/parity.mjs`.
 const BARS: [(&str, f64); 4] = [("modules", 1.0), ("files", 1.0), ("functions", 0.99), ("imports", 0.98)];
@@ -99,6 +101,53 @@ fn parity(repo: &str, scope: &str, language: &str) {
     assert!(short.is_empty(), "{repo}: {}", short.join("\n"));
 }
 
+/// Scan `repo` (under `scope`) reading the comma-separated `language`, validate it, and hold it to what no reference
+/// graph can: at least `floor` files, functions and import edges, no function ending before it starts (read from the
+/// adapters' own facts: the graph's length saturates at one line) and no (file, name, line) twice.
+fn integrity(repo: &str, scope: &str, language: &str, floor: [usize; 3]) {
+    let root = checkout(repo).join(scope);
+    let extensions: Vec<String> = language.split(',').map(str::to_owned).collect();
+    let emit = egraph_engine::run(&Code::of(&extensions), &root).unwrap();
+    egraph_core::validate(&emit.graph, &emit.view).unwrap();
+    let by: HashMap<&str, &Node> = emit.graph.nodes.iter().map(|n| (n.id.as_str(), n)).collect();
+    let functions: Vec<&Node> = emit.graph.nodes.iter().filter(|n| n.label == "Function").collect();
+    let files: Vec<&Node> = emit.graph.nodes.iter().filter(|n| n.label == "File").collect();
+    let seen = [files.len(), functions.len(), emit.graph.edges.len()];
+    assert!(
+        seen.iter().zip(floor).all(|(&got, least)| got >= least),
+        "{repo}: files, functions, edges {seen:?} below the floor {floor:?}"
+    );
+    let mut twice = HashSet::new();
+    let doubled: Vec<String> = functions
+        .iter()
+        .map(|n| format!("{}|{}|{}", n.parent.as_deref().unwrap(), n.name, metric(n, "order")))
+        .filter(|key| !twice.insert(key.clone()))
+        .take(5)
+        .collect();
+    assert!(doubled.is_empty(), "{repo}: a function twice: {doubled:?}");
+    let with_functions: HashSet<&str> = functions.iter().map(|n| n.parent.as_deref().unwrap()).collect();
+    let backwards: Vec<String> = with_functions
+        .iter()
+        .map(|id| by[id].name.as_str())
+        .flat_map(|path| {
+            let text = fs::read_to_string(root.join(path)).unwrap();
+            let language = adapters::of(path).unwrap();
+            let facts = language.parse(&Source {
+                path: path.to_owned(),
+                text,
+            });
+            facts
+                .functions
+                .into_iter()
+                .filter(|f| f.end < f.line)
+                .map(|f| format!("{path}:{} {}", f.line, f.name))
+                .collect::<Vec<_>>()
+        })
+        .take(5)
+        .collect();
+    assert!(backwards.is_empty(), "{repo}: ends before it starts: {backwards:?}");
+}
+
 #[test]
 #[ignore = "needs the pinned checkout: make fetch, then make parity"]
 fn python_django() {
@@ -119,6 +168,18 @@ fn rust_e_law() {
 
 #[test]
 #[ignore = "needs the pinned checkout: make fetch, then make parity"]
+fn c_redis() {
+    integrity("redis", "src", "c,h", [200, 5900, 520]);
+}
+
+#[test]
+#[ignore = "needs the pinned checkout: make fetch, then make parity"]
 fn typescript_hono() {
     parity("hono", "", "js,mjs,cjs,jsx,ts,mts,cts,tsx");
+}
+
+#[test]
+#[ignore = "needs the pinned checkout: make fetch, then make parity"]
+fn cpp_json() {
+    integrity("json", "", "cpp,hpp", [400, 4680, 290]);
 }

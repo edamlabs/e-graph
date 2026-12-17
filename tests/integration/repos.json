@@ -94,7 +94,9 @@
       "label": "redis \u00b7 C",
       "regenerate": false,
       "dataset": false,
-      "note": "no Archify dataset: its C/C++ extractor needs a compilation database; scanned by our engine only"
+      "note": "no Archify dataset: its C/C++ extractor needs a compilation database; scanned by our engine only",
+      "engine": true,
+      "extensions": "c,h"
     },
     {
       "name": "json",
@@ -105,7 +107,9 @@
       "label": "nlohmann/json \u00b7 C++",
       "regenerate": false,
       "dataset": false,
-      "note": "no Archify dataset: its C/C++ extractor needs a compilation database; scanned by our engine only"
+      "note": "no Archify dataset: its C/C++ extractor needs a compilation database; scanned by our engine only",
+      "engine": true,
+      "extensions": "cpp,hpp"
     }
   ]
 }
