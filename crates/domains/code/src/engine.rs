@@ -13,6 +13,7 @@ use crate::view;
 /// The code domain, over the languages it was given.
 pub struct Code {
     select: Select,
+    depth: u32,
     languages: Vec<&'static dyn Language>,
 }
 
@@ -25,7 +26,17 @@ impl Code {
         };
         Self {
             select: Select::of(),
+            depth: bank::FOLD,
             languages: adapters::LANGUAGES.iter().copied().filter(named).collect(),
+        }
+    }
+
+    /// The same domain whose view draws `depth` container levels (at least one) before anything is unfolded.
+    #[must_use]
+    pub fn with_depth(self, depth: u32) -> Self {
+        Self {
+            depth: depth.max(1),
+            ..self
         }
     }
 
@@ -72,7 +83,7 @@ impl Domain for Code {
                 signals: rules::of(&model),
                 ..model.graph(&harvest.title)
             },
-            view: view::of(),
+            view: view::of(self.depth),
         }
     }
 }

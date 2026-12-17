@@ -12,6 +12,9 @@ use serde_json::json;
 use crate::adapters::{self, Entry, Kind, Language, Scope, Tree};
 use crate::bank;
 use crate::facts::{Dialect, Facts, Flags, Function};
+use crate::model::directories::Directories;
+
+pub mod directories;
 
 /// The domain's globs, compiled once.
 #[derive(Debug)]
@@ -143,6 +146,8 @@ impl Tie {
 /// The code model of a harvest: source files grouped into modules, by module id, and their import pairs.
 pub struct Model<'h> {
     modules: BTreeMap<String, Module<'h>>,
+    /// The directories of each module, in the order of the modules.
+    directories: Vec<Directories>,
     /// Every source file, module by module: the order file and function indices follow.
     ordered: Vec<&'h Entry>,
     /// Pairs of distinct source files, as indices into `ordered`, joined by at least one resolved import.
@@ -225,6 +230,14 @@ impl<'h> Model<'h> {
             .for_each(|(module, label)| module.label = label.unwrap_or_default());
     }
 
+    /// The directories of each module, in the order of the modules.
+    fn of_directories(modules: &BTreeMap<String, Module<'h>>) -> Vec<Directories> {
+        modules
+            .values()
+            .map(|module| Directories::of(&module.files.iter().map(|(s, _)| s.path.as_str()).collect::<Vec<_>>()))
+            .collect()
+    }
+
     /// The model of a harvest under a selection.
     #[must_use]
     pub fn of(harvest: &'h Harvest<Facts>, select: &Select) -> Self {
@@ -271,6 +284,7 @@ impl<'h> Model<'h> {
             module.files.push(entry);
         }
         Self::of_labels(&mut modules);
+        let directories = Self::of_directories(&modules);
         let ordered = modules
             .values()
             .flat_map(|module| module.files.iter().copied())
@@ -320,6 +334,7 @@ impl<'h> Model<'h> {
         functions.sort_by(|a, b| (a.0, a.1.line, &a.1.name).cmp(&(b.0, b.1.line, &b.1.name)));
         Self {
             modules,
+            directories,
             ordered,
             pairs,
             homes,
@@ -393,18 +408,32 @@ impl<'h> Model<'h> {
         })
     }
 
+    fn graph_directories(&self) -> impl Iterator<Item = Node> + '_ {
+        self.modules
+            .keys()
+            .zip(&self.directories)
+            .flat_map(|(slug, directories)| directories.nodes(slug))
+    }
+
     fn graph_files(&self) -> impl Iterator<Item = Node> + '_ {
-        self.modules.iter().flat_map(|(slug, module)| {
-            module.files.iter().map(move |(source, facts)| Node {
-                id: Self::file_id(&source.path),
-                label: bank::FILE.to_owned(),
-                name: source.path.clone(),
-                parent: Some(Self::module_id(slug)),
-                metrics: model_metrics(&[(bank::LOC, facts.loc)]),
-                props: None,
-                source: Some(json!({ "uri": source.path })),
+        self.modules
+            .iter()
+            .zip(&self.directories)
+            .flat_map(|((slug, module), directories)| {
+                module.files.iter().map(move |(source, facts)| Node {
+                    id: Self::file_id(&source.path),
+                    label: bank::FILE.to_owned(),
+                    name: source.path.clone(),
+                    parent: Some(
+                        directories
+                            .home(&source.path)
+                            .map_or_else(|| Self::module_id(slug), |path| Directories::id(slug, path)),
+                    ),
+                    metrics: model_metrics(&[(bank::LOC, facts.loc)]),
+                    props: None,
+                    source: Some(json!({ "uri": source.path })),
+                })
             })
-        })
     }
 
     fn graph_functions(&self) -> impl Iterator<Item = Node> + '_ {
@@ -451,6 +480,7 @@ impl<'h> Model<'h> {
             title: Some(title.to_owned()),
             nodes: self
                 .graph_modules()
+                .chain(self.graph_directories())
                 .chain(self.graph_files())
                 .chain(self.graph_functions())
                 .collect(),

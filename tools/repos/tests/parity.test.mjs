@@ -17,6 +17,14 @@ test('equal graphs agree fully, whatever ids they use', () => {
   expect(parity(ours, theirs)).toEqual({ score: { modules: 1, files: 1, functions: 1, imports: 1, signals: 1, signalNodes: 1 }, ok: true });
 });
 
+test('a file nested under directories keeps the module it is read through', () => {
+  const theirs = graph([['f', 1]]);
+  const ours = structuredClone(theirs);
+  ours.nodes.splice(1, 0, { id: 'dir:m/x/y', label: 'Directory', name: 'x/y', parent: 'module:m', props: { label: 'x/y' } });
+  ours.nodes.filter((n) => n.label === 'File').forEach((n) => (n.parent = 'dir:m/x/y'));
+  expect(parity(ours, theirs).ok).toBe(true);
+});
+
 test('a different measure is a different function, and a missing edge breaks its bar', () => {
   const got = parity(graph([['f', 2]], []), graph([['f', 1]]));
   expect(got.score.functions).toBe(0);

@@ -28,7 +28,7 @@ modules, files, function measures and import edges, in a fraction of Archify's t
 | C++ | `tree-sitter-cpp` | nlohmann/json | no reference | — | 0.76 s |
 
 ```sh
-egraph scan <repo> --language py --out out/      # graph.json + view.json
+egraph scan <repo> --language py --out out/      # graph.json + view.json (--depth N: container levels drawn, 1 = modules)
 egraph project --graph out/graph.json --view out/view.json --out out/projection.json
 ```
 
