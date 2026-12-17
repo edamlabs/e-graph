@@ -39,11 +39,11 @@ Same names in every domain; the path is the name.
 | `lib` | yes | The module declarations and the domain's public surface. Nothing else. |
 | `engine` | yes | The domain's `impl Domain`: the only module that composes the others. |
 | `facts` | yes | Values: what parsing one source returns. The only thing the model reads from a parse. |
-| `model` | yes | Facts grouped into containers, units and elements; relations resolved. |
+| `model` | yes | Facts grouped into containers, units and elements; relations resolved; node `traits` and the graph's `intrinsics` (`12-INTRINSICS.md`). |
 | `view` | yes | The domain's `view.json`: roles, ordering relation, metrics, theme. |
 | `bank` | yes | Every literal that means something: globs, markers, labels, metric keys, grammar node kinds. |
 | `adapters` | when the domain has entity kinds | The entity trait(s) and their registry; one file per entity kind. |
-| `rules` | when the domain emits findings | One file per rule family; each rule reads the model and returns signals. |
+| `rules` | when the domain emits findings | One file per rule family; each rule reads the model and returns signals. Opt-in rules read a configuration (`rules/config.rs`: Archify's shape, `egraph scan --config`). |
 
 No `infra/`, `core/`, `common/`, `utils/` or `ops/` inside a domain: the generic mechanism is `egraph-engine`, the
 algorithms are `egraph-core`.

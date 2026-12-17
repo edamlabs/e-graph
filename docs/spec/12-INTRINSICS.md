@@ -72,3 +72,32 @@ Edges, as the adapters settle them:
 
 Gate: the core's `intrinsics` tests (`crates/core/tests/intrinsics.rs`); each adapter's fixture asserting every
 function's traits.
+
+## Loading: intrinsics at once, extrinsics on demand
+
+Intrinsics are light and always projected: the viewer's panel lists a node's traits and roll-up under the intrinsics'
+name, before any extrinsic namespace, and its filter offers every trait key from the first draw.
+
+Extrinsic layers the view did not preload are asked of `egraph serve`, a door over one graph:
+
+```text
+egraph serve --graph G --view V [--doc annotation.json …] [--host 127.0.0.1] [--port 45176]   # 0: any free port
+GET /projection                                   # byte for byte what `egraph project` writes
+GET /annotations?node=<id>&depth=node|subtree&ns=<a,b>
+    → { "node": id, "layers": { id: { ns: { key: value } } }, "rollups": { id: { ns: { key: value } } } }
+```
+
+- `depth=node` answers the node's own layers and its roll-up; `subtree` those of every node under it, so a preloaded
+  subtree needs no further request. Roll-ups cover every declared namespace, preloaded or not. `ns` keeps only the
+  named ones (all when absent).
+- Refusals are the core's codes: `unknown-node` (404), `undeclared-namespace` and a malformed query (400).
+- The graph is validated and indexed once (`egraph_core::lookup::Lookup`); a request walks only the subtree asked.
+  Answers are open to any origin: the door is local, the viewer is served elsewhere.
+- The renderer takes `door` (the door's URL: a selected container, unit or element is asked for once, then cached)
+  and `under` (graph ids whose subtrees are asked as soon as the projection is drawn). What arrives lands on the
+  projection's items, so panel and filter read it as their own; `data-egraph-lazy` reads `loading`, `ready` or
+  `failed`. The demo: `?door=<url>&under=<id,…>`.
+
+Gate: `crates/core/tests/lookup.rs`, `crates/cli/tests/serve.rs` (a live door over HTTP), `renderer/tests/lazy.test.js`,
+`renderer/tests/intrinsics.test.js`, and `tests/integration/lazy.spec.mjs` (traits, a click, a preloaded parent, a
+dead door) in `make acceptance`.

@@ -22,6 +22,8 @@ The project is named `egraph`. Its crates are `egraph-core`, `egraph-cli`, `egra
 | `08-FUTURE-ENGINES.md` | What comes next (framework, engines, adapters, drivers). Out of scope now. |
 | `09-OPEN-DECISIONS.md` | What the project owner has decided and what is still open. |
 | `10-ENGINE.md` | The engine layer as built: the domain contract, the code domain, its languages and their tests. |
+| `11-DOMAINS.md` | The shape every domain crate takes: required modules, splitting, gates. |
+| `12-INTRINSICS.md` | Intrinsic traits against extrinsic annotations: the contract, the code catalogue, the lazy door. |
 | `schemas/` | JSON Schema of the three contracts (version 0.1). |
 | `tests/resources/contracts/` | A minimal, consistent example of each contract. |
 

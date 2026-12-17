@@ -96,12 +96,12 @@ ES module package `@edamlabs/egraph-renderer`. Indicative names:
 ```js
 import { createRenderer } from '@edamlabs/egraph-renderer';
 
-const renderer = createRenderer(hostElement, projection, { theme, locale, config });
+const renderer = createRenderer(hostElement, projection, { theme, locale, config, door, under }); // door, under: 12-INTRINSICS.md
 
 renderer.setProjection(next);                 // replaces the data
 renderer.select({ type: 'container', index }); // also 'unit', 'element', 'signal'
 renderer.clearSelection();
-renderer.setFilter({ labels, severities });
+renderer.setFilter({ labels, severities, query, annotation: { namespace, key, value } }); // a trait: namespace = intrinsics.name
 renderer.on('select', handler);
 renderer.on('expand', handler);               // phase 5
 renderer.resetCamera();
