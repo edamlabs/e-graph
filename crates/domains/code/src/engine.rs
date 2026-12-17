@@ -1,11 +1,13 @@
 //! The code engine: the domain's side of the generic mechanism.
 
+use egraph_core::model::graph::Graph;
 use egraph_engine::{Domain, Emit, Harvest, Source, Want};
 
 use crate::adapters::{self, Language};
 use crate::bank;
 use crate::facts::Facts;
 use crate::model::{Model, Select};
+use crate::rules;
 use crate::view;
 
 /// The code domain, over the languages it was given.
@@ -64,8 +66,12 @@ impl Domain for Code {
     }
 
     fn emit(&self, harvest: Harvest<Facts>) -> Emit {
+        let model = Model::of(&harvest, &self.select);
         Emit {
-            graph: Model::of(&harvest, &self.select).graph(&harvest.title),
+            graph: Graph {
+                signals: rules::of(&model),
+                ..model.graph(&harvest.title)
+            },
             view: view::of(),
         }
     }

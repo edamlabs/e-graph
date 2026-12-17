@@ -130,7 +130,9 @@ impl Tie {
         }
     }
 
-    fn join(self, other: Self) -> Self {
+    /// The ties of two imports of one pair, taken together.
+    #[must_use]
+    pub fn join(self, other: Self) -> Self {
         Self {
             loads: self.loads || other.loads,
             eager: self.eager || other.eager,
@@ -147,6 +149,8 @@ pub struct Model<'h> {
     pairs: BTreeMap<(usize, usize), Tie>,
     /// The module of each file, as its position among the modules.
     homes: Vec<usize>,
+    /// The dialect of each file's language.
+    dialects: Vec<Option<Dialect>>,
     /// Every function with the file it is in, in the order of their ids.
     functions: Vec<(usize, &'h Function)>,
 }
@@ -304,6 +308,10 @@ impl<'h> Model<'h> {
             .enumerate()
             .flat_map(|(at, module)| std::iter::repeat_n(at, module.files.len()))
             .collect();
+        let dialects = ordered
+            .iter()
+            .map(|(source, _)| adapters::of(&source.path).map(Language::dialect))
+            .collect();
         let mut functions = ordered
             .iter()
             .enumerate()
@@ -315,6 +323,7 @@ impl<'h> Model<'h> {
             ordered,
             pairs,
             homes,
+            dialects,
             functions,
         }
     }
@@ -334,6 +343,12 @@ impl<'h> Model<'h> {
     #[must_use]
     pub fn homes(&self) -> &[usize] {
         &self.homes
+    }
+
+    /// The dialect of a file's language.
+    #[must_use]
+    pub fn dialect(&self, file: usize) -> Option<Dialect> {
+        self.dialects[file]
     }
 
     /// What the imports of each pair of files, as positions in [`Model::files`], say together.

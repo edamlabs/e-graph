@@ -10,7 +10,7 @@
     reason = "a failed read or lookup is the test failing; set sizes are far below 2^52"
 )]
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::path::PathBuf;
 
@@ -70,6 +70,93 @@ fn sets(graph: &Graph) -> [BTreeSet<String>; 4] {
     ]
 }
 
+/// What a node is, whatever id its graph gave it: a module by its name, a file by its path, a function by its file,
+/// name and line.
+fn stable(graph: &Graph) -> HashMap<&str, String> {
+    let by: HashMap<&str, &Node> = graph.nodes.iter().map(|n| (n.id.as_str(), n)).collect();
+    graph
+        .nodes
+        .iter()
+        .map(|n| {
+            let key = match n.label.as_str() {
+                "Function" => format!(
+                    "{}|{}|{}",
+                    by[n.parent.as_deref().unwrap()].name,
+                    n.name,
+                    metric(n, "order")
+                ),
+                _ => n.name.clone(),
+            };
+            (n.id.as_str(), format!("{}:{key}", n.label))
+        })
+        .collect()
+}
+
+/// The signals of a graph: each as `id|kind|severity|title`, and for each id what it names (its nodes, then its
+/// edges as file pairs) by stable key.
+fn signals(graph: &Graph) -> (BTreeSet<String>, BTreeMap<String, BTreeSet<String>>) {
+    let keys = stable(graph);
+    let names = |ids: &[String]| -> BTreeSet<String> { ids.iter().map(|id| keys[id.as_str()].clone()).collect() };
+    let each = graph.signals.iter();
+    (
+        each.clone()
+            .map(|s| {
+                format!(
+                    "{}|{}|{:?}|{}",
+                    s.id,
+                    s.kind,
+                    s.severity,
+                    s.message.clone().unwrap_or_default()
+                )
+            })
+            .collect(),
+        each.map(|s| {
+            let edges = s
+                .edges
+                .iter()
+                .map(|[a, b]| format!("{} -> {}", keys[a.as_str()], keys[b.as_str()]));
+            (s.id.clone(), names(&s.nodes).into_iter().chain(edges).collect())
+        })
+        .collect(),
+    )
+}
+
+/// What differs between the signals of two graphs: the signal keys against a Jaccard bar of 1, and, for every id both
+/// have, what it names.
+fn signals_short(ours: &Graph, theirs: &Graph) -> Vec<String> {
+    let ((a, a_names), (b, b_names)) = (signals(ours), signals(theirs));
+    let both = a.intersection(&b).count() as f64;
+    let all = (a.len() + b.len()) as f64 - both;
+    let agreement = if all == 0.0 { 1.0 } else { both / all };
+    let first = |x: &BTreeSet<String>, y: &BTreeSet<String>| x.difference(y).take(5).cloned().collect::<Vec<_>>();
+    let apart: Vec<String> = a_names
+        .iter()
+        .filter(|(id, names)| b_names.get(*id).is_some_and(|other| other != *names))
+        .take(5)
+        .map(|(id, names)| {
+            let other = &b_names[id];
+            format!(
+                "{id}: only ours {:?}, only theirs {:?}",
+                names.difference(other).take(3).collect::<Vec<_>>(),
+                other.difference(names).take(3).collect::<Vec<_>>()
+            )
+        })
+        .collect();
+    [
+        (agreement < 1.0).then(|| {
+            format!(
+                "signals {agreement:.4} < 1: only ours {:?}, only theirs {:?}",
+                first(&a, &b),
+                first(&b, &a)
+            )
+        }),
+        (!apart.is_empty()).then(|| format!("signal nodes differ: {apart:?}")),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
 /// Scan `repo` (under `scope`) reading `language` (its extensions, comma-separated), validate, and hold each set to its bar against Archify's graph.
 fn parity(repo: &str, scope: &str, language: &str) {
     let extensions: Vec<String> = language.split(',').map(str::to_owned).collect();
@@ -79,6 +166,7 @@ fn parity(repo: &str, scope: &str, language: &str) {
         &fs::read_to_string(home().join("tests/resources/archify").join(repo).join("graph.json")).unwrap(),
     )
     .unwrap();
+    let findings = signals_short(&emit.graph, &theirs);
     let (ours, theirs) = (sets(&emit.graph), sets(&theirs));
     let short: Vec<String> = BARS
         .iter()
@@ -97,6 +185,7 @@ fn parity(repo: &str, scope: &str, language: &str) {
                 )
             })
         })
+        .chain(findings)
         .collect();
     assert!(short.is_empty(), "{repo}: {}", short.join("\n"));
 }

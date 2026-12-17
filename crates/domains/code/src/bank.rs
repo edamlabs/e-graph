@@ -74,5 +74,6 @@ pub mod cpp;
 pub mod go;
 pub mod java;
 pub mod python;
+pub mod rules;
 pub mod rust;
 pub mod script;
