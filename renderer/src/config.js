@@ -43,6 +43,7 @@ export const DEFAULT_CONFIG = deepFreeze({
   scene: { growMs: 2600, growOvershoot: 1.18, scaleDivisor: 95, pixelRatioCap: 2, boxMargin: 0.18, threadOpacity: [0.08, 0.03], selectionOpacity: 0.55, filterDim: 0.07 },
   labels: { max: 24 },
   find: { maxResults: 40 },
+  content: { maxChars: 12000 },
   pick: { radius: 22, tie: 30 },
 });
 

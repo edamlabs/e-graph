@@ -151,14 +151,17 @@ impl<'ast> Visit<'ast> for Body<'_> {
 }
 
 /// One file: the functions, imports and records it declares, with the modules it nests.
-pub(crate) struct Walk {
+pub(crate) struct Walk<'t> {
+    text: &'t str,
+    /// Byte offset each line of the text starts at, by `\n` as `proc_macro2` counts them.
+    starts: Vec<usize>,
     modpath: Vec<String>,
     pub(crate) chain: Vec<String>,
     pub(crate) facts: Facts,
     rust: RustFacts,
 }
 
-impl Walk {
+impl Walk<'_> {
     fn items_attrs(item: &Item) -> &[Attribute] {
         match item {
             Item::Fn(one) => &one.attrs,
@@ -173,6 +176,19 @@ impl Walk {
             Item::Macro(one) => &one.attrs,
             _ => &[],
         }
+    }
+
+    /// Bytes a `proc_macro2` position stands for: its column counts chars, the locator counts bytes.
+    fn items_offset(&self, at: proc_macro2::LineColumn) -> usize {
+        let line = self
+            .starts
+            .get(at.line.saturating_sub(1))
+            .copied()
+            .unwrap_or(self.text.len());
+        self.text[line..]
+            .char_indices()
+            .nth(at.column)
+            .map_or(self.text.len(), |(offset, _)| line + offset)
     }
 
     fn items_line(span: proc_macro2::Span, end: bool) -> u32 {
@@ -217,6 +233,7 @@ impl Walk {
             name,
             line: Self::items_line(start, false),
             end: Self::items_line(block.span(), true),
+            span: Function::span_of(self.items_offset(start.start())..self.items_offset(block.span().end())),
             complexity: body.complexity,
             nesting: body.nesting,
             traits: Traits::of(site, attrs, vis, sig),
@@ -352,10 +369,15 @@ impl Walk {
     }
 }
 
-impl Walk {
+impl<'t> Walk<'t> {
     /// The facts of one file.
-    pub(crate) fn of(source: &Source) -> Facts {
+    pub(crate) fn of(source: &'t Source) -> Facts {
+        let starts = std::iter::once(0)
+            .chain(source.text.match_indices('\n').map(|(at, _)| at + 1))
+            .collect();
         let mut walk = Self {
+            text: &source.text,
+            starts,
             modpath: Self::of_modpath(&source.path),
             chain: Vec::new(),
             facts: Facts {

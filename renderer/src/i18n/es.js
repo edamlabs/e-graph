@@ -56,5 +56,9 @@ export const es = Object.freeze({
   filterAnnotation: 'Anotación',
   annotationAny: 'Cualquier anotación',
   annotationValue: 'valor, o vacío',
+  content: 'Contenido',
+  contentCut: '{n} de {all} caracteres',
+  contentStale: 'El fichero cambió tras el escaneo: no se muestra su texto.',
+  contentMissing: 'El fichero no se puede leer desde la puerta.',
   moreHits: '… y {n} más',
 });

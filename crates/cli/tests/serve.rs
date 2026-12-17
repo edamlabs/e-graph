@@ -6,9 +6,11 @@
     reason = "test helpers: a failed spawn, read or parse is the test failing"
 )]
 
+use std::ffi::OsStr;
+use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 
 use serde_json::{Value, json};
@@ -29,11 +31,17 @@ struct Door {
 
 impl Door {
     fn open() -> Self {
+        Self::over(&contracts("annotated/graph.json"), &contracts("view.json"), &[])
+    }
+
+    /// A door over a graph and its view, with `extra` arguments after them.
+    fn over(graph: &Path, view: &Path, extra: &[&OsStr]) -> Self {
         let mut child = Command::new(BIN)
             .args(["serve", "--port", "0", "--graph"])
-            .arg(contracts("annotated/graph.json"))
+            .arg(graph)
             .arg("--view")
-            .arg(contracts("view.json"))
+            .arg(view)
+            .args(extra)
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit())
             .spawn()
@@ -172,5 +180,148 @@ fn every_answer_may_be_read_from_another_origin() {
     assert!(
         heads.iter().all(|head| head.contains("access-control-allow-origin: *")),
         "{heads:?}"
+    );
+}
+
+/// A source tree on disk, scanned by `egraph scan`, removed when dropped.
+struct Tree {
+    root: PathBuf,
+    out: PathBuf,
+}
+
+impl Tree {
+    const MAIN: &'static str = "def one():\n    return 1\n\n\ndef two():\n    return 2\n";
+
+    fn scanned(name: &str) -> Self {
+        let base = std::env::temp_dir().join(format!("egraph-content-{name}-{}", std::process::id()));
+        let (root, out) = (base.join("tree"), base.join("out"));
+        fs::create_dir_all(root.join("pkg")).unwrap();
+        fs::write(root.join("pkg/main.py"), Self::MAIN).unwrap();
+        fs::write(root.join("pkg/other.py"), "def three():\n    pass\n").unwrap();
+        let status = Command::new(BIN)
+            .arg("scan")
+            .arg(&root)
+            .arg("--out")
+            .arg(&out)
+            .stderr(Stdio::inherit())
+            .status()
+            .unwrap();
+        assert!(status.success());
+        Self { root, out }
+    }
+
+    fn door(&self, root: bool) -> Door {
+        let root_args: [&OsStr; 2] = ["--root".as_ref(), self.root.as_os_str()];
+        Door::over(
+            &self.out.join("graph.json"),
+            &self.out.join("view.json"),
+            if root { &root_args } else { &[] },
+        )
+    }
+
+    /// The node ids of a label, from the graph the scan wrote.
+    fn ids(&self, label: &str) -> Vec<(String, Value)> {
+        let graph: Value = serde_json::from_str(&fs::read_to_string(self.out.join("graph.json")).unwrap()).unwrap();
+        graph["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|n| n["label"] == label)
+            .map(|n| (n["id"].as_str().unwrap().to_owned(), n["source"].clone()))
+            .collect()
+    }
+}
+
+impl Drop for Tree {
+    fn drop(&mut self) {
+        fs::remove_dir_all(self.root.parent().unwrap()).ok();
+    }
+}
+
+#[test]
+fn a_function_answers_the_bytes_its_range_names() {
+    let tree = Tree::scanned("function");
+    let door = tree.door(true);
+    let (id, source) = tree
+        .ids("Function")
+        .into_iter()
+        .find(|(_, s)| s["range"]["line"] == 5)
+        .unwrap();
+    let (code, answer) = door.json(&format!("/content?node={id}"));
+    assert_eq!(code, 200);
+    let (start, end) = (
+        source["range"]["start"].as_u64().unwrap(),
+        source["range"]["end"].as_u64().unwrap(),
+    );
+    let bytes = fs::read(tree.root.join("pkg/main.py")).unwrap();
+    let want = std::str::from_utf8(&bytes[usize::try_from(start).unwrap()..usize::try_from(end).unwrap()]).unwrap();
+    assert_eq!(want, "def two():\n    return 2");
+    assert_eq!(
+        answer,
+        json!({ "node": id, "content": { id.clone(): { "uri": "pkg/main.py", "start": start, "end": end, "text": want } } })
+    );
+}
+
+#[test]
+fn a_subtree_answers_the_file_and_each_function_in_it_and_no_module() {
+    let tree = Tree::scanned("subtree");
+    let door = tree.door(true);
+    let (code, answer) = door.json("/content?node=file:pkg/main.py&depth=subtree");
+    assert_eq!(code, 200);
+    let content = answer["content"].as_object().unwrap();
+    assert_eq!(content.len(), 3, "{answer}");
+    assert_eq!(content["file:pkg/main.py"]["text"], Tree::MAIN);
+    let (code, answer) = door.json(&format!("/content?node={}", tree.ids("Module")[0].0));
+    assert_eq!(
+        (code, &answer["content"]),
+        (200, &json!({})),
+        "a node with no locator is absent"
+    );
+}
+
+#[test]
+fn a_file_edited_after_the_scan_answers_stale() {
+    let tree = Tree::scanned("stale");
+    let door = tree.door(true);
+    fs::write(tree.root.join("pkg/main.py"), format!("# new\n{}", Tree::MAIN)).unwrap();
+    let (_, answer) = door.json("/content?node=file:pkg/main.py&depth=subtree");
+    let states: Vec<_> = answer["content"]
+        .as_object()
+        .unwrap()
+        .values()
+        .map(|c| c["state"].clone())
+        .collect();
+    assert_eq!(states, ["stale", "stale", "stale"], "{answer}");
+    fs::remove_file(tree.root.join("pkg/main.py")).unwrap();
+    let (_, answer) = door.json("/content?node=file:pkg/main.py");
+    assert_eq!(
+        answer["content"]["file:pkg/main.py"],
+        json!({ "uri": "pkg/main.py", "state": "missing" })
+    );
+}
+
+#[test]
+fn an_unknown_node_is_a_404_with_its_code_on_the_content_door_too() {
+    let tree = Tree::scanned("unknown");
+    let (code, error) = tree.door(true).json("/content?node=ghost");
+    assert_eq!((code, &error["code"]), (404, &json!("unknown-node")));
+}
+
+#[test]
+fn a_door_without_a_root_has_no_content_to_give() {
+    let tree = Tree::scanned("noroot");
+    let (code, error) = tree.door(false).json("/content?node=file:pkg/main.py");
+    assert_eq!((code, &error["code"]), (404, &json!("no-root")));
+}
+
+#[test]
+fn a_content_depth_it_does_not_know_is_a_400_and_the_answer_is_readable_cross_origin() {
+    let tree = Tree::scanned("depth");
+    let door = tree.door(true);
+    assert_eq!(door.get("/content?node=file:pkg/main.py&depth=deep").0, 400);
+    assert!(
+        door.get("/content?node=file:pkg/main.py")
+            .1
+            .contains("access-control-allow-origin: *")
     );
 }

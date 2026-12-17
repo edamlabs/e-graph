@@ -6,6 +6,7 @@ pub mod complexity;
 pub mod concentration;
 pub mod config;
 pub mod cycles;
+pub mod duplicate;
 pub mod hub;
 pub mod leak;
 
@@ -41,6 +42,11 @@ pub enum Subject {
         from: String,
         to: String,
     },
+    /// Two occurrences of one block: the files they sit in, and what names each (see `rules::duplicate`).
+    Duplicate {
+        files: Vec<String>,
+        identities: Vec<String>,
+    },
 }
 
 impl Subject {
@@ -56,6 +62,7 @@ impl Subject {
             Self::Module(id, _) => json!({ "module": id }),
             Self::File(file) => json!({ "file": file }),
             Self::Boundary { from, to } => json!({ "boundary": { "from": from, "to": to } }),
+            Self::Duplicate { files, identities } => json!({ "files": files, "locations": identities }),
         }
         .to_string()
     }
@@ -74,6 +81,11 @@ impl Subject {
             Self::Module(_, anchor) => json!({ "module": anchor }),
             Self::File(file) => json!({ "file": file }),
             Self::Boundary { from, to } => json!({ "boundary": { "from": from, "to": to } }),
+            Self::Duplicate { identities, .. } => {
+                let mut sorted = identities.clone();
+                sorted.sort();
+                json!({ "locations": sorted })
+            }
         }
     }
 }
@@ -87,6 +99,8 @@ pub struct Finding {
     pub subject: Subject,
     pub nodes: Vec<String>,
     pub edges: Vec<[String; 2]>,
+    /// What the finding measured, when the signal carries it.
+    pub props: Option<Value>,
 }
 
 /// What the rules of a dialect do: how its cycles are graded and whether its entry points are judged.
@@ -227,11 +241,19 @@ pub fn of(model: &Model<'_>, settings: &Settings) -> Vec<Signal> {
     let configured = settings
         .boundaries
         .as_ref()
-        .map(|boundaries| boundary::Boundary(boundaries).run(model));
+        .map(|boundaries| boundary::Boundary(boundaries).run(model))
+        .into_iter()
+        .chain(
+            settings
+                .duplicates
+                .as_ref()
+                .map(|duplicates| duplicate::Duplicate(duplicates).run(model)),
+        )
+        .flatten();
     let mut findings = RULES
         .iter()
         .flat_map(|rule| rule.run(&scene))
-        .chain(configured.into_iter().flatten())
+        .chain(configured)
         .map(|finding| (finding.subject.written(), finding))
         .collect::<Vec<_>>();
     findings.sort_by(|(a, x), (b, y)| (x.code.name(), a).cmp(&(y.code.name(), b)));
@@ -252,7 +274,7 @@ pub fn of(model: &Model<'_>, settings: &Settings) -> Vec<Signal> {
                 message: Some(finding.title),
                 nodes: finding.nodes,
                 edges: finding.edges,
-                props: None,
+                props: finding.props,
             }
         })
         .collect()

@@ -12,10 +12,11 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use egraph_code::adapters;
 use egraph_code::engine::Code;
+use egraph_core::hash::sha256;
 use egraph_core::model::graph::{Graph, Node};
 use egraph_engine::Source;
 
@@ -164,6 +165,35 @@ fn signals_short(ours: &Graph, theirs: &Graph) -> Vec<String> {
     .collect()
 }
 
+/// The nodes whose locator misses the file on disk: a file under another digest, a function whose range is not UTF-8
+/// bytes of its file.
+fn unlocated(root: &Path, graph: &Graph) -> Vec<String> {
+    graph
+        .nodes
+        .iter()
+        .filter_map(|n| Some((n, n.source.as_ref()?)))
+        .filter(|(_, source)| {
+            let bytes = fs::read(root.join(source["uri"].as_str().unwrap())).unwrap();
+            let span = |key: &str| source["range"][key].as_u64().map(|at| usize::try_from(at).unwrap());
+            match source.get("range") {
+                None => source["hash"] != sha256(&bytes).as_str(),
+                // ### No offsets is right only where the file is not UTF-8: its parsed text is not its bytes.
+                Some(_) => {
+                    span("start")
+                        .zip(span("end"))
+                        .map_or(std::str::from_utf8(&bytes).is_ok(), |(start, end)| {
+                            bytes
+                                .get(start..end)
+                                .is_none_or(|text| std::str::from_utf8(text).is_err())
+                        })
+                }
+            }
+        })
+        .map(|(n, _)| n.id.clone())
+        .take(5)
+        .collect()
+}
+
 /// Scan `repo` (under `scope`) reading `language` (its extensions, comma-separated), validate, and hold each set to its bar against Archify's graph.
 fn parity(repo: &str, scope: &str, language: &str) {
     let extensions: Vec<String> = language.split(',').map(str::to_owned).collect();
@@ -195,6 +225,11 @@ fn parity(repo: &str, scope: &str, language: &str) {
         .chain(findings)
         .collect();
     assert!(short.is_empty(), "{repo}: {}", short.join("\n"));
+    let unlocated = unlocated(&checkout(repo).join(scope), &emit.graph);
+    assert!(
+        unlocated.is_empty(),
+        "{repo}: a locator that misses its file: {unlocated:?}"
+    );
 }
 
 /// Scan `repo` (under `scope`) reading the comma-separated `language`, validate it, and hold it to what no reference
@@ -228,10 +263,7 @@ fn integrity(repo: &str, scope: &str, language: &str, floor: [usize; 3]) {
         .flat_map(|path| {
             let text = fs::read_to_string(root.join(path)).unwrap();
             let language = adapters::of(path).unwrap();
-            let facts = language.parse(&Source {
-                path: path.to_owned(),
-                text,
-            });
+            let facts = language.parse(&Source::new(path, text));
             facts
                 .functions
                 .into_iter()
@@ -242,6 +274,11 @@ fn integrity(repo: &str, scope: &str, language: &str, floor: [usize; 3]) {
         .take(5)
         .collect();
     assert!(backwards.is_empty(), "{repo}: ends before it starts: {backwards:?}");
+    let unlocated = unlocated(&root, &emit.graph);
+    assert!(
+        unlocated.is_empty(),
+        "{repo}: a locator that misses its file: {unlocated:?}"
+    );
 }
 
 #[test]

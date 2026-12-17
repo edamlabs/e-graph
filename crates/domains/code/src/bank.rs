@@ -74,6 +74,14 @@ pub const ORDER: &str = "order";
 pub const NESTING: &str = "nesting";
 pub const LENGTH: &str = "length";
 
+/// The locator keys of a node's `source`: the file, where in it, and the digest of its bytes.
+pub const URI: &str = "uri";
+pub const RANGE: &str = "range";
+pub const HASH: &str = "hash";
+pub const LINE: &str = "line";
+pub const START: &str = "start";
+pub const END: &str = "end";
+
 pub mod cpp;
 pub mod go;
 pub mod java;

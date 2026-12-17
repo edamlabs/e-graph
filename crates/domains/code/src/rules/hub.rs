@@ -17,6 +17,7 @@ impl Rule for Hub {
                 let (id, anchor) = scene.named(module);
                 Finding {
                     code: Code::Hub,
+                    props: None,
                     severity: Severity::Warning,
                     title: format!("{TITLE_HUB}{}", scene.modules[module].1.label),
                     nodes: vec![Model::module_id(&id)],

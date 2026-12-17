@@ -6,7 +6,7 @@ use foldhash::fast::RandomState;
 
 use crate::error::{Code, Error};
 use crate::model::annotation::{Depth, Layers, Slice};
-use crate::model::graph::Graph;
+use crate::model::graph::{Graph, Node};
 use crate::model::view::View;
 use crate::rollup::Rollup;
 use crate::tree::Tree;
@@ -78,20 +78,36 @@ impl Lookup {
         &self.graph
     }
 
+    fn reach_index(&self, node: &str, depth: Depth) -> Result<Vec<usize>, Error> {
+        let &at = self
+            .index
+            .get(node)
+            .ok_or_else(|| Error::new(Code::UnknownNode, format!("node `{node}` is not in the graph")))?;
+        Ok(match depth {
+            Depth::Node => vec![at],
+            Depth::Subtree => self.run_subtree(at),
+        })
+    }
+
+    /// `node`, or `node` and everything under it, the node first, depth first.
+    ///
+    /// # Errors
+    /// A node the graph does not hold.
+    pub fn reach(&self, node: &str, depth: Depth) -> Result<Vec<&Node>, Error> {
+        Ok(self
+            .reach_index(node, depth)?
+            .into_iter()
+            .map(|at| &self.graph.nodes[at])
+            .collect())
+    }
+
     /// The extrinsic layers and roll-ups of `node`, or of every node under it, kept to `namespaces` (all when empty).
     ///
     /// # Errors
     /// A node the graph does not hold, a namespace it does not declare.
     pub fn run(&self, node: &str, depth: Depth, namespaces: &[String]) -> Result<Slice, Error> {
         self.run_check(namespaces)?;
-        let &at = self
-            .index
-            .get(node)
-            .ok_or_else(|| Error::new(Code::UnknownNode, format!("node `{node}` is not in the graph")))?;
-        let reached = match depth {
-            Depth::Node => vec![at],
-            Depth::Subtree => self.run_subtree(at),
-        };
+        let reached = self.reach_index(node, depth)?;
         let own = &self.graph.annotations.nodes;
         let pick = |i: usize, layers: Option<&Layers>| {
             let kept = Self::run_keep(layers?, namespaces);

@@ -15,7 +15,7 @@ use std::time::Duration;
 use egraph_core::model::annotation::{Aggregation, ErrorKind, Namespace};
 use egraph_core::model::graph::Graph;
 use egraph_engine::annotator::{
-    API_VERSION, Annotator, Failure, Input, Manifest, Mode, Patch, Put, Refusal, Registry, Scope,
+    API_VERSION, Annotator, Content, Failure, Input, Manifest, Mode, Patch, Put, Refusal, Registry, Scope,
 };
 use serde_json::{Value, json};
 use toy::{Toy, scan, tree};
@@ -54,6 +54,7 @@ fn manifest(name: &str, scope: Scope, stage: u32, reads: &[&str]) -> Manifest {
         stage,
         reads: reads.iter().map(|r| (*r).into()).collect(),
         languages: vec![],
+        content: Content::None,
         api_version: API_VERSION,
     }
 }
@@ -329,4 +330,44 @@ fn annotations_are_the_only_bytes_that_change() {
     };
     assert_eq!(strip(&plain), strip(&annotated));
     assert!(!annotated.annotations.is_empty());
+}
+
+/// A node annotator that writes the text it was handed, or `false` when it was handed none.
+fn reader(name: &str, content: Content) -> Arc<dyn Annotator> {
+    let mut m = manifest(name, Scope::Node, 0, &[]);
+    m.content = content;
+    probe(m, |input| match input {
+        Input::Node { node, content, .. } => {
+            Ok(vec![put(&node.id, "text", content.map_or(json!(false), |t| json!(t)))])
+        }
+        _ => Err(Failure::error("not a node")),
+    })
+}
+
+#[test]
+fn a_node_annotator_asking_for_content_reads_the_text_its_node_stands_for() {
+    let graph = scan(
+        "content",
+        &registry(vec![reader("asks", Content::Node), reader("blind", Content::None)]),
+    );
+    let text = |id: &str, ns: &str| graph.annotations.nodes[id][ns]["text"].clone();
+    assert_eq!(text("file:a.txt", "asks"), json!("one\ntwo\n"));
+    assert_eq!(text("file:c.txt", "asks"), json!("p\nq\nr\n"));
+    assert_eq!(text("root", "asks"), json!(false), "a node with no locator has no text");
+    assert_eq!(
+        text("file:a.txt", "blind"),
+        json!(false),
+        "content is handed only on demand"
+    );
+}
+
+#[test]
+fn a_manifest_says_content_only_when_it_asks() {
+    let quiet = serde_json::to_value(manifest("quiet", Scope::Node, 0, &[])).unwrap();
+    assert!(quiet.get("content").is_none());
+    let mut asks = manifest("asks", Scope::Node, 0, &[]);
+    asks.content = Content::Node;
+    assert_eq!(serde_json::to_value(&asks).unwrap()["content"], json!("node"));
+    let read: Manifest = serde_json::from_value(quiet).unwrap();
+    assert_eq!(read.content, Content::None);
 }

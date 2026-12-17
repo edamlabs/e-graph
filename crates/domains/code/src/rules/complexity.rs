@@ -48,6 +48,7 @@ impl Rule for Complexity {
                 let unique = declared[&(file, function.name.as_str(), function.line, function.end)] == 1;
                 Some(Finding {
                     code: Code::Complexity,
+                    props: None,
                     severity,
                     title: format!(
                         "{}{}",

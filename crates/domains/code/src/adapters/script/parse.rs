@@ -285,6 +285,7 @@ impl Collect<'_> {
             name: name.clone(),
             line: self.lines.line(span.start),
             end: self.lines.line(span.end),
+            span: span.start..span.end,
             complexity: 1,
             nesting: 0,
             traits,

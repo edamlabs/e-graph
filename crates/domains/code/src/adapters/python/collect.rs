@@ -200,6 +200,7 @@ impl<'s> Collect<'s> {
         self.facts.functions.push(Function {
             line: self.lines.line(def.name.start()),
             end: self.lines.line(def.end()),
+            span: def.start().to_u32()..def.end().to_u32(),
             complexity: measure.complexity,
             nesting: measure.nesting,
             name: name.clone(),

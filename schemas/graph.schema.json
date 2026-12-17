@@ -61,9 +61,27 @@
               "uri": {
                 "type": "string"
               },
-              "range": {},
+              "range": {
+                "type": "object",
+                "description": "Where in the file a node lies: its 1-based line, and the half-open byte range [start, end) of the file's bytes; the range is absent where the text is not the file's bytes.",
+                "properties": {
+                  "line": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "start": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "end": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              },
               "hash": {
-                "type": "string"
+                "type": "string",
+                "description": "Hex SHA-256 of the file's bytes when it was read, on the file's own node (the one without a range): what a resolver checks before it slices the nodes of that uri."
               }
             }
           },

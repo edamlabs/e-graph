@@ -7,6 +7,7 @@ pub mod config;
 pub mod schedule;
 pub mod stdio;
 
+use std::borrow::Cow;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -34,6 +35,24 @@ pub struct Source {
     /// Path from the root, `/`-separated.
     pub path: String,
     pub text: String,
+    /// Hex SHA-256 of the bytes read from disk, whatever `text` made of them.
+    pub hash: String,
+    /// The bytes were not UTF-8: `text` replaced some, so its offsets are not the file's.
+    pub lossy: bool,
+}
+
+impl Source {
+    /// A source whose text is the file's bytes.
+    #[must_use]
+    pub fn new(path: impl Into<String>, text: impl Into<String>) -> Self {
+        let text = text.into();
+        Self {
+            path: path.into(),
+            hash: egraph_core::hash::sha256(text.as_bytes()),
+            text,
+            lossy: false,
+        }
+    }
 }
 
 /// What a run hands the core: the domain's graph and the view that reads it.
@@ -110,9 +129,12 @@ fn run_walk<D: Domain>(domain: &D, root: &Path, dir: &str, out: &mut Vec<(String
 fn run_read(root: &Path, path: String) -> Result<Source, Error> {
     let at = root.join(&path);
     let bytes = fs::read(&at).map_err(|source| Error { path: at, source })?;
+    let text = String::from_utf8_lossy(&bytes);
     Ok(Source {
         path,
-        text: String::from_utf8_lossy(&bytes).into_owned(),
+        hash: egraph_core::hash::sha256(&bytes),
+        lossy: matches!(text, Cow::Owned(_)),
+        text: text.into_owned(),
     })
 }
 
@@ -167,8 +189,16 @@ pub fn run_with<D: Domain>(domain: &D, root: &Path, registry: &Registry) -> Resu
     }
     let schedule = Schedule::new(registry, Mode::Direct);
     let (harvest, sides): (_, Vec<Vec<SourceRun>>) = run_harvest(domain, root, &|source| schedule.source(source))?;
+    let asks = schedule.asks();
+    let texts: schedule::Texts = harvest
+        .parsed
+        .iter()
+        .filter(|(source, _)| asks && !source.lossy)
+        .map(|(source, _)| (source.path.clone(), source.text.clone()))
+        .collect();
     let Emit { graph, view } = domain.emit(harvest);
-    let graph = schedule
+    let graph = Schedule::new(registry, Mode::Direct)
+        .reading(&texts)
         .run(graph, sides.into_iter().flatten().collect(), &|_| ())?
         .graph;
     Ok(Emit { graph, view })

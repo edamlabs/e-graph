@@ -24,6 +24,7 @@ The project is named `egraph`. Its crates are `egraph-core`, `egraph-cli`, `egra
 | `10-ENGINE.md` | The engine layer as built: the domain contract, the code domain, its languages and their tests. |
 | `11-DOMAINS.md` | The shape every domain crate takes: required modules, splitting, gates. |
 | `12-INTRINSICS.md` | Intrinsic traits against extrinsic annotations: the contract, the code catalogue, the lazy door. |
+| `13-CONTENT.md` | The locator and the content door: how a node reaches the literal text it stands for, lazily. |
 | `schemas/` | JSON Schema of the three contracts (version 0.1). |
 | `tests/resources/contracts/` | A minimal, consistent example of each contract. |
 

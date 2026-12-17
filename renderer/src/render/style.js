@@ -67,6 +67,7 @@ export const STYLE = `
 .egraph-rel em { color: #a1a1aa; font: 11px var(--eg-mono); font-style: normal; white-space: nowrap; }
 .egraph-loc { display: block; margin: 0; padding: 8px 10px; border: 1px solid #2a2834; border-radius: 10px; background: #1a1823; color: #d4d4d8; font: 11.5px var(--eg-mono); overflow-wrap: anywhere; }
 a.egraph-loc { color: var(--eg-core); }
+.egraph-code { max-height: 360px; margin: 0; padding: 8px 10px; overflow: auto; border: 1px solid #2a2834; border-radius: 10px; background: #1a1823; color: #d4d4d8; font: 11.5px/1.5 var(--eg-mono); white-space: pre; tab-size: 4; }
 .egraph-ann { width: 100%; table-layout: fixed; border-collapse: collapse; font: 11.5px var(--eg-mono); }
 .egraph-ann th, .egraph-ann td { padding: 3px 6px 3px 0; text-align: left; font-weight: 400; vertical-align: top; overflow-wrap: anywhere; }
 .egraph-ann th { color: #a1a1aa; }

@@ -152,7 +152,7 @@ pub fn run_with<D: Domain>(domain: &D, root: &Path, registry: &Registry) -> Resu
 
 **Manifest**: `namespace` (the core's declaration: name, version, provenance, roll-up per key), `scope`, `mode`
 (`direct`, the default, or `job`), `stage` (0), `reads` (namespaces of earlier stages), `languages` (file extensions;
-every source when empty) and `api_version` (1). A registry refuses a second writer of a namespace, an `api_version`
+every source when empty), `content` (`none`, the default and left out, or `node`) and `api_version` (1). A registry refuses a second writer of a namespace, an `api_version`
 this engine does not speak, and a `source` annotator in job mode (a job reads a finished graph). Registration order
 never matters: entries are kept in namespace order.
 
@@ -164,6 +164,12 @@ never matters: entries are kept in namespace order.
 | `node` | the node, its ancestors (nearest first), incoming and outgoing edges, and the `reads` layers | in chunks of 256 nodes, in parallel |
 | `partition` | a root container (`parent` absent) and its whole subtree, every edge touching it, the `reads` layers | one call per root, in parallel |
 | `graph` | the whole graph, with what earlier stages wrote | alone, one annotator at a time |
+
+**Content**: a node annotator of a direct scan whose manifest says `content: "node"` finds in its input `content`, the
+literal text its node stands for — the whole file when the locator has no range, the bytes `start..end` of it otherwise
+(`13-CONTENT.md`). The texts are those the parse already read, kept past the emit only when an entry asks, so content
+costs nothing to a scan that does not. A node without a locator, a file that was not UTF-8, and every job (it reads a
+finished graph, not a scan) get none: the field is absent, never a guess.
 
 **Stages**: after the emit, per stage in ascending order: node and partition annotators in parallel, then graph
 annotators alone, then a barrier where the patches are sorted `(target, key)`, checked and merged through
@@ -222,6 +228,29 @@ sixteen, and a shuffled `annotators.toml` give the same bytes; the crash and the
 outlives the scan; a job answers at once, ends `done`, merges, and a cancelled sleeping one leaves nothing alive; the
 viewer's panel shows a probe's roll-up. On django, the empty registry is timed against the plain scan.
 
+### The Rust SDK (`egraph-sdk`)
+
+A typed layer over the trait above. An annotator implements `Declare` (its `Identity`, its `Values` type, and the
+manifest's defaults: mode, stage, reads, languages, content — `NodeView.content` carries the text when asked) and the one scope trait it serves — `SourceAnnotator`,
+`NodeAnnotator`, `PartitionAnnotator`, `GraphAnnotator` — whose `async fn run` takes the scope's view and answers its
+`Values` (one target) or `Targets<Values>` (many). `values!` declares a `Values` type: each field a key, `=> Sum`
+(any `Aggregation`) its roll-up. `Typed::node(annotator)` (and `source`, `partition`, `graph`) is the engine
+`Annotator`: the manifest derived, never written; each call driven on a runtime of its own (`Typed::on(handle, …)`
+for the caller's); every input of a batch in flight at once; a `None` field writes nothing.
+
+```rust
+egraph_sdk::values! { pub struct Size { lines: u64 => Sum, long: bool => Any } }
+impl Declare for Sizer { type Values = Size; fn identity(&self) -> Identity { Identity::new("acme.size", "1", "acme:size@1") } }
+impl NodeAnnotator for Sizer {
+    async fn run(&self, view: NodeView<'_>) -> Result<Option<Size>, Failure> { /* … */ }
+}
+registry.add(Arc::new(Typed::node(Sizer)?))?;
+```
+
+Gate: `crates/sdk/tests/sdk.rs` — a typed annotator writes the same graph bytes as its hand-written twin; every scope
+writes where it targets; a failed run is a record; an input of another scope is refused; sixteen 100 ms calls of one
+batch finish under 300 ms.
+
 ## Tests
 
 | Tier | Command | What it proves |
@@ -259,8 +288,18 @@ edges as unique sorted pairs where Archify keeps one per import; optional-chain 
 `verbatimModuleSyntax` are not read; Python dynamic imports are detected syntactically (`__import__`,
 `import_module` with a literal); a scan mixing languages picks the cycle policy by the first file's dialect.
 
+Opt-in rules read `egraph scan --config <file>` in Archify's shape and do nothing, not even read a source, without
+their key. `redundancy/duplicate-block` (`REDU`, warning) runs when `duplicates.enabled` is true: jscpd 5.4.3's own
+tokenizer and detection (`cpd-tokenizer` 0.1.22, `cpd-core` 0.1.23, the versions its lockfile resolved) in weak mode
+over the candidate files of the dialects Archify supports (py, ts/js, java, go, rust), pooled by jscpd format, `minTokens`
+50, `minLines` 5, `identifiers` `exact` or `consistent`, `maxFileBytes`. Each occurrence is named by its file, its
+smallest enclosing function and the digest of its text, so ids and occurrences equal Archify's (`make duplicates`); the
+signal's `props` carry `kind`, `tokens`, `lines` and the `locations`. `executable` and `timeoutMs` are validated and
+unused: the engine runs in the process. Not read: parse errors do not leave a file out, and the coverage record
+(selected, analyzed, omitted) is not emitted.
+
 ## Not built yet
 
-- Rules not ported: `architecture/boundary`, `duplicate-block`, and the partial-init candidate message for Python symbols.
+- Rules not ported: the partial-init candidate message for Python symbols.
 - Annotators: the contract, the mechanism, the stdio binding and the jobs are built (above). Not built: a PyO3 binding (a Python annotator already plugs in over stdio with no Rust), progress finer than the stage, an annotator knowing a deadline in process, and a driver that keeps annotations across runs. The engine holds no analysis logic: annotators live in the tools that plug in.
 - Other domains (documents, ontologies, episodic memory) and drivers (`08-FUTURE-ENGINES.md`).

@@ -9,10 +9,7 @@ use egraph_code::facts::{Extra, Facts, Traits, Visibility};
 use egraph_engine::Source;
 
 fn parse(text: &str) -> Facts {
-    C.parse(&Source {
-        path: "m.c".to_owned(),
-        text: text.to_owned(),
-    })
+    C.parse(&Source::new("m.c", text))
 }
 
 fn measure(body: &str) -> (u32, u32) {

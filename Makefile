@@ -12,7 +12,7 @@ SHELL := bash
 MAKEFLAGS += --no-print-directory
 
 ##### TARGETS #####
-.PHONY: help install wasm synth fmt lint test integration fetch parity repos boundaries acceptance oracle convert project bench deny law check build run clean
+.PHONY: help install wasm synth fmt lint test integration fetch parity repos boundaries duplicates acceptance oracle convert project bench deny law check build run clean sdk
 
 help:
 	@printf "$(BOLD)$(CYAN)e-graph$(RESET) $(GRAY)· cargo · clippy · cargo-deny · e-law · node · vitest · prek$(RESET)\n\n"
@@ -52,6 +52,9 @@ bench: ## time `egraph project` in release on a synthetic 10k containers / 200k 
 	@echo "egraph project, 10k containers / 200k units: read + parse + core (target < 1 s) + write"
 	@TIMEFORMAT='total, I/O included: %Rs'; time ./target/release/egraph project --graph target/bench/graph.json --view target/bench/view.json --out target/bench/projection.json --timing
 
+sdk: ## the Python SDK: ruff, ty, then its unit and integration tests (builds the release CLI)
+	@cd sdk/python && uv run ruff check src tests && uv run ty check src tests && uv run pytest tests/unit tests/integration $(ARGS)
+
 deny: ## advisories, licenses, bans, sources
 	@cargo deny check
 
@@ -77,10 +80,15 @@ boundaries: ## the boundary rule against Archify's on every repository with a co
 	@cargo build -q --release --locked -p egraph-cli
 	@node tools/repos/boundaries.mjs $(ARGS)
 
+duplicates: ## the duplicate rule against Archify's over jscpd 5.4.3 on every repository with a config in tools/repos/duplicates (JSCPD names jscpd 5.4.3; make fetch first)
+	@cargo build -q --release --locked -p egraph-cli
+	@node tools/repos/duplicates.mjs $(ARGS)
+
 acceptance: fetch ## end to end on every registry repository: adapters at parity (signals included), Archify rerun beside our scan (≥10× faster), the viewer drawing our documents, the annotator door (probes, jobs, overhead), the lazy door (traits at once, layers on demand)
 	@$(MAKE) --no-print-directory parity
 	@$(MAKE) --no-print-directory repos
 	@$(MAKE) --no-print-directory boundaries
+	@$(MAKE) --no-print-directory duplicates
 	@$(MAKE) --no-print-directory integration ARGS="engine.spec.mjs annotators.spec.mjs lazy.spec.mjs"
 	@cargo test -q --release --locked -p egraph-code --test annotators -- --ignored --nocapture --test-threads=1
 

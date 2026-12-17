@@ -1,4 +1,4 @@
-//! The literals of the findings: Archify's six codes, thresholds, titles, entry files (`evaluate/rules/**` and
+//! The literals of the findings: Archify's codes, thresholds, titles, entry files (`evaluate/rules/**` and
 //! `overlay/atlas.mjs` @ 694919b8).
 
 /// A finding code: the rule that raised it.
@@ -11,6 +11,7 @@ pub enum Code {
     InternalLeak,
     Complexity,
     Boundary,
+    Duplicate,
 }
 
 impl Code {
@@ -25,6 +26,7 @@ impl Code {
             Self::InternalLeak => "coupling/internal-leak",
             Self::Complexity => "complexity/function",
             Self::Boundary => "architecture/boundary",
+            Self::Duplicate => "redundancy/duplicate-block",
         }
     }
 
@@ -34,6 +36,7 @@ impl Code {
         match self {
             Self::Complexity => "COMP",
             Self::Boundary => "ARCH",
+            Self::Duplicate => "REDU",
             Self::ImportCycle | Self::Cycle | Self::Hub | Self::Concentration | Self::InternalLeak => "COUP",
         }
     }
@@ -59,6 +62,8 @@ pub const TITLE_LARGE: &str = "Large file · ";
 pub const TITLE_LEAK: &str = "Internal imports · ";
 pub const TITLE_CALL: &str = "()";
 pub const TITLE_BOUNDARY: &str = " → ";
+pub const TITLE_DUPLICATE: &str = " tokens match in ";
+pub const TITLE_AND: &str = " and ";
 
 /// The keys of an analysis configuration, Archify's shape: the boundary rule reads `boundaries`.
 pub const CONFIG_BOUNDARIES: &str = "boundaries";
@@ -70,6 +75,44 @@ pub const BOUNDARIES_RULES: &str = "\"boundaries.rules\" must list at least one 
 pub const BOUNDARIES_FROM: &str = "names an unknown layer in \"from\":";
 pub const BOUNDARIES_ONE_OF: &str = "must have exactly one of \"allow\" or \"disallow\".";
 pub const BOUNDARIES_UNKNOWN: &str = "names an unknown layer:";
+
+/// The `duplicates` key and what Archify reads in it (`evaluate/rules/redundancy/jscpd.mjs`): its settings, their
+/// limits, and its reasons. The engine runs in this process, so `executable` and `timeoutMs` are read and refused
+/// when malformed, and are otherwise of no use.
+pub const CONFIG_DUPLICATES: &str = "duplicates";
+pub const DUPLICATES_ENABLED: &str = "enabled";
+pub const DUPLICATES_EXECUTABLE: &str = "executable";
+pub const DUPLICATES_IDENTIFIERS: &str = "identifiers";
+pub const DUPLICATES_CONSISTENT: &str = "consistent";
+pub const DUPLICATES_EXACT: &str = "exact";
+/// A setting that is a whole number: its key, the most it may be, what it is when unset.
+pub type Whole = (&'static str, u64, u64);
+pub const DUPLICATES_TOKENS: Whole = ("minTokens", 1_000_000, 50);
+pub const DUPLICATES_LINES: Whole = ("minLines", 1_000_000, 5);
+pub const DUPLICATES_TIMEOUT: Whole = ("timeoutMs", 300_000, 30_000);
+pub const DUPLICATES_BYTES: Whole = ("maxFileBytes", 100_000_000, 1_000_000);
+/// Every key the rule reads.
+pub const DUPLICATES_KNOWN: [&str; 7] = [
+    DUPLICATES_ENABLED,
+    DUPLICATES_EXECUTABLE,
+    DUPLICATES_IDENTIFIERS,
+    DUPLICATES_TOKENS.0,
+    DUPLICATES_LINES.0,
+    DUPLICATES_TIMEOUT.0,
+    DUPLICATES_BYTES.0,
+];
+pub const DUPLICATES_OBJECT: &str = "must be configured in an object.";
+pub const DUPLICATES_BOOLEAN: &str = "must be true or false.";
+pub const DUPLICATES_UNSUPPORTED: &str = "is not a supported setting.";
+pub const DUPLICATES_WHOLE_PREFIX: &str = "must be a whole number from 1 to ";
+pub const DUPLICATES_IDENTIFIERS_ONE_OF: &str = "must be \"exact\" or \"consistent\".";
+pub const DUPLICATES_EXECUTABLE_NAMED: &str = "must name the jscpd executable.";
+/// The extensions the rule reads per dialect, as Archify's `EXTENSIONS` list them; no other file is a candidate.
+pub const DUPLICATES_PYTHON: &[&str] = &["py"];
+pub const DUPLICATES_SCRIPT: &[&str] = &["js", "mjs", "cjs", "ts", "mts", "cts", "jsx", "tsx"];
+pub const DUPLICATES_JAVA: &[&str] = &["java"];
+pub const DUPLICATES_GO: &[&str] = &["go"];
+pub const DUPLICATES_RUST: &[&str] = &["rs"];
 
 /// A module that this many modules depend on and that depends on this many is a hub.
 pub const HUB_FAN_IN: usize = 5;

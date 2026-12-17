@@ -90,6 +90,7 @@ GET /annotations?node=<id>&depth=node|subtree&ns=<a,b>
 - `depth=node` answers the node's own layers and its roll-up; `subtree` those of every node under it, so a preloaded
   subtree needs no further request. Roll-ups cover every declared namespace, preloaded or not. `ns` keeps only the
   named ones (all when absent).
+- With `--root <dir>` the same door answers `GET /content`: the literal text a node stands for ([13-CONTENT](13-CONTENT.md)).
 - Refusals are the core's codes: `unknown-node` (404), `undeclared-namespace` and a malformed query (400).
 - The graph is validated and indexed once (`egraph_core::lookup::Lookup`); a request walks only the subtree asked.
   Answers are open to any origin: the door is local, the viewer is served elsewhere.

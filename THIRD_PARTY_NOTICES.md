@@ -95,3 +95,14 @@ ownership of a user's authored content, business data, or source repository.
 
 `tools/oracle/three.mjs` reproduces the r128 formulas of `Vector3`, `Color` and `CubicBezierCurve3`.
 Copyright © 2010-2026 three.js authors, <https://github.com/mrdoob/three.js>, MIT.
+
+## jscpd — copy/paste detection (MIT)
+
+Source: <https://github.com/kucherenko/jscpd>, crates `cpd-tokenizer` 0.1.22 and `cpd-core` 0.1.23 (the versions the
+`Cargo.lock` of `jscpd` 5.4.3 resolves), MIT, Copyright (c) 2013-2024 Andrey Kucherenko.
+
+Used by:
+- `crates/domains/code` links both: the rule `redundancy/duplicate-block` tokenizes with `cpd-tokenizer` and detects
+  with `cpd-core::detect`, so its tokens and clones are jscpd's own.
+- `crates/domains/code/src/rules/duplicate.rs` ports the glue of `cpd-finder` 0.1.23 (`orchestrate.rs`: the file
+  filters, the single-format preparation, the pool per format); no code of `cpd-finder` is linked.

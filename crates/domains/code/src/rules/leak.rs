@@ -64,6 +64,7 @@ impl Rule for Leak {
                         .collect::<BTreeSet<_>>();
                     Finding {
                         code: Code::InternalLeak,
+                        props: None,
                         severity: Severity::Info,
                         title: format!("{TITLE_LEAK}{}", scene.modules[at].1.label),
                         nodes: vec![Model::module_id(&id)],

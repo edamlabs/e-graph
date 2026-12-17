@@ -14,7 +14,7 @@ use std::time::Duration;
 
 use egraph_core::model::annotation::{ErrorKind, Namespace};
 use egraph_core::model::graph::Graph;
-use egraph_engine::annotator::{API_VERSION, Annotator, Failure, Input, Manifest, Mode, Patch, Put, Scope};
+use egraph_engine::annotator::{API_VERSION, Annotator, Content, Failure, Input, Manifest, Mode, Patch, Put, Scope};
 use egraph_jobs::local::Jobs;
 use egraph_jobs::state::{JobId, State, Status};
 use egraph_jobs::store::{Error, Store};
@@ -60,6 +60,7 @@ fn probe(name: &str, nap: u64, boom: bool) -> Arc<dyn Annotator> {
             stage: 0,
             reads: vec![],
             languages: vec![],
+            content: Content::None,
             api_version: API_VERSION,
         },
         nap: Duration::from_millis(nap),

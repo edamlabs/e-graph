@@ -12,7 +12,7 @@ const tiles = (list) => el('div', { class: 'egraph-tiles' }, list.map(([v, k]) =
 const heading = (title, note) => el('h5', { class: 'egraph-h' }, title, note ? el('small', { text: note }) : null);
 
 /** Everything the panel needs to know about one projection; `show(sel)` renders the selection into `root`. */
-export const createPanel = ({ root, projection, unitNames, t, theme, consistent, onSelect, onFold }) => {
+export const createPanel = ({ root, projection, unitNames, t, theme, consistent, limit = Infinity, onSelect, onFold }) => {
   const { containers, units, elements, signals, namespaces = [], intrinsics } = projection;
   const declared = intrinsics ? [intrinsics, ...namespaces] : namespaces;
   const notes = (item, rolled) => sectionsOf(layersOf(item, intrinsics), declared, rolled, t);
@@ -29,6 +29,13 @@ export const createPanel = ({ root, projection, unitNames, t, theme, consistent,
   const sourceOf = (item) => {
     const uri = item.source?.uri;
     return uri ? [heading(t('source')), SAFE_URI.test(uri) ? el('a', { class: 'egraph-loc', href: uri, target: '_blank', rel: 'noopener', text: uri }) : el('p', { class: 'egraph-loc', text: uri })] : [];
+  };
+  const REFUSED = Object.freeze({ stale: 'contentStale', missing: 'contentMissing' });
+  const contentOf = ({ content }) => {
+    if (!content) return [];
+    if (content.text === undefined) return [heading(t('content')), el('p', { class: 'egraph-note', text: t(REFUSED[content.state] ?? REFUSED.missing) })];
+    const cut = content.text.length > limit;
+    return [heading(t('content'), cut ? t('contentCut', { n: fmt(limit), all: fmt(content.text.length) }) : null), el('pre', { class: 'egraph-code', text: content.text.slice(0, limit) })];
   };
   const kick = (text, severity) => el('p', { class: 'egraph-kick' }, dot(severity), text);
   const title = (text, sub) => [el('h4', { class: 'egraph-title', text }), sub ? el('p', { class: 'egraph-sub', text: sub }) : null];
@@ -76,6 +83,7 @@ export const createPanel = ({ root, projection, unitNames, t, theme, consistent,
         ...signalList(list),
         ...(own.length ? [heading(t('elements'), fmt(own.length)), ...own.slice().sort((a, b) => elements[b].size - elements[a].size).slice(0, 8).map((i) => row({ type: 'element', index: i }, signals[elements[i].signal]?.severity, elements[i].name, fmt(elements[i].size)))] : []),
         ...sourceOf(k),
+        ...contentOf(k),
       ];
     },
     element: (e) => {
@@ -88,6 +96,7 @@ export const createPanel = ({ root, projection, unitNames, t, theme, consistent,
         ...notes(k, false),
         ...signalList(k.signal === -1 ? [] : [k.signal]),
         ...sourceOf(k),
+        ...contentOf(k),
       ];
     },
     signal: (i) => {

@@ -46,6 +46,8 @@ const themeSpec = (projection, option) => (typeof option === 'string' ? { name: 
  * `door` (the base URL of an `egraph serve`: a selected node's annotation layers the projection left out are asked of it
  * on selection) and `under` (graph ids whose whole subtree is asked of the door as soon as the projection is drawn).
  * The root's `data-egraph-lazy` reads `loading`, `ready` or `failed` while the door is asked.
+ * A selected node that carries a `source` also asks the door's `/content` for its text, once, and the panel shows it in a
+ * `<pre>` block cut at `config.content.maxChars`; `data-egraph-content` reads `loading`, `ready` or `failed`.
  * Returns `{ setProjection, select, clearSelection, setFilter, on, resetCamera, dispose }`; `on('select', fn)` hands `{ type, index }` or null.
  * `setFilter({ labels, severities, query, annotation: { namespace, key, value }, mode })` dims (`mode: 'dim'`, default) or hides (`'hide'`) what fails the filter, at draw time only.
  * Honours `prefers-reduced-motion` live: no growth animation and no idle rotation while it is on.
@@ -157,10 +159,25 @@ export const createRenderer = (host, projection, options = {}) => {
     );
   };
 
+  /** Wait for the door's text of the selected node, then redraw the panel with it: `data-egraph-content` reads `loading`, `ready` or `failed`. */
+  const askText = (asking) => {
+    const at = live;
+    root.dataset.egraphContent = 'loading';
+    asking.then(
+      () => {
+        if (live !== at) return;
+        at.panel.show(state.sel);
+        root.dataset.egraphContent = 'ready';
+      },
+      () => live === at && (root.dataset.egraphContent = 'failed'),
+    );
+  };
+
   /** A selected container, unit or element whose layers the door still holds is asked for them. */
   const askFor = (sel) => {
     const item = live?.lazy && { container: live.projection.containers, unit: live.projection.units, element: live.projection.elements }[sel?.type]?.[sel.index];
     if (item && !live.lazy.loaded(item.id)) ask(live.lazy.load(item.id));
+    if (item?.source?.uri && !live.lazy.contentLoaded(item.id)) askText(live.lazy.content(item.id));
   };
 
   const select = (sel) => {
@@ -193,7 +210,7 @@ export const createRenderer = (host, projection, options = {}) => {
         onPick: (index) => select({ type: 'container', index }),
       });
     finder = makeFinder(next);
-    const panel = createPanel({ root: body, projection: next, unitNames, t, theme, consistent, onSelect: select, onFold: (index) => emit('expand', { index, id: next.containers[index].id, open: next.containers[index].collapsed }) });
+    const panel = createPanel({ root: body, projection: next, unitNames, t, theme, consistent, limit: config.content.maxChars, onSelect: select, onFold: (index) => emit('expand', { index, id: next.containers[index].id, open: next.containers[index].collapsed }) });
     const lazy = options.door ? createLazy({ door: options.door, projection: next }) : null;
     if (!hasWebgl2()) {
       stage.prepend(el('p', { class: 'egraph-fallback', text: t('noWebgl') }));

@@ -261,6 +261,7 @@ impl<'t> Walk<'t> {
                     name: format!("{}({})", parts.join(bank::SEPARATOR), self.walk_parameters(params)),
                     line: Self::line(node.start_position().row),
                     end: Self::line(body.end_position().row),
+                    span: Function::span_of(node.byte_range()),
                     complexity,
                     nesting,
                     traits,
