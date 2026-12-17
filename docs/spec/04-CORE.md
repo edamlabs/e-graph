@@ -28,6 +28,7 @@ Returns an error with a stable code, without `panic`, in these cases:
 - Edge or signal naming a node that does not exist.
 - Edge weight outside (0, 2^53] (`invalid-weight`), or a size metric named by the view outside [0, 2^53] (`invalid-metric`): 2^53 is the largest integer a JS number holds exactly, and a negative or infinite size has no drawing. The bound is per value: it keeps every sum finite, but a total may pass 2^53 and lose integer precision.
 - Cut naming an id that is not a container (`unknown-cut-node`).
+- Annotations: a namespace declared twice (`duplicate-namespace`), a value under an undeclared namespace (`undeclared-namespace`), a value on a node that does not exist (`unknown-annotation-node`), a node value its key's declared aggregation cannot take (`invalid-rollup`).
 - `dependency-layers` strategy with no edge carrying the declared labels: not an error, but flagged in `stats`.
 
 ### 2. Apply the cut
@@ -97,9 +98,26 @@ For domains with no ordering relation.
 - Each graph signal is translated to projection indices. A folded node is replaced by its visible ancestor.
 - `elements[].signal` is the index of the most severe signal naming that element; on a tie, the one with the smallest index.
 
+### 6b. Annotations: roll-up
+
+The core stores annotations and reads none of their meaning; it only aggregates the keys a namespace declares an aggregation for.
+
+- One pass over the containment forest, children before parents: a node merges its own value into its running figure, then hands the figure to its parent once. The work is linear in nodes whatever the depth, with no rescan of a subtree. With no declared aggregation or no node annotation the pass does not run.
+- A node's roll-up covers itself and everything below, folded content included, so a container's figures do not depend on the cut. Containers and units get it; an element has nothing below it.
+- Order of the pass follows the node order of the graph, so a floating sum is the same on every run.
+
 ### 7. Sort and emit
 
 Per the order in `03-CONTRACTS.md`. Serialisation must be stable: same inputs, same bytes.
+
+## Merge
+
+`merge(graph, documents)` places `annotation/0.1` documents into a graph and returns the annotated graph, or the first refusal:
+
+- Documents are taken in the alphabetical order of their namespace, so the result and the error do not depend on the order they arrive in.
+- Refused: another schema (`unsupported-schema`), a namespace the graph or a second document already holds (`duplicate-namespace`), a `digest` that is not the graph's (`digest-mismatch`), and anything `validate` refuses about annotations once placed.
+- Declarations are sorted by name and errors by namespace, kind, message and target; every map is sorted by key.
+- `digest(graph)` is the hex SHA-256 of the graph's canonical JSON (sorted keys, compact) without `namespaces`, `annotations` and `annotationErrors`.
 
 ## Performance
 
@@ -121,6 +139,8 @@ pub struct Projection { /* see contract */ }
 
 pub fn validate(graph: &Graph, view: &View) -> Result<(), Error>;
 pub fn project(graph: &Graph, view: &View, cut: &Cut) -> Result<Projection, Error>;
+pub fn merge(graph: Graph, documents: &[Document]) -> Result<Graph, Error>;
+pub fn digest(graph: &Graph) -> String;
 ```
 
 Strategies are implemented behind an internal `trait` so more can be added without touching the rest. It need not be exposed yet.
@@ -130,6 +150,7 @@ Command line (`egraph-cli`, binary `egraph`):
 ```
 egraph validate --graph graph.json --view view.json
 egraph project  --graph graph.json --view view.json --out projection.json
+egraph annotate --graph graph.json --doc a.json [--doc b.json ...] --out annotated.json
 ```
 
 Errors go to standard error with their code and the process exits with a non-zero status.
@@ -140,3 +161,4 @@ Errors go to standard error with their code and the process exits with a non-zer
 - **Parity.** For each Archify dataset, the values `trunk`, `treeParent`, `root`, `rank`, `layer`, `inCycle` and the list of threads must match the oracle's (see `06-PHASES.md`, phase 0).
 - **Properties.** On random graphs: there is exactly one trunk; `treeParent` forms a forest; a child's `rank` is greater than its parent's; the members of a cycle share `layer`; `insideLinks + branchLinks + threadLinks` equals the total weight of the ordering `links`; the output does not change when the order of input nodes and edges is shuffled.
 - **Validation.** One case per error code.
+- **Annotations.** `tests/resources/contracts/annotated/` is the example graph with two namespaces, merged from the two documents beside it, and its projection. Tests cover each annotation error code, the merge's refusals (taken namespace, wrong digest), the digest (blind to annotations, to the key order of props, sensitive to the rest), a roll-up per aggregation, folded content, merge in any document order, and that no committed graph gains an annotation field.

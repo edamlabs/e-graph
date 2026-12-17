@@ -1,0 +1,32 @@
+{
+  "schema": "annotation/0.1",
+  "namespace": {
+    "name": "acme.risk",
+    "version": "1.0.0",
+    "provenance": "probe:risk@1.0.0",
+    "rollup": {
+      "findings": "sum",
+      "flagged": "any",
+      "score": "max"
+    }
+  },
+  "graph": {
+    "model": "probe-v1"
+  },
+  "nodes": {
+    "f-db": {
+      "score": 4
+    },
+    "fn-connect": {
+      "findings": 2,
+      "flagged": true,
+      "score": 9
+    },
+    "fn-getUser": {
+      "findings": 0,
+      "flagged": false,
+      "score": 3
+    }
+  },
+  "digest": "84f5c27b52b35855b159e00fca4fa0652d44fa334c467bedfc76f89912757bea"
+}

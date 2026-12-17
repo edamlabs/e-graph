@@ -49,5 +49,12 @@ export const es = Object.freeze({
   hits: '{n} coincidencias',
   hits_one: '{n} coincidencia',
   noHits: 'Ningún contenedor coincide',
+  own: 'propio',
+  rollup: 'subárbol',
+  namespaces: 'Espacios de anotación',
+  annotationErrors: 'Errores de anotación',
+  filterAnnotation: 'Anotación',
+  annotationAny: 'Cualquier anotación',
+  annotationValue: 'valor, o vacío',
   moreHits: '… y {n} más',
 });

@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "annotation.schema.json",
+  "title": "Annotation 0.1",
+  "type": "object",
+  "required": [
+    "schema",
+    "namespace"
+  ],
+  "properties": {
+    "schema": {
+      "const": "annotation/0.1"
+    },
+    "namespace": {
+      "$ref": "#/$defs/namespace"
+    },
+    "graph": {
+      "type": "object"
+    },
+    "nodes": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object"
+      }
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/annotationError"
+      }
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "namespace": {
+      "type": "object",
+      "required": [
+        "name",
+        "version",
+        "provenance"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provenance": {
+          "type": "string",
+          "minLength": 1
+        },
+        "rollup": {
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "count",
+              "sum",
+              "min",
+              "max",
+              "any",
+              "all",
+              "set"
+            ]
+          }
+        },
+        "schema": {
+          "type": [
+            "object",
+            "boolean"
+          ]
+        }
+      }
+    },
+    "layers": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object"
+      }
+    },
+    "annotationError": {
+      "type": "object",
+      "required": [
+        "namespace",
+        "kind",
+        "message"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "namespace": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "enum": [
+            "panic",
+            "timeout",
+            "error",
+            "refused"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

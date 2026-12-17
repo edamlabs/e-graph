@@ -3,10 +3,12 @@
 use crate::catalog::Catalog;
 use crate::fold::Fold;
 use crate::lift::Lift;
+use crate::model::annotation::Layers;
 use crate::model::graph::{Graph, Node};
 use crate::model::number::{Number, Slot};
 use crate::model::projection::{self, Container, Element, Link, Projection, Signal, Stats, Thread, Unit};
 use crate::model::view::View;
+use crate::rollup::Rollup;
 use crate::strategy::Shape;
 use crate::totals::Census;
 use crate::tree::Tree;
@@ -22,12 +24,23 @@ pub(crate) struct Emit<'a> {
     pub catalog: &'a Catalog,
     pub fold: &'a Fold,
     pub census: &'a Census,
+    pub rollup: &'a Rollup,
     pub shape: &'a Shape,
 }
 
 impl Emit<'_> {
     fn node(&self, n: usize) -> &Node {
         &self.graph.nodes[n]
+    }
+
+    /// What the namespaces say about a node itself.
+    fn own(&self, n: usize) -> Layers {
+        self.graph
+            .annotations
+            .nodes
+            .get(&self.node(n).id)
+            .cloned()
+            .unwrap_or_default()
     }
 
     fn containers(&self) -> Vec<Container> {
@@ -57,6 +70,8 @@ impl Emit<'_> {
                 fan_out: shape.fan_out[i],
                 totals: self.census.totals(c),
                 source: self.node(c).source.clone(),
+                annotations: self.own(c),
+                rollup: self.rollup.of(c),
             })
             .collect()
     }
@@ -80,6 +95,8 @@ impl Emit<'_> {
                 size: Number(aggregate.map_or_else(|| self.node(u).metric(size), |a| a.size)),
                 aggregated: aggregate.is_some(),
                 source: aggregate.is_none().then(|| self.node(u).source.clone()).flatten(),
+                annotations: aggregate.map_or_else(|| self.own(u), |_| Layers::new()),
+                rollup: aggregate.map_or_else(|| self.rollup.of(u), |_| Layers::new()),
             })
             .collect()
     }
@@ -98,6 +115,7 @@ impl Emit<'_> {
                 size: Number(self.node(e).metric(size)),
                 signal,
                 source: self.node(e).source.clone(),
+                annotations: self.own(e),
             })
             .collect()
     }
@@ -105,6 +123,10 @@ impl Emit<'_> {
     /// The projection, from the lifted links and the translated signals.
     pub fn run(&self, lift: Lift, signals: Vec<Signal>, strongest: &[Slot]) -> Projection {
         let shape = self.shape;
+        let mut namespaces = self.graph.namespaces.clone();
+        namespaces.sort_by(|a, b| a.name.cmp(&b.name));
+        let mut annotation_errors = self.graph.annotation_errors.clone();
+        annotation_errors.sort();
         Projection {
             schema: projection::SCHEMA,
             domain: self.graph.domain.clone(),
@@ -140,6 +162,9 @@ impl Emit<'_> {
                 branch_links: Number(shape.branch_weight.iter().sum()),
                 thread_links: Number(shape.threads.iter().map(|&(_, _, w)| w).sum()),
             },
+            namespaces,
+            annotations: self.graph.annotations.graph.clone(),
+            annotation_errors,
             theme: self.view.theme.clone(),
         }
     }

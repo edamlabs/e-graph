@@ -7,6 +7,7 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 use clap::{Parser, Subcommand};
+use egraph_core::model::annotation::Document;
 use egraph_core::model::graph::Graph;
 use egraph_core::model::view::{Cut, View};
 use serde::de::DeserializeOwned;
@@ -41,6 +42,16 @@ enum Command {
         /// Print the time of each phase to stderr.
         #[arg(long)]
         timing: bool,
+    },
+    /// Merge annotation documents into a graph and write the annotated graph.
+    Annotate {
+        #[arg(long)]
+        graph: PathBuf,
+        /// An `annotation/0.1` document; repeat for several.
+        #[arg(long = "doc", required = true)]
+        docs: Vec<PathBuf>,
+        #[arg(long)]
+        out: PathBuf,
     },
     /// Read a source tree through a domain and write its graph.json and view.json.
     Scan {
@@ -131,6 +142,14 @@ fn run(command: Command) -> Result<(), Failure> {
             &read::<View>(&view, &mut clock, false)?,
         )
         .map_err(core),
+        Command::Annotate { graph, docs, out } => {
+            let graph = read::<Graph>(&graph, &mut clock, false)?;
+            let docs = docs
+                .iter()
+                .map(|path| read::<Document>(path, &mut clock, false))
+                .collect::<Result<Vec<_>, _>>()?;
+            write(&egraph_core::merge(graph, &docs).map_err(core)?, &out)
+        }
         Command::Scan {
             root,
             domain,

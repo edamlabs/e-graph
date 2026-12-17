@@ -3,7 +3,7 @@
 import { resolveConfig } from './config.js';
 import { createOrbit } from './interaction/camera.js';
 import { el, fmt } from './interaction/dom.js';
-import { compileFilter, labelsOf, particleMask, severitiesOf } from './interaction/filter.js';
+import { annotationKeysOf, compileFilter, labelsOf, particleMask, severitiesOf } from './interaction/filter.js';
 import { createFinder } from './interaction/finder.js';
 import { createLabels } from './interaction/labels.js';
 import { advance, createMotion } from './interaction/motion.js';
@@ -21,7 +21,7 @@ import { STYLE, STYLE_ID } from './render/style.js';
 import { resolveTheme } from './themes/index.js';
 
 export { DEFAULT_CONFIG, resolveConfig } from './config.js';
-export { compileFilter, labelsOf, particleMask, severitiesOf } from './interaction/filter.js';
+export { annotationKeysOf, compileFilter, labelsOf, particleMask, severitiesOf } from './interaction/filter.js';
 export { matchContainers } from './interaction/search.js';
 export { EMPTY_CUT, explore, foldable, toggle } from './collapse/index.js';
 export { layout } from './layout/index.js';
@@ -43,7 +43,7 @@ const themeSpec = (projection, option) => (typeof option === 'string' ? { name: 
  * Mount a projection in `host`.
  * Options: `theme` (name or partial theme, over `projection.theme`), `locale` ('en' | 'es'), `config` (partial overrides of DEFAULT_CONFIG).
  * Returns `{ setProjection, select, clearSelection, setFilter, on, resetCamera, dispose }`; `on('select', fn)` hands `{ type, index }` or null.
- * `setFilter({ labels, severities, query, mode })` dims (`mode: 'dim'`, default) or hides (`'hide'`) what fails the filter, at draw time only.
+ * `setFilter({ labels, severities, query, annotation: { namespace, key, value }, mode })` dims (`mode: 'dim'`, default) or hides (`'hide'`) what fails the filter, at draw time only.
  * Honours `prefers-reduced-motion` live: no growth animation and no idle rotation while it is on.
  */
 export const createRenderer = (host, projection, options = {}) => {
@@ -80,7 +80,7 @@ export const createRenderer = (host, projection, options = {}) => {
 
   let live = null;
   let state = { sel: null, dirty: true, grown: motion.reduced ? 1 : 0, idleSince: performance.now(), frameId: 0, last: 0 };
-  const EMPTY_FILTER = Object.freeze({ labels: [], severities: [], query: '', mode: 'dim' });
+  const EMPTY_FILTER = Object.freeze({ labels: [], severities: [], query: '', mode: 'dim', annotation: null });
   let filter = EMPTY_FILTER;
   let finder = null;
   let compiled = null;
@@ -158,7 +158,7 @@ export const createRenderer = (host, projection, options = {}) => {
     const unitNames = short(next.units.map((u) => u.name));
     filter = EMPTY_FILTER;
     finder = createFinder({
-      root: find, labels: labelsOf(next), severities: severitiesOf(next), theme, t, maxResults: config.find.maxResults,
+      root: find, labels: labelsOf(next), severities: severitiesOf(next), annotations: annotationKeysOf(next), theme, t, maxResults: config.find.maxResults,
       onChange: (spec) => ((filter = spec), applyFilter()),
       onPick: (index) => select({ type: 'container', index }),
     });
@@ -299,7 +299,8 @@ export const createRenderer = (host, projection, options = {}) => {
     select,
     clearSelection: () => select(null),
     /**
-     * Filter what is drawn: `labels` (kinds), `severities`, `query` (container name or path); keys left out keep their value.
+     * Filter what is drawn: `labels` (kinds), `severities`, `query` (container name or path), `annotation` (an own annotation
+     * `{ namespace, key, value }`; value blank: any); keys left out keep their value.
      * What fails dims, or with `mode: 'hide'` vanishes. A new projection resets the filter.
      */
     setFilter(spec) {

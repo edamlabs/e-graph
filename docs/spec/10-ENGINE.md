@@ -171,5 +171,5 @@ edges as unique sorted pairs where Archify keeps one per import; optional-chain 
 ## Not built yet
 
 - Rules not ported: `architecture/boundary`, `duplicate-block`, and the partial-init candidate message for Python symbols.
-- Annotators: classifiers injected into the engine, run in parallel while it walks, using the core's algorithms.
+- Annotators, the mechanism: the contract is built (`03-CONTRACTS.md`: namespaces, annotations, the `annotation/0.1` document, merge and roll-up in the core, `egraph annotate`, the viewer). Still to build: the engine running annotators inside the scan (per source, node, partition or graph), the async job runtime with ids, and the Rust, Python and out-of-process bindings. The engine will hold no analysis logic: annotators live in the tools that plug in.
 - Other domains (documents, ontologies, episodic memory) and drivers (`08-FUTURE-ENGINES.md`).

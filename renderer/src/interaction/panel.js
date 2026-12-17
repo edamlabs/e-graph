@@ -1,6 +1,7 @@
 // Derived from Archify atlas3d.js (MIT, Copyright (c) 2026 theshyfan; portions (c) 2026 tt-a1i, (c) 2025 Cocoon AI), https://github.com/tt-a1i/archify @ 694919b
 // The generic side panel: name, label, path, totals, signals and the source link of whatever is selected, or the overview.
 import { foldable } from '../collapse/index.js';
+import { overviewOf, sectionsOf } from './annotations.js';
 import { el, fmt } from './dom.js';
 import { short } from './short.js';
 
@@ -12,7 +13,8 @@ const heading = (title, note) => el('h5', { class: 'egraph-h' }, title, note ? e
 
 /** Everything the panel needs to know about one projection; `show(sel)` renders the selection into `root`. */
 export const createPanel = ({ root, projection, unitNames, t, theme, consistent, onSelect, onFold }) => {
-  const { containers, units, elements, signals } = projection;
+  const { containers, units, elements, signals, namespaces = [] } = projection;
+  const notes = (item, rolled) => sectionsOf(item, namespaces, rolled, t);
   const names = short(containers.map((c) => c.path));
   const dot = (severity) => el('i', { style: `background:${theme.severities[severity] ?? theme.palette.element}` });
   const row = (sel, severity, name, note) => {
@@ -54,6 +56,7 @@ export const createPanel = ({ root, projection, unitNames, t, theme, consistent,
         ...title(names[c], `${k.label} · ${k.path}`),
         ...fold(c),
         tiles([[k.totals.units, t('units')], [k.totals.elements, t('elements')], [k.totals.size, t('size')]]),
+        ...notes(k, true),
         ...signalList(list),
         ...(related.length ? [heading(t('related'), fmt(related.length)), ...related.map(([i, kind, w]) => row({ type: 'container', index: i }, undefined, names[i], `${kind} · ${fmt(w)}`))] : []),
       ];
@@ -66,6 +69,7 @@ export const createPanel = ({ root, projection, unitNames, t, theme, consistent,
         kick(k.label, worst(list)),
         ...title(unitNames[u], k.name),
         tiles([[k.size, t('size')], [own.length, t('elements')]]),
+        ...notes(k, true),
         heading(t('belongsTo')),
         row({ type: 'container', index: k.container }, undefined, names[k.container], containers[k.container].path),
         ...signalList(list),
@@ -80,6 +84,7 @@ export const createPanel = ({ root, projection, unitNames, t, theme, consistent,
         kick(k.label, s?.severity),
         ...title(k.name, `${t('belongsTo')} ${unitNames[k.unit]}`),
         tiles([[k.size, t('size')]]),
+        ...notes(k, false),
         ...signalList(k.signal === -1 ? [] : [k.signal]),
         ...sourceOf(k),
       ];
@@ -106,6 +111,7 @@ export const createPanel = ({ root, projection, unitNames, t, theme, consistent,
       tiles([[containers.length, t('containers')], [units.length, t('units')], [elements.length, t('elements')]]),
       tiles([[signals.length, t('signals')], [projection.links.length, t('links')], [projection.threads.length, t('threads')]]),
       el('p', { class: `egraph-note ${consistent.ok ? 'ok' : 'bad'}`, text: consistent.ok ? t('consistent', { elements: fmt(elements.length), units: fmt(units.length) }) : t('inconsistent') }),
+      ...overviewOf(projection, t),
       ...signalList(ranked.slice(0, 12)),
     ];
   };

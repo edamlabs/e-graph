@@ -10,12 +10,29 @@ const SCHEMAS = fileURLToPath(new URL('../../../schemas/', import.meta.url));
 const CONTRACTS = fileURLToPath(new URL('../../../tests/resources/contracts/', import.meta.url));
 const ajv = new Ajv2020({ allErrors: true, strict: false });
 const schema = (name) => ajv.compile(JSON.parse(readFileSync(join(SCHEMAS, `${name}.schema.json`), 'utf8')));
-const VALIDATE = Object.freeze({ graph: schema('graph'), view: schema('view'), projection: schema('projection') });
+const VALIDATE = Object.freeze({ graph: schema('graph'), view: schema('view'), projection: schema('projection'), annotation: schema('annotation') });
 const json = (dir, file) => JSON.parse(readFileSync(join(dir, file), 'utf8'));
 const valid = (kind, doc) => (VALIDATE[kind](doc) ? [] : VALIDATE[kind].errors);
 
 test.each(['graph', 'view', 'projection'])('contract example %s.json validates', (kind) => {
   expect(valid(kind, json(CONTRACTS, `${kind}.json`))).toEqual([]);
+});
+
+test('the annotated contract example validates: graph, projection and both annotation documents', () => {
+  const dir = join(CONTRACTS, 'annotated');
+  expect(valid('graph', json(dir, 'graph.json'))).toEqual([]);
+  expect(valid('projection', json(dir, 'projection.json'))).toEqual([]);
+  expect(valid('annotation', json(dir, 'risk.annotation.json'))).toEqual([]);
+  expect(valid('annotation', json(dir, 'tags.annotation.json'))).toEqual([]);
+});
+
+test('the annotation schema refuses a document without a namespace, with a wrong digest or with a stray field', () => {
+  const doc = json(join(CONTRACTS, 'annotated'), 'risk.annotation.json');
+  const { namespace, ...bare } = doc;
+  expect(valid('annotation', bare)).not.toEqual([]);
+  expect(valid('annotation', { ...doc, digest: 'abc' })).not.toEqual([]);
+  expect(valid('annotation', { ...doc, extra: 1 })).not.toEqual([]);
+  expect(valid('annotation', { ...doc, errors: [{ namespace: 'x', kind: 'weird', message: '' }] })).not.toEqual([]);
 });
 
 describe.each(DATASETS)('%s', (name) => {

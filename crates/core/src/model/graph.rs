@@ -5,6 +5,8 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::model::annotation::{AnnotationError, Annotations, Namespace};
+
 /// The schema tag this core reads.
 pub const SCHEMA: &str = "graph/0.1";
 
@@ -21,6 +23,13 @@ pub struct Graph {
     pub edges: Vec<Edge>,
     #[serde(default)]
     pub signals: Vec<Signal>,
+    /// The annotation namespaces declared here, one writer each.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub namespaces: Vec<Namespace>,
+    #[serde(default, skip_serializing_if = "Annotations::is_empty")]
+    pub annotations: Annotations,
+    #[serde(default, rename = "annotationErrors", skip_serializing_if = "Vec::is_empty")]
+    pub annotation_errors: Vec<AnnotationError>,
 }
 
 /// A node: its label decides its role through the view.

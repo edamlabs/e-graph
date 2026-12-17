@@ -16,6 +16,11 @@ pub enum Code {
     UnknownCutNode,
     InvalidWeight,
     InvalidMetric,
+    DuplicateNamespace,
+    UndeclaredNamespace,
+    UnknownAnnotationNode,
+    InvalidRollup,
+    DigestMismatch,
 }
 
 impl Code {
@@ -34,6 +39,11 @@ impl Code {
             Self::UnknownCutNode => "unknown-cut-node",
             Self::InvalidWeight => "invalid-weight",
             Self::InvalidMetric => "invalid-metric",
+            Self::DuplicateNamespace => "duplicate-namespace",
+            Self::UndeclaredNamespace => "undeclared-namespace",
+            Self::UnknownAnnotationNode => "unknown-annotation-node",
+            Self::InvalidRollup => "invalid-rollup",
+            Self::DigestMismatch => "digest-mismatch",
         }
     }
 }

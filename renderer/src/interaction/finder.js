@@ -1,19 +1,27 @@
-// The search box, the label and severity chips and the list of matches, above the side panel.
+// The search box, the label and severity chips, the annotation filter and the list of matches, above the side panel.
 // A view only: it reports what the user chose through `onChange` and is told the matches through `show`.
 import { el } from './dom.js';
 
 /**
- * `labels` and `severities` are the chips offered (what the projection holds); `theme` colours the severity dots.
- * `onChange({ labels, severities, query, mode })` fires on every edit; `onPick(container)` when a match is chosen
+ * `labels` and `severities` are the chips offered (what the projection holds); `annotations` the `{ namespace, key }` pairs
+ * it offers to filter by; `theme` colours the severity dots.
+ * `onChange({ labels, severities, query, mode, annotation })` fires on every edit; `onPick(container)` when a match is chosen
  * (a click, or Enter for the first). Returns `{ show(matches, names, paths), sync(spec) }`.
  */
-export const createFinder = ({ root, labels, severities, theme, t, maxResults, onChange, onPick }) => {
+export const createFinder = ({ root, labels, severities, annotations = [], theme, t, maxResults, onChange, onPick }) => {
   const input = el('input', { type: 'search', class: 'egraph-q', placeholder: t('searchPlaceholder'), 'aria-label': t('search'), autocomplete: 'off', spellcheck: 'false' });
   const chosen = { labels: new Set(), severities: new Set() };
   let hide = false;
   let current = [];
 
-  const emit = () => onChange({ labels: [...chosen.labels], severities: [...chosen.severities], query: input.value, mode: hide ? 'hide' : 'dim' });
+  const pairKey = ({ namespace, key }) => JSON.stringify([namespace, key]);
+  const pairs = el('select', { class: 'egraph-ann-key', 'aria-label': t('filterAnnotation') }, el('option', { value: '', text: t('annotationAny') }), annotations.map((a) => el('option', { value: pairKey(a), text: `${a.namespace} · ${a.key}` })));
+  const wanted = el('input', { type: 'search', class: 'egraph-ann-value', placeholder: t('annotationValue'), 'aria-label': t('annotationValue'), autocomplete: 'off', spellcheck: 'false' });
+  const annotation = () => {
+    const [namespace, key] = pairs.value ? JSON.parse(pairs.value) : [];
+    return key === undefined ? null : { namespace, key, value: wanted.value };
+  };
+  const emit = () => onChange({ labels: [...chosen.labels], severities: [...chosen.severities], query: input.value, mode: hide ? 'hide' : 'dim', annotation: annotation() });
   const press = (button, on) => button.setAttribute('aria-pressed', String(on));
   const chip = (group, value, color) => {
     const b = el('button', { type: 'button', class: 'egraph-chip', 'aria-pressed': 'false', 'data-value': value }, color ? el('i', { style: `background:${color}` }) : null, value);
@@ -45,7 +53,8 @@ export const createFinder = ({ root, labels, severities, theme, t, maxResults, o
 
   const labelsGroup = group(t('filterLabels'), 'labels', labels);
   const severitiesGroup = group(t('filterSeverities'), 'severities', severities, (s) => theme.severities[s]);
-  root.replaceChildren(input, labelsGroup, severitiesGroup, el('div', { class: 'egraph-chips' }, hideButton), hits);
+  [pairs, wanted].forEach((control) => ['input', 'change'].forEach((type) => control.addEventListener(type, emit)));
+  root.replaceChildren(input, labelsGroup, severitiesGroup, annotations.length ? el('div', { class: 'egraph-ann-row' }, pairs, wanted) : null, el('div', { class: 'egraph-chips' }, hideButton), hits);
 
   return {
     /** The match list: `matches` are container indices (null clears it), `names` and `paths` their short names and full paths. */
@@ -67,6 +76,8 @@ export const createFinder = ({ root, labels, severities, theme, t, maxResults, o
       chosen.severities = new Set(spec.severities);
       hide = spec.mode === 'hide';
       input.value = spec.query ?? '';
+      pairs.value = spec.annotation ? pairKey(spec.annotation) : '';
+      wanted.value = spec.annotation?.value ?? '';
       press(hideButton, hide);
       root.querySelectorAll('[data-value]').forEach((b) => {
         const g = b.parentElement === severitiesGroup ? chosen.severities : chosen.labels;

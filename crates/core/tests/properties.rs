@@ -9,6 +9,7 @@
 
 use std::collections::BTreeMap;
 
+use egraph_core::model::annotation::Annotations;
 use egraph_core::model::graph::{Edge, Graph, Node};
 use egraph_core::model::projection::Projection;
 use egraph_core::model::view::{self, Cut, Metrics, Role, View};
@@ -77,6 +78,9 @@ fn graph(containers: usize, sizes: &[u8], edges: &[(usize, usize, u8)]) -> Graph
         nodes,
         edges,
         signals: Vec::new(),
+        namespaces: Vec::new(),
+        annotations: Annotations::default(),
+        annotation_errors: Vec::new(),
     }
 }
 
