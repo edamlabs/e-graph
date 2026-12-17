@@ -422,7 +422,10 @@ version = "0.1.0"
 dependencies = [
  "egraph-core",
  "rayon",
+ "serde",
+ "serde_json",
  "thiserror",
+ "toml",
 ]
 
 [[package]]
