@@ -126,6 +126,8 @@ pub struct Module<'h> {
 pub struct Tie {
     pub loads: bool,
     pub eager: bool,
+    /// How many resolved imports the pair holds.
+    pub count: u32,
 }
 
 impl Tie {
@@ -133,6 +135,7 @@ impl Tie {
         Self {
             loads: flags.loads(),
             eager: flags.eager(dialect),
+            count: 1,
         }
     }
 
@@ -142,6 +145,7 @@ impl Tie {
         Self {
             loads: self.loads || other.loads,
             eager: self.eager || other.eager,
+            count: self.count + other.count,
         }
     }
 }

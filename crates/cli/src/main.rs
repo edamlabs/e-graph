@@ -9,6 +9,7 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 use clap::{Parser, Subcommand};
+use egraph_code::rules::config::Settings;
 use egraph_core::model::annotation::Document;
 use egraph_core::model::graph::Graph;
 use egraph_core::model::view::{Cut, Preload, View};
@@ -84,6 +85,9 @@ enum Command {
         /// Annotation namespaces the view preloads into the projection, `*` for all; the rest load on demand.
         #[arg(long, value_delimiter = ',')]
         preload: Vec<String>,
+        /// An analysis configuration in Archify's shape: `boundaries` turns the boundary rule on.
+        #[arg(long)]
+        config: Option<PathBuf>,
     },
     /// Submit, poll, fetch and cancel annotator jobs.
     #[command(subcommand)]
@@ -145,6 +149,7 @@ struct Scan<'a> {
     annotators: Option<&'a Path>,
     jobs: Option<&'a Path>,
     preload: &'a [String],
+    config: Option<&'a Path>,
 }
 
 fn scan(job: &Scan<'_>) -> Result<(), Failure> {
@@ -155,16 +160,23 @@ fn scan(job: &Scan<'_>) -> Result<(), Failure> {
         .transpose()
         .map_err(|e| Failure("annotators", e.to_string()))?;
     let registry = loaded.as_ref().map(|l| &l.registry);
-    let mut emit = match (job.domain, registry) {
-        (Domain::Code, None) => egraph_engine::run(
-            &egraph_code::engine::Code::of(job.language).with_depth(job.depth),
-            job.root,
-        ),
-        (Domain::Code, Some(registry)) => egraph_engine::run_with(
-            &egraph_code::engine::Code::of(job.language).with_depth(job.depth),
-            job.root,
-            registry,
-        ),
+    let settings = job
+        .config
+        .map(|path| {
+            fs::read_to_string(path)
+                .map_err(|e| Failure("io", format!("{}: {e}", path.display())))
+                .and_then(|text| Settings::parse(&text).map_err(|e| Failure("config", e.to_string())))
+        })
+        .transpose()?
+        .unwrap_or_default();
+    let code = match job.domain {
+        Domain::Code => egraph_code::engine::Code::of(job.language)
+            .with_depth(job.depth)
+            .with_settings(settings),
+    };
+    let mut emit = match registry {
+        None => egraph_engine::run(&code, job.root),
+        Some(registry) => egraph_engine::run_with(&code, job.root, registry),
     }
     .map_err(|e| Failure("io", format!("{}: {}", e.path.display(), e.source)))?;
     clock.lap(job.timing, "scan");
@@ -208,6 +220,7 @@ fn run(command: Command) -> Result<(), Failure> {
             annotators,
             jobs,
             preload,
+            config,
         } => scan(&Scan {
             domain,
             root: &root,
@@ -218,6 +231,7 @@ fn run(command: Command) -> Result<(), Failure> {
             annotators: annotators.as_deref(),
             jobs: jobs.as_deref(),
             preload: &preload,
+            config: config.as_deref(),
         }),
         Command::Jobs(command) => command.run(),
         Command::Project {
