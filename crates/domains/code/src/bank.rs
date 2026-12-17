@@ -67,3 +67,107 @@ pub const COMPLEXITY: &str = "complexity";
 pub const ORDER: &str = "order";
 pub const NESTING: &str = "nesting";
 pub const LENGTH: &str = "length";
+
+/// Go's own literals: its manifest, its selection (`go/build` at the host Archify runs on) and its file names.
+pub mod go {
+    /// The manifest whose `module` directive names the import path of the root package.
+    pub const MANIFEST: &str = "go.mod";
+    pub const DIRECTIVE: &str = "module";
+    pub const SUFFIX: &str = ".go";
+    pub const TEST_SUFFIX: &str = "_test";
+    /// The import path that makes a file cgo, which Archify does not load.
+    pub const CGO: &str = "C";
+    /// A directory segment starting with one of these, or named one of `SKIPPED`, is not a package.
+    pub const HIDDEN: &[char] = &['.', '_'];
+    pub const SKIPPED: &[&str] = &["testdata", "vendor"];
+    /// The constraint line, and the comment openers that may precede the package clause.
+    pub const CONSTRAINT: &str = "//go:build";
+    pub const LINE: &str = "//";
+    pub const BLOCK: (&str, &str) = ("/*", "*/");
+    /// Every `GOOS` and `GOARCH` a file name may end in (`go/build` `knownOS`, `knownArch`).
+    pub const KNOWN_OS: &[&str] = &[
+        "aix",
+        "android",
+        "darwin",
+        "dragonfly",
+        "freebsd",
+        "hurd",
+        "illumos",
+        "ios",
+        "js",
+        "linux",
+        "nacl",
+        "netbsd",
+        "openbsd",
+        "plan9",
+        "solaris",
+        "wasip1",
+        "windows",
+        "zos",
+    ];
+    pub const KNOWN_ARCH: &[&str] = &[
+        "386",
+        "amd64",
+        "amd64p32",
+        "arm",
+        "armbe",
+        "arm64",
+        "arm64be",
+        "loong64",
+        "mips",
+        "mipsle",
+        "mips64",
+        "mips64le",
+        "mips64p32",
+        "mips64p32le",
+        "ppc",
+        "ppc64",
+        "ppc64le",
+        "riscv",
+        "riscv64",
+        "s390",
+        "s390x",
+        "sparc",
+        "sparc64",
+        "wasm",
+    ];
+    /// The tags true on the default target: linux/amd64, the gc toolchain, no cgo.
+    pub const TAGS: &[&str] = &["linux", "amd64", "unix", "gc"];
+    /// Release tags `go1.N` are true up to this minor.
+    pub const RELEASE: (&str, u32) = ("go1.", 26);
+    /// Operators of `&&` and `||`, as the grammar names them.
+    pub const AND: &str = "&&";
+    pub const OR: &str = "||";
+
+    /// Node kinds of `tree-sitter-go` the walk tells apart.
+    pub mod kind {
+        pub const SOURCE: &str = "source_file";
+        pub const FUNCTION: &str = "function_declaration";
+        pub const METHOD_DECLARATION: &str = "method_declaration";
+        pub const LITERAL: &str = "func_literal";
+        pub const IF: &str = "if_statement";
+        pub const FOR: &str = "for_statement";
+        pub const EXPRESSION_SWITCH: &str = "expression_switch_statement";
+        pub const TYPE_SWITCH: &str = "type_switch_statement";
+        pub const SELECT: &str = "select_statement";
+        pub const EXPRESSION_CASE: &str = "expression_case";
+        pub const TYPE_CASE: &str = "type_case";
+        pub const COMMUNICATION_CASE: &str = "communication_case";
+        pub const BINARY: &str = "binary_expression";
+        pub const INTERFACE: &str = "interface_type";
+        pub const METHOD: &str = "method_elem";
+        pub const TYPE_SPEC: &str = "type_spec";
+        pub const TYPE_ALIAS: &str = "type_alias";
+        pub const IMPORT: &str = "import_spec";
+    }
+
+    /// Field names of `tree-sitter-go` the walk reads.
+    pub mod field {
+        pub const NAME: &str = "name";
+        pub const BODY: &str = "body";
+        pub const RECEIVER: &str = "receiver";
+        pub const TYPE: &str = "type";
+        pub const PATH: &str = "path";
+        pub const OPERATOR: &str = "operator";
+    }
+}

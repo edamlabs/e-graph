@@ -1,5 +1,6 @@
 //! Language adapters: one file each, all behind [`Language`], all returning the same [`Facts`].
 
+pub mod go;
 pub mod python;
 
 use egraph_engine::Source;
@@ -60,12 +61,16 @@ pub trait Scope {
     fn module(&self, _path: &str) -> Option<(String, String)> {
         None
     }
+    /// Whether the language's own selection (build constraints, nested projects) keeps a file in the graph.
+    fn keeps(&self, _path: &str) -> bool {
+        true
+    }
     /// Files an import of `from` lands on, inside the tree.
     fn resolve(&self, import: &Import, from: &str) -> Vec<String>;
 }
 
 /// Every language the domain reads: the registry, one row each.
-pub static LANGUAGES: &[&dyn Language] = &[&python::Python];
+pub static LANGUAGES: &[&dyn Language] = &[&python::Python, &go::Go];
 
 /// The language that reads a path, by its extension.
 #[must_use]

@@ -17,6 +17,8 @@ wildcards = "deny"
 # A parser is reachable only through its domain: nothing else may link it.
 deny = [
     { crate = "ruff_python_parser", wrappers = ["egraph-code"] },
+    { crate = "tree-sitter", wrappers = ["egraph-code"] },
+    { crate = "tree-sitter-go", wrappers = ["egraph-code"] },
 ]
 
 ##### SOURCES #####

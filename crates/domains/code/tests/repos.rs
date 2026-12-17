@@ -103,3 +103,9 @@ fn parity(repo: &str, scope: &str, language: &str) {
 fn python_django() {
     parity("django", "", "py");
 }
+
+#[test]
+#[ignore = "needs the pinned checkout: make fetch, then make parity"]
+fn go_gin() {
+    parity("gin", "", "go");
+}

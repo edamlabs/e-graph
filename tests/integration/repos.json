@@ -59,7 +59,8 @@
       "language": "go",
       "licence": "MIT",
       "label": "gin \u00b7 Go",
-      "regenerate": true
+      "regenerate": true,
+      "engine": true
     },
     {
       "name": "gson",

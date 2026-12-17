@@ -189,11 +189,9 @@ impl<'h> Model<'h> {
         };
         let boundaries = Self::of_boundaries(harvest);
         let mut modules: BTreeMap<String, Module<'h>> = BTreeMap::new();
-        for entry in harvest
-            .parsed
-            .iter()
-            .filter(|(source, _)| select.kind(&source.path) == Kind::Source)
-        {
+        for entry in harvest.parsed.iter().filter(|(source, _)| {
+            select.kind(&source.path) == Kind::Source && scope(&source.path).is_none_or(|s| s.keeps(&source.path))
+        }) {
             let (name, label) = Self::of_module(&entry.0.path, scope(&entry.0.path), &boundaries);
             let slug = model_slug(if name.is_empty() { &label } else { &name }, name.is_empty());
             let module = modules.entry(slug).or_insert_with(|| Module {
