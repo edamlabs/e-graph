@@ -157,10 +157,17 @@ impl<'t> Walk<'t> {
         Some((class, item))
     }
 
-    /// The access in effect at a member: the last specifier before it, else the class's default.
+    /// The access in effect at a member: the last specifier before it, else the class's default. One forward pass
+    /// over the body: tree-sitter's `prev_sibling` restarts from the first child, quadratic on a large class.
     fn walk_access(&self, class: Node<'t>, item: Node<'t>) -> Visibility {
-        let written = std::iter::successors(item.prev_sibling(), Node::prev_sibling)
-            .find(|sibling| sibling.kind() == kind::ACCESS)
+        let mut cursor = item.walk();
+        let written = item
+            .parent()
+            .into_iter()
+            .flat_map(|body| body.children(&mut cursor).collect::<Vec<_>>())
+            .take_while(|sibling| sibling.id() != item.id())
+            .filter(|sibling| sibling.kind() == kind::ACCESS)
+            .last()
             .map(|access| self.text(access).trim_end_matches(':'));
         match written {
             Some(bank::PROTECTED) => Visibility::Internal,
