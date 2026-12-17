@@ -38,6 +38,18 @@ test.describe('a repository scanned by our engine is projected and drawn', { tag
       expect(graph.nodes.length).toBeGreaterThan(0);
       expect(projection.elements.length).toBe(graph.nodes.filter((n) => n.label === 'Function').length);
       expect(projection.units.length).toBe(graph.nodes.filter((n) => n.label === 'File').length);
+      expect(projection.signals.length).toBe(graph.signals.length);
+    });
+
+    test(`${repo.name}: what Archify draws, ours draws`, () => {
+      const fixture = join(HOME, 'tests/resources/archify', repo.name);
+      test.skip(!existsSync(join(fixture, 'projection.json')), 'no Archify reference for this repository');
+      const theirs = JSON.parse(readFileSync(join(fixture, 'projection.json'), 'utf8'));
+      const ours = read('projection.json');
+      const count = (p) => Object.fromEntries(['containers', 'units', 'elements', 'links', 'threads', 'signals'].map((k) => [k, p[k]?.length ?? 0]));
+      expect(count(ours)).toEqual(count(theirs));
+      const ids = (graph) => graph.signals.map((s) => `${s.id}|${s.kind}|${s.severity}`).sort();
+      expect(ids(read('graph.json'))).toEqual(ids(JSON.parse(readFileSync(join(fixture, 'graph.json'), 'utf8'))));
     });
 
     test(`${repo.name}: the viewer draws the projection`, async ({ page }) => {
@@ -51,6 +63,15 @@ test.describe('a repository scanned by our engine is projected and drawn', { tag
       expect(Number(s.egraphDrawn)).toBe(projection.elements.length);
       measure(`first draw · ${repo.name} (our engine)`, ms, 'ms', FIRST_DRAW);
       expect(ms).toBeLessThanOrEqual(FIRST_DRAW.threshold);
+    });
+
+    test(`${repo.name}: the panel lists the signals and a signal selects`, async ({ page }) => {
+      const { signals } = read('projection.json');
+      test.skip(signals.length === 0, 'no signals');
+      await open(page, { src: url('projection.json') });
+      await expect(page.locator('h5.egraph-h', { hasText: /signals/i }).locator('small')).toHaveText(String(Math.min(12, signals.length)));
+      await page.locator('button.egraph-rel').first().click();
+      await expect(page.locator('[data-egraph-selection]')).toHaveAttribute('data-egraph-selection', /^signal:\d+$/);
     });
 
     test(`${repo.name}: the viewer parses the graph and projects it in the wasm core`, async ({ page }) => {

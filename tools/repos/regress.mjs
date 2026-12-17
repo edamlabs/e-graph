@@ -4,7 +4,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { documents, ROOT } from '../convert/archify.mjs';
 import { load } from '../oracle/oracle.mjs';
@@ -110,7 +110,7 @@ const run = (repo, archify) => {
     ),
   );
   row.checks.projection = readFileSync(out, 'utf8') === readFileSync(join(dir, 'projection.json'), 'utf8');
-  rmSync(out, { force: true });
+  rmSync(dirname(out), { recursive: true, force: true });
   row.parseMs = Math.min(...timing.map((t) => t.parse));
   row.coreMs = Math.min(...timing.map((t) => t.core));
   const projection = JSON.parse(readFileSync(join(dir, 'projection.json'), 'utf8'));
@@ -133,7 +133,7 @@ const report = (rows) => {
     '',
     `Analyser ${REGISTRY.analyser.name} @ ${REGISTRY.analyser.commit.slice(0, 7)}. Times in ms, best of 3 for ours.`,
     '',
-    '| Repo | Commit | Files | Modules | Functions | Analyse | Scan (ours) | Parity m·f·fn·imp | Build | Convert | Parse | Core | Layout | Particles | Checks |',
+    '| Repo | Commit | Files | Modules | Functions | Analyse | Scan (ours) | Parity m·f·fn·imp·sig·nodes | Build | Convert | Parse | Core | Layout | Particles | Checks |',
     '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|',
     ...rows.map((r) => `| ${r.name} | ${r.commit.slice(0, 7)} | ${r.files} | ${r.modules} | ${r.functions} | ${cell(r.analyseMs)} | ${cell(r.scanMs)} | ${r.parity ? Object.values(r.parity).map((v) => v.toFixed(3)).join(' · ') : '—'} | ${cell(r.buildMs)} | ${r.convertMs} | ${r.parseMs} | ${r.coreMs} | ${r.layoutMs} | ${r.particlesMs} | ${Object.entries(r.checks).map(([k, v]) => `${k} ${v ? '✓' : '✗'}`).join(', ')} |`),
     '',

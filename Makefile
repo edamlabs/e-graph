@@ -12,7 +12,7 @@ SHELL := bash
 MAKEFLAGS += --no-print-directory
 
 ##### TARGETS #####
-.PHONY: help install wasm synth fmt lint test integration fetch parity repos oracle convert project bench deny law check build run clean
+.PHONY: help install wasm synth fmt lint test integration fetch parity repos acceptance oracle convert project bench deny law check build run clean
 
 help:
 	@printf "$(BOLD)$(CYAN)e-graph$(RESET) $(GRAY)· cargo · clippy · cargo-deny · e-law · node · vitest · prek$(RESET)\n\n"
@@ -72,6 +72,11 @@ parity: ## each language adapter against its downloaded repository and Archify's
 repos: ## regression over the real repositories of tests/integration/repos.json: reanalyse, compare, time (report in .ergon/reports/repos)
 	@cargo build -q --release --locked -p egraph-cli
 	@node tools/repos/regress.mjs $(ARGS)
+
+acceptance: fetch ## end to end on every registry repository: adapters at parity (signals included), Archify rerun beside our scan (≥10× faster), the viewer drawing our documents
+	@$(MAKE) --no-print-directory parity
+	@$(MAKE) --no-print-directory repos
+	@$(MAKE) --no-print-directory integration ARGS="engine.spec.mjs"
 
 integration: wasm synth fetch ## the renderer driven by Playwright: every case, judged by indicator (report in .ergon/reports/acceptance)
 	@cargo build -q --release --locked -p egraph-cli
