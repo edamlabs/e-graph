@@ -4,18 +4,18 @@ use oxc_ast::ast::ImportDeclarationSpecifier;
 use oxc_ast::ast::{
     AccessorProperty, ArrowFunctionExpression, AssignmentExpression, BindingPattern, CallExpression, CatchClause,
     Class, ConditionalExpression, Declaration, DoWhileStatement, ExportAllDeclaration, ExportDeclaration,
-    ExportDefaultDeclaration, ExportDefaultDeclarationKind, ExportFromDeclaration, Expression, ForInStatement,
-    ForOfStatement, ForStatement, Function, FunctionType, IfStatement, ImportDeclaration, ImportExpression,
-    LogicalExpression, MethodDefinition, MethodDefinitionKind, ObjectExpression, ObjectMethodKind,
-    ObjectMethodProperty, ObjectProperty, PropertyDefinition, Statement, SwitchStatement, TSExportAssignment,
-    TSImportEqualsDeclaration, TSModuleReference, TSType, TryStatement, VariableDeclarator, WhileStatement,
-    WithStatement,
+    ExportDefaultDeclaration, ExportDefaultDeclarationKind, ExportFromDeclaration, ExportNamedDeclaration, Expression,
+    ForInStatement, ForOfStatement, ForStatement, Function, FunctionType, IfStatement, ImportDeclaration,
+    ImportExpression, LogicalExpression, MethodDefinition, MethodDefinitionKind, ModuleExportName, ObjectExpression,
+    ObjectMethodKind, ObjectMethodProperty, ObjectProperty, PropertyDefinition, Statement, SwitchStatement,
+    TSExportAssignment, TSImportEqualsDeclaration, TSModuleReference, TSType, TryStatement, VariableDeclarator,
+    WhileStatement, WithStatement,
 };
 use oxc_ast_visit::{Visit, walk};
 use oxc_span::Span;
 use oxc_syntax::scope::ScopeFlags;
 
-use crate::adapters::script::parse::{Binding, Collect};
+use crate::adapters::script::parse::{Binding, Body, Collect, Member};
 use crate::bank::script as bank;
 use crate::facts::{Kind, Run};
 
@@ -44,20 +44,21 @@ impl<'a> Visit<'a> for Collect<'_> {
         if it.body.is_none() {
             return;
         }
+        let public = exported.is_some() || bound.as_ref().is_some_and(|found| found.exported);
         let named = match (&it.id, it.r#type) {
-            (Some(id), _) => Some(Binding::of(&id.name)),
-            (None, FunctionType::FunctionDeclaration) => Some(Binding::of(bank::DEFAULT)),
+            (Some(id), _) => Some(Binding::of(&id.name).exporting(public)),
+            (None, FunctionType::FunctionDeclaration) => Some(Binding::of(bank::DEFAULT).exporting(public)),
             (None, _) => bound,
         };
         let span = Span::new(exported.unwrap_or(it.span.start), it.span.end);
-        self.parse_scope(named, call, span, |this| {
+        self.parse_scope(named, call, span, it.r#async, |this| {
             this.parse_run(Run::lazily, |this| walk::walk_function(this, it, flags));
         });
     }
 
     fn visit_arrow_function_expression(&mut self, it: &ArrowFunctionExpression<'a>) {
         let (bound, call) = (self.bound.take(), self.call.take());
-        self.parse_scope(bound, call, it.span, |this| {
+        self.parse_scope(bound, call, it.span, it.r#async, |this| {
             this.parse_run(Run::lazily, |this| walk::walk_arrow_function_expression(this, it));
         });
     }
@@ -66,13 +67,17 @@ impl<'a> Visit<'a> for Collect<'_> {
         if it.value.body.is_none() {
             return;
         }
-        let named = match it.kind {
+        let mut named = match it.kind {
             MethodDefinitionKind::Constructor => Binding::of(bank::CONSTRUCTOR),
             MethodDefinitionKind::Get => self.parse_method(bank::GET, &it.key),
             MethodDefinitionKind::Set => self.parse_method(bank::SET, &it.key),
             MethodDefinitionKind::Method => self.parse_method("", &it.key),
         };
-        self.parse_scope(Some(named), None, it.span, |this| {
+        named.member = Some(Member {
+            visibility: Self::parse_access(&it.key, it.accessibility),
+            decorators: self.parse_decorators(&it.decorators),
+        });
+        self.parse_scope(Some(named), None, it.span, it.value.r#async, |this| {
             this.visit_decorators(&it.decorators);
             this.visit_property_key(&it.key);
             this.parse_run(Run::lazily, |this| {
@@ -87,7 +92,7 @@ impl<'a> Visit<'a> for Collect<'_> {
             ObjectMethodKind::Get => self.parse_method(bank::GET, &it.key),
             ObjectMethodKind::Set => self.parse_method(bank::SET, &it.key),
         };
-        self.parse_scope(Some(named), None, it.span, |this| {
+        self.parse_scope(Some(named), None, it.span, it.value.r#async, |this| {
             this.visit_property_key(&it.key);
             this.parse_run(Run::lazily, |this| {
                 walk::walk_function(this, &it.value, ScopeFlags::Function);
@@ -105,7 +110,7 @@ impl<'a> Visit<'a> for Collect<'_> {
         self.visit_decorators(&it.decorators);
         self.visit_property_key(&it.key);
         if let Some(value) = &it.value {
-            self.bound = Some(Binding::of(&self.parse_key(&it.key)));
+            self.bound = Some(self.parse_field_binding(&it.key, it.accessibility, &it.decorators));
             self.parse_run(Self::parse_field(it.r#static), |this| this.visit_expression(value));
         }
     }
@@ -114,7 +119,7 @@ impl<'a> Visit<'a> for Collect<'_> {
         self.visit_decorators(&it.decorators);
         self.visit_property_key(&it.key);
         if let Some(value) = &it.value {
-            self.bound = Some(Binding::of(&self.parse_key(&it.key)));
+            self.bound = Some(self.parse_field_binding(&it.key, it.accessibility, &it.decorators));
             self.parse_run(Self::parse_field(it.r#static), |this| this.visit_expression(value));
         }
     }
@@ -123,7 +128,9 @@ impl<'a> Visit<'a> for Collect<'_> {
         self.visit_binding_pattern(&it.id);
         if let Some(init) = &it.init {
             self.bound = match &it.id {
-                BindingPattern::BindingIdentifier(found) => Some(Binding::of(&found.name)),
+                BindingPattern::BindingIdentifier(found) => {
+                    Some(Binding::of(&found.name).exporting(self.export.is_some()))
+                }
                 _ => None,
             };
             self.visit_expression(init);
@@ -142,7 +149,10 @@ impl<'a> Visit<'a> for Collect<'_> {
             ExportDefaultDeclarationKind::FunctionDeclaration(_) => self.exported = Some(it.span.start),
             ExportDefaultDeclarationKind::ClassDeclaration(_)
             | ExportDefaultDeclarationKind::TSInterfaceDeclaration(_) => {}
-            _ => self.bound = Some(Binding::of(bank::DEFAULT)),
+            ExportDefaultDeclarationKind::Identifier(found) => {
+                self.clause.insert(found.name.to_string());
+            }
+            _ => self.bound = Some(Binding::of(bank::DEFAULT).exporting(true)),
         }
         walk::walk_export_default_declaration(self, it);
         self.bound = None;
@@ -155,18 +165,32 @@ impl<'a> Visit<'a> for Collect<'_> {
 
     fn visit_export_declaration(&mut self, it: &ExportDeclaration<'a>) {
         self.exported = matches!(it.declaration, Declaration::FunctionDeclaration(_)).then_some(it.span.start);
+        self.export = Some(it.span.start);
         walk::walk_export_declaration(self, it);
+        self.export = None;
+    }
+
+    fn visit_export_named_declaration(&mut self, it: &ExportNamedDeclaration<'a>) {
+        let locals = it.specifiers.iter().filter_map(|specifier| match &specifier.local {
+            ModuleExportName::IdentifierReference(found) => Some(found.name.to_string()),
+            _ => None,
+        });
+        self.clause.extend(locals);
     }
 
     fn visit_class(&mut self, it: &Class<'a>) {
         let bound = self.bound.take();
         let owner = it.id.as_ref().map(|id| id.name.to_string()).or(bound.map(|b| b.name));
+        let body = self.body.replace(Body(owner.clone()));
         self.parse_owner(owner.as_deref(), true, |this| walk::walk_class(this, it));
+        self.body = body;
     }
 
     fn visit_object_expression(&mut self, it: &ObjectExpression<'a>) {
         let owner = self.bound.take().map(|bound| bound.name);
+        let body = self.body.take();
         self.parse_owner(owner.as_deref(), false, |this| walk::walk_object_expression(this, it));
+        self.body = body;
     }
 
     fn visit_call_expression(&mut self, it: &CallExpression<'a>) {

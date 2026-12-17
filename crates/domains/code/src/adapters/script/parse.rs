@@ -1,9 +1,9 @@
 //! One file parsed alone: the functions it defines, with Archify's measures, and the imports it makes.
 
 use egraph_engine::Source;
-use foldhash::{HashMap, HashMapExt};
+use foldhash::{HashMap, HashMapExt, HashSet};
 use oxc_allocator::Allocator;
-use oxc_ast::ast::{Argument, AssignmentTarget, CallExpression, Expression, PropertyKey};
+use oxc_ast::ast::{Argument, AssignmentTarget, CallExpression, Decorator, Expression, PropertyKey, TSAccessibility};
 use oxc_ast_visit::Visit;
 use oxc_parser::{ParseOptions, Parser};
 use oxc_span::{GetSpan, SourceType, Span};
@@ -11,7 +11,7 @@ use oxc_span::{GetSpan, SourceType, Span};
 use crate::adapters::script::Script;
 
 use crate::bank::script as bank;
-use crate::facts::{Facts, Flags, Function as Fact, Import, Kind, Run};
+use crate::facts::{Callable, Facts, Flags, Function as Fact, Import, Kind, Run, Traits, Visibility};
 
 /// Line starts of a text, breaking on `\r\n`, `\r`, `\n` and the Unicode line and paragraph separators.
 pub(crate) struct Lines(Vec<usize>);
@@ -34,9 +34,23 @@ impl Lines {
 }
 
 /// What binds a function to a name: the bare name, and the name as a qualified assignment spells it (`a.b = …`).
+#[derive(Default)]
 pub(crate) struct Binding {
     pub(crate) name: String,
     qual: String,
+    /// Declared under an `export`.
+    pub(crate) exported: bool,
+    /// Set when a class body declares it: how the member reads.
+    pub(crate) member: Option<Member>,
+}
+
+/// A class body: the name its members belong to, absent when the class has none.
+pub(crate) struct Body(pub(crate) Option<String>);
+
+/// What a class member declares about itself: its access and its decorators.
+pub(crate) struct Member {
+    pub(crate) visibility: Visibility,
+    pub(crate) decorators: Vec<String>,
 }
 
 impl Binding {
@@ -44,6 +58,15 @@ impl Binding {
         Self {
             name: name.to_owned(),
             qual: name.to_owned(),
+            ..Self::default()
+        }
+    }
+
+    /// Exported when `exported`.
+    pub(crate) fn exporting(self, exported: bool) -> Self {
+        Self {
+            exported: self.exported || exported,
+            ..self
         }
     }
 }
@@ -76,6 +99,12 @@ pub(crate) struct Collect<'s> {
     run: Run,
     /// The file only declares types: everything it imports is for the type checker.
     declaration: bool,
+    /// The class whose body is being walked, as a function's immediate container.
+    pub(crate) body: Option<Body>,
+    /// Where the `export` of the declaration being walked starts.
+    pub(crate) export: Option<u32>,
+    /// Names an `export { … }` clause or `export default name` exports.
+    pub(crate) clause: HashSet<String>,
 }
 
 impl Collect<'_> {
@@ -108,9 +137,78 @@ impl Collect<'_> {
             chained: false,
             run: Run::default(),
             declaration: bank::DECLARATIONS.iter().any(|suffix| source.path.ends_with(suffix)),
+            body: None,
+            export: None,
+            clause: HashSet::default(),
         };
         collect.visit_program(&parsed.program);
+        collect.parse_clause();
         collect.facts
+    }
+
+    /// A file-level function an export clause names is public.
+    fn parse_clause(&mut self) {
+        let clause = &self.clause;
+        self.facts
+            .functions
+            .iter_mut()
+            .filter(|function| function.traits.callable == Callable::Function && clause.contains(&function.name))
+            .for_each(|function| function.traits.visibility = Some(Visibility::Public));
+    }
+
+    /// A decorator by name, without its call: `@Component({…})` is `Component`, `@a.b` is `a.b`.
+    pub(crate) fn parse_decorators(&self, decorators: &[Decorator<'_>]) -> Vec<String> {
+        let mut names: Vec<String> = decorators
+            .iter()
+            .map(|decorator| match &decorator.expression {
+                Expression::CallExpression(call) => self.parse_callee(&call.callee),
+                other => self.parse_callee(other),
+            })
+            .collect();
+        names.sort();
+        names.dedup();
+        names
+    }
+
+    /// A class member's access: `private` or `#name` private, `protected` internal, the rest public.
+    pub(crate) fn parse_access(key: &PropertyKey<'_>, access: Option<TSAccessibility>) -> Visibility {
+        match (key, access) {
+            (PropertyKey::PrivateIdentifier(_), _) | (_, Some(TSAccessibility::Private)) => Visibility::Private,
+            (_, Some(TSAccessibility::Protected)) => Visibility::Internal,
+            _ => Visibility::Public,
+        }
+    }
+
+    /// The traits of a function about to be recorded: a class member says its own, anything else is read from where
+    /// it stands.
+    fn parse_traits(&self, named: Option<&Binding>, asynchronous: bool) -> Traits {
+        let member = named.and_then(|binding| binding.member.as_ref());
+        let exported = named.is_some_and(|binding| binding.exported);
+        let (callable, owner, visibility) = match member {
+            Some(found) => (
+                Callable::Method,
+                self.body.as_ref().and_then(|body| body.0.clone()),
+                Some(found.visibility),
+            ),
+            None if self.inside => (Callable::Nested, None, None),
+            None => (
+                Callable::Function,
+                None,
+                Some(if exported {
+                    Visibility::Public
+                } else {
+                    Visibility::Private
+                }),
+            ),
+        };
+        Traits {
+            callable,
+            owner,
+            visibility,
+            asynchronous,
+            decorators: member.map_or_default(|found| found.decorators.clone()),
+            ..Traits::default()
+        }
     }
 
     fn parse_text(&self, span: Span) -> &str {
@@ -171,11 +269,13 @@ impl Collect<'_> {
         named: Option<Binding>,
         call: Option<String>,
         span: Span,
+        asynchronous: bool,
         walk: impl FnOnce(&mut Self),
     ) {
         if named.is_none() && self.inside {
             return walk(self);
         }
+        let traits = self.parse_traits(named.as_ref(), asynchronous);
         let name = match named {
             Some(binding) => format!("{}{}", self.prefix, binding.qual),
             None => self.parse_anonymous(call),
@@ -187,7 +287,7 @@ impl Collect<'_> {
             end: self.lines.line(span.end),
             complexity: 1,
             nesting: 0,
-            ..Default::default()
+            traits,
         });
         self.frames.push(Frame {
             complexity: 1,
@@ -196,7 +296,9 @@ impl Collect<'_> {
         });
         let outer = std::mem::replace(&mut self.prefix, format!("{name}{}", bank::LOCALS));
         let inside = std::mem::replace(&mut self.inside, true);
+        let body = self.body.take();
         walk(self);
+        self.body = body;
         self.inside = inside;
         self.prefix = outer;
         self.frames.pop().into_iter().for_each(|frame| {
@@ -232,10 +334,12 @@ impl Collect<'_> {
             AssignmentTarget::StaticMemberExpression(found) => Some(Binding {
                 name: found.property.name.to_string(),
                 qual: format!("{}.{}", self.parse_text(found.object.span()), found.property.name),
+                ..Binding::default()
             }),
             AssignmentTarget::PrivateFieldExpression(found) => Some(Binding {
                 name: format!("#{}", found.field.name),
                 qual: format!("{}.#{}", self.parse_text(found.object.span()), found.field.name),
+                ..Binding::default()
             }),
             _ => None,
         }
@@ -352,6 +456,22 @@ impl Collect<'_> {
         };
         if let Some(specifier) = specifier {
             self.parse_import(&specifier, kind, false);
+        }
+    }
+
+    /// A class field a function may be bound to: its name, access and decorators.
+    pub(crate) fn parse_field_binding(
+        &self,
+        key: &PropertyKey<'_>,
+        access: Option<TSAccessibility>,
+        decorators: &[Decorator<'_>],
+    ) -> Binding {
+        Binding {
+            member: Some(Member {
+                visibility: Self::parse_access(key, access),
+                decorators: self.parse_decorators(decorators),
+            }),
+            ..Binding::of(&self.parse_key(key))
         }
     }
 

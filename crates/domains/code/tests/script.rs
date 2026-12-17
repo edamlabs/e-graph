@@ -4,7 +4,7 @@
 
 use egraph_code::adapters::script::Script;
 use egraph_code::adapters::{Language, Tree};
-use egraph_code::facts::{Facts, Flags, Import, Kind, Run};
+use egraph_code::facts::{Callable, Facts, Flags, Import, Kind, Run, Traits, Visibility};
 use egraph_engine::Source;
 
 fn source(path: &str, text: &str) -> Source {
@@ -464,4 +464,104 @@ fn a_require_behind_a_branch_a_guard_a_loop_or_a_handler_may_not_run() {
             ("./y".into(), false),
         ]
     );
+}
+
+fn traits_of(path: &str, text: &str) -> Vec<(String, Traits)> {
+    Script
+        .parse(&source(path, text))
+        .functions
+        .into_iter()
+        .map(|f| (f.name, f.traits))
+        .collect()
+}
+
+fn expect(
+    callable: Callable,
+    owner: Option<&str>,
+    visibility: Option<Visibility>,
+    asynchronous: bool,
+    decorators: &[&str],
+) -> Traits {
+    Traits {
+        callable,
+        owner: owner.map(str::to_owned),
+        visibility,
+        asynchronous,
+        test: false,
+        entry: false,
+        decorators: decorators.iter().map(|d| (*d).to_owned()).collect(),
+    }
+}
+
+#[test]
+fn a_typescript_function_says_what_it_is_where_it_stands_and_who_may_call_it() {
+    use Callable::{Function, Method, Nested};
+    use Visibility::{Internal, Private, Public};
+    let found = traits_of(
+        "m.ts",
+        "export function pub() {}\nfunction hidden() {}\nexport async function af() {}\nexport default function () {}\n\
+         export const arrow = async () => 1\nconst local = () => 2\nconst viaClause = () => 3\nexport { viaClause as other }\n\
+         function outer() { const inner = () => 1; function deep() {} }\n\
+         class A {\n  constructor() {}\n  m() {}\n  private p() {}\n  protected q() {}\n  public r() {}\n  #h() {}\n  get v() { return 1 }\n  set v(x) {}\n  static async s() {}\n  f = () => 0\n  private g = async () => 1\n  @a.b @Component({ x: 1 }) @a.b @Component() d() {}\n}\n\
+         const B = class { n() {} }\n\
+         use(class { z() {} })\n\
+         function holder() { class L { m() {} } }\n\
+         const o = { om() {} }\n",
+    );
+    let public = Some(Public);
+    let expected = vec![
+        ("pub", expect(Function, None, public, false, &[])),
+        ("hidden", expect(Function, None, Some(Private), false, &[])),
+        ("af", expect(Function, None, public, true, &[])),
+        ("default", expect(Function, None, public, false, &[])),
+        ("arrow", expect(Function, None, public, true, &[])),
+        ("local", expect(Function, None, Some(Private), false, &[])),
+        ("viaClause", expect(Function, None, public, false, &[])),
+        ("outer", expect(Function, None, Some(Private), false, &[])),
+        ("outer.<locals>.inner", expect(Nested, None, None, false, &[])),
+        ("outer.<locals>.deep", expect(Nested, None, None, false, &[])),
+        ("A.constructor", expect(Method, Some("A"), public, false, &[])),
+        ("A.m", expect(Method, Some("A"), public, false, &[])),
+        ("A.p", expect(Method, Some("A"), Some(Private), false, &[])),
+        ("A.q", expect(Method, Some("A"), Some(Internal), false, &[])),
+        ("A.r", expect(Method, Some("A"), public, false, &[])),
+        ("A.#h", expect(Method, Some("A"), Some(Private), false, &[])),
+        ("A.get v", expect(Method, Some("A"), public, false, &[])),
+        ("A.set v", expect(Method, Some("A"), public, false, &[])),
+        ("A.s", expect(Method, Some("A"), public, true, &[])),
+        ("A.f", expect(Method, Some("A"), public, false, &[])),
+        ("A.g", expect(Method, Some("A"), Some(Private), true, &[])),
+        ("A.d", expect(Method, Some("A"), public, false, &["Component", "a.b"])),
+        ("B.n", expect(Method, Some("B"), public, false, &[])),
+        ("z", expect(Method, None, public, false, &[])),
+        ("holder", expect(Function, None, Some(Private), false, &[])),
+        ("holder.<locals>.L.m", expect(Method, Some("L"), public, false, &[])),
+        ("o.om", expect(Function, None, Some(Private), false, &[])),
+    ];
+    let expected: Vec<(String, Traits)> = expected.into_iter().map(|(n, t)| (n.to_owned(), t)).collect();
+    assert_eq!(found, expected);
+}
+
+#[test]
+fn a_javascript_function_reads_the_same_without_types() {
+    use Callable::{Function, Method, Nested};
+    use Visibility::{Private, Public};
+    let found = traits_of(
+        "m.js",
+        "export default async function () { const k = function () {} }\nmodule.exports = { f() {} }\nexports.g = () => 1\n\
+         class C { #x() {} static m() {} async *gen() {} }\nexport const h = function () {}\n",
+    );
+    let public = Some(Public);
+    let expected = vec![
+        ("default", expect(Function, None, public, true, &[])),
+        ("default.<locals>.k", expect(Nested, None, None, false, &[])),
+        ("exports.f", expect(Function, None, Some(Private), false, &[])),
+        ("exports.g", expect(Function, None, Some(Private), false, &[])),
+        ("C.#x", expect(Method, Some("C"), Some(Private), false, &[])),
+        ("C.m", expect(Method, Some("C"), public, false, &[])),
+        ("C.gen", expect(Method, Some("C"), public, true, &[])),
+        ("h", expect(Function, None, public, false, &[])),
+    ];
+    let expected: Vec<(String, Traits)> = expected.into_iter().map(|(n, t)| (n.to_owned(), t)).collect();
+    assert_eq!(found, expected);
 }
