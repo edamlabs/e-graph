@@ -14,13 +14,18 @@ view. The **core** validates, cuts and lifts the graph and runs a pluggable stra
 cycles, condensation layers, trunk, branch growth; `containment`). The **renderer** draws the projection with the look
 of the Atlas 3D view of [Archify](https://github.com/tt-a1i/archify). Only the engine knows the domain.
 
-The first domain is source code, at parity with Archify's analysis and far faster: Django is scanned in about 0.1 s
-against Archify's 15–27 s, with the same modules, files, function measures and import edges.
+The first domain is source code. On every repository where Archify can serve as a reference, the scan gives the same
+modules, files, function measures and import edges, in a fraction of Archify's time (`make repos`, on a shared machine):
 
-| Language | Parser | Measured against Archify on |
-| --- | --- | --- |
-| Python | `ruff_python_parser` | Django — 1.000 |
-| Go | `tree-sitter-go` | gin — 1.000 |
+| Language | Parser | Repository | Agreement with Archify | Archify | e-graph |
+| --- | --- | --- | --- | --- | --- |
+| Python | `ruff_python_parser` | Django | 1.000 | 35.5 s | 0.20 s |
+| Rust | `syn` | e-law | 1.000 | 8.4 s | 0.04 s |
+| JavaScript, TypeScript | `oxc` | hono | 1.000 | 9.6 s | 0.02 s |
+| Go | `tree-sitter-go` | gin | 1.000 | 2.9 s | 0.10 s |
+| Java | `tree-sitter-java` | gson | 1.000 | 22.0 s | 0.10 s |
+| C | `tree-sitter-c` | redis | no reference | — | 0.52 s |
+| C++ | `tree-sitter-cpp` | nlohmann/json | no reference | — | 0.76 s |
 
 ```sh
 egraph scan <repo> --language py --out out/      # graph.json + view.json

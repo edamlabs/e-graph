@@ -83,10 +83,26 @@ distinct files joined by at least one resolved import.
 The parser of each language was chosen by a fenced bench (`.ergon/reports/bench/parsers.md`): a native Rust parser
 where one wins by a notable margin and passes `cargo deny`, tree-sitter otherwise.
 
-| Language | Parser | Parity repository | Against Archify |
+| Language | Parser | Repository | Against Archify |
 | --- | --- | --- | --- |
-| Python | `ruff_python_parser` 0.0.24 | Django @ 7045038 | 1.000 on modules, files, functions and imports |
-| Go | `tree-sitter-go` 0.25.0 | gin @ c46982b | 1.000 on modules, files, functions and imports |
+| Python | `ruff_python_parser` 0.0.24 | Django @ 7045038 | 1.000 on all four sets |
+| Rust | `syn` 3.0.10 | e-law @ a7edd81 | 1.000 on all four sets |
+| JavaScript, TypeScript | `oxc` 0.163.0 | hono @ aa9467b | 1.000 on all four sets |
+| Go | `tree-sitter-go` 0.25.0 | gin @ c46982b | 1.000 on all four sets |
+| Java | `tree-sitter-java` 0.23.5 | gson @ e44a74a | 1.000 on all four sets |
+| C | `tree-sitter-c` 0.24.2 | redis `src` @ 73407d8 | no reference; 227 files, 6,554 functions, 580 imports |
+| C++ | `tree-sitter-cpp` 0.23.4 | nlohmann/json @ 46e8cf9 | no reference; 446 files, 5,200 functions, 325 imports |
+
+The four sets are modules with their labels, files with their module and size, functions with their line, complexity,
+nesting and length, and file import pairs. Archify's C and C++ extractor needs a compilation database, so those two are
+held to integrity floors instead.
+
+Each language keeps the gaps its adapter documents in its module comment. The main ones:
+
+- **Rust:** `cfg(feature = …)` items are kept, and the cfg profile is fixed to Linux on x86_64.
+- **JS/TS:** package `exports`/`imports`, `rootDirs` and project references are not resolved.
+- **C, C++:** every preprocessor branch is seen, macro-generated functions are not, and includes resolve by path and
+  unique suffix rather than through include paths.
 
 ### Adding a language
 
