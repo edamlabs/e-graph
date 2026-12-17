@@ -47,6 +47,7 @@ impl Boundary<'_> {
                     .collect();
                 Finding {
                     code: Code::Boundary,
+                    props: None,
                     severity: Severity::Warning,
                     title: format!("{from}{TITLE_BOUNDARY}{to}"),
                     nodes,

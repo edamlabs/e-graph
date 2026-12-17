@@ -35,6 +35,7 @@ impl Concentration {
                     let (id, anchor) = scene.named(module);
                     Finding {
                         code: Code::Concentration,
+                        props: None,
                         severity: [Severity::Warning, Severity::Info][usize::from(kernel)],
                         title: format!("{TITLE_CONCENTRATION}{}", scene.modules[module].1.label),
                         nodes: vec![Model::module_id(&id)],
@@ -54,6 +55,7 @@ impl Concentration {
             .filter(|(_, facts)| facts.loc >= FILE_LINES)
             .map(|(source, _)| Finding {
                 code: Code::Concentration,
+                props: None,
                 severity: Severity::Warning,
                 title: format!(
                     "{TITLE_LARGE}{}",

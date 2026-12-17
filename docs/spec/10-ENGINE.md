@@ -282,8 +282,18 @@ edges as unique sorted pairs where Archify keeps one per import; optional-chain 
 `verbatimModuleSyntax` are not read; Python dynamic imports are detected syntactically (`__import__`,
 `import_module` with a literal); a scan mixing languages picks the cycle policy by the first file's dialect.
 
+Opt-in rules read `egraph scan --config <file>` in Archify's shape and do nothing, not even read a source, without
+their key. `redundancy/duplicate-block` (`REDU`, warning) runs when `duplicates.enabled` is true: jscpd 5.4.3's own
+tokenizer and detection (`cpd-tokenizer` 0.1.22, `cpd-core` 0.1.23, the versions its lockfile resolved) in weak mode
+over the candidate files of the dialects Archify supports (py, ts/js, java, go, rust), pooled by jscpd format, `minTokens`
+50, `minLines` 5, `identifiers` `exact` or `consistent`, `maxFileBytes`. Each occurrence is named by its file, its
+smallest enclosing function and the digest of its text, so ids and occurrences equal Archify's (`make duplicates`); the
+signal's `props` carry `kind`, `tokens`, `lines` and the `locations`. `executable` and `timeoutMs` are validated and
+unused: the engine runs in the process. Not read: parse errors do not leave a file out, and the coverage record
+(selected, analyzed, omitted) is not emitted.
+
 ## Not built yet
 
-- Rules not ported: `architecture/boundary`, `duplicate-block`, and the partial-init candidate message for Python symbols.
+- Rules not ported: the partial-init candidate message for Python symbols.
 - Annotators: the contract, the mechanism, the stdio binding and the jobs are built (above). Not built: a PyO3 binding (a Python annotator already plugs in over stdio with no Rust), progress finer than the stage, an annotator knowing a deadline in process, and a driver that keeps annotations across runs. The engine holds no analysis logic: annotators live in the tools that plug in.
 - Other domains (documents, ontologies, episodic memory) and drivers (`08-FUTURE-ENGINES.md`).

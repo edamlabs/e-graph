@@ -7,7 +7,10 @@ use serde_json::Value;
 
 use crate::bank::rules::{
     BOUNDARIES_FROM, BOUNDARIES_GLOBS, BOUNDARIES_LAYERS, BOUNDARIES_ONE_OF, BOUNDARIES_RULES, BOUNDARIES_SHAPE,
-    BOUNDARIES_UNKNOWN, CONFIG_BOUNDARIES,
+    BOUNDARIES_UNKNOWN, CONFIG_BOUNDARIES, CONFIG_DUPLICATES, DUPLICATES_BOOLEAN, DUPLICATES_BYTES,
+    DUPLICATES_CONSISTENT, DUPLICATES_ENABLED, DUPLICATES_EXACT, DUPLICATES_EXECUTABLE, DUPLICATES_EXECUTABLE_NAMED,
+    DUPLICATES_IDENTIFIERS, DUPLICATES_IDENTIFIERS_ONE_OF, DUPLICATES_KNOWN, DUPLICATES_LINES, DUPLICATES_OBJECT,
+    DUPLICATES_TIMEOUT, DUPLICATES_TOKENS, DUPLICATES_UNSUPPORTED, DUPLICATES_WHOLE_PREFIX, Whole,
 };
 
 /// A configuration the rules refuse, with Archify's reason.
@@ -81,10 +84,22 @@ struct Written {
     reason: Option<String>,
 }
 
+/// What the duplicate rule was asked: how long a match must be and whether names count.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Duplicates {
+    pub min_tokens: usize,
+    pub min_lines: usize,
+    /// Names match by the shape of their repetitions (`identifiers: "consistent"`), not by their text.
+    pub consistent: bool,
+    /// A file with more bytes is left out.
+    pub max_file_bytes: usize,
+}
+
 /// What the opt-in rules were configured with; nothing, when the file says nothing about them.
 #[derive(Debug, Clone, Default)]
 pub struct Settings {
     pub boundaries: Option<Boundaries>,
+    pub duplicates: Option<Duplicates>,
 }
 
 impl Settings {
@@ -172,6 +187,63 @@ impl Settings {
         Ok(Boundaries { layers, rules })
     }
 
+    fn refused(field: &str, reason: &str) -> Invalid {
+        Self::invalid(format!("{CONFIG_DUPLICATES}.{field} {reason}"))
+    }
+
+    /// A whole number within its limit however the document spells it (`5` or `5.0`), or what it is when unset.
+    fn whole(object: &serde_json::Map<String, Value>, (key, max, default): Whole) -> Result<usize, Invalid> {
+        object
+            .get(key)
+            .map_or(Some(default), |raw| {
+                raw.as_number()
+                    .and_then(|n| n.to_string().trim_end_matches(".0").parse::<u64>().ok())
+                    .filter(|n| (1..=max).contains(n))
+            })
+            .map(|n| usize::try_from(n).unwrap_or(usize::MAX))
+            .ok_or_else(|| Self::refused(key, &format!("{DUPLICATES_WHOLE_PREFIX}{max}.")))
+    }
+
+    /// The duplicate rule as configured; `None` when it is switched off, whatever else the object says.
+    fn parse_duplicates(raw: &Value) -> Result<Option<Duplicates>, Invalid> {
+        let object = raw
+            .as_object()
+            .ok_or_else(|| Self::refused(DUPLICATES_ENABLED, DUPLICATES_OBJECT))?;
+        match object.get(DUPLICATES_ENABLED).and_then(Value::as_bool) {
+            None => return Err(Self::refused(DUPLICATES_ENABLED, DUPLICATES_BOOLEAN)),
+            Some(false) => return Ok(None),
+            Some(true) => {}
+        }
+        object
+            .keys()
+            .find(|key| !DUPLICATES_KNOWN.contains(&key.as_str()))
+            .map_or(Ok(()), |key| Err(Self::refused(key, DUPLICATES_UNSUPPORTED)))?;
+        let min_tokens = Self::whole(object, DUPLICATES_TOKENS)?;
+        let min_lines = Self::whole(object, DUPLICATES_LINES)?;
+        Self::whole(object, DUPLICATES_TIMEOUT)?;
+        let max_file_bytes = Self::whole(object, DUPLICATES_BYTES)?;
+        let consistent = match object.get(DUPLICATES_IDENTIFIERS).and_then(Value::as_str) {
+            None if !object.contains_key(DUPLICATES_IDENTIFIERS) => false,
+            Some(DUPLICATES_EXACT) => false,
+            Some(DUPLICATES_CONSISTENT) => true,
+            _ => return Err(Self::refused(DUPLICATES_IDENTIFIERS, DUPLICATES_IDENTIFIERS_ONE_OF)),
+        };
+        object
+            .get(DUPLICATES_EXECUTABLE)
+            .is_none_or(|raw| {
+                raw.as_str()
+                    .is_some_and(|name| !name.trim().is_empty() && !name.contains('\0'))
+            })
+            .then_some(())
+            .ok_or_else(|| Self::refused(DUPLICATES_EXECUTABLE, DUPLICATES_EXECUTABLE_NAMED))?;
+        Ok(Some(Duplicates {
+            min_tokens,
+            min_lines,
+            consistent,
+            max_file_bytes,
+        }))
+    }
+
     /// The settings a configuration document gives.
     ///
     /// # Errors
@@ -183,6 +255,11 @@ impl Settings {
             .filter(|raw| !raw.is_null())
             .map(Self::parse_boundaries)
             .transpose()?;
-        Ok(Self { boundaries })
+        let duplicates = document
+            .get(CONFIG_DUPLICATES)
+            .map(Self::parse_duplicates)
+            .transpose()?
+            .flatten();
+        Ok(Self { boundaries, duplicates })
     }
 }

@@ -74,6 +74,7 @@ impl Rule for ImportCycle {
                     .collect::<Vec<_>>();
                 (!structural || all_keys.contains(cycle)).then(|| Finding {
                     code: Code::ImportCycle,
+                    props: None,
                     severity: severity(grade, closes),
                     title: format!("{TITLE_IMPORT_CYCLE}{}{TITLE_FILES}", cycle.len()),
                     nodes: paths.iter().map(|path| Model::file_id(path)).collect(),
@@ -100,6 +101,7 @@ impl Rule for Cycle {
                 let grade = grade(scene.dialects[cycle[0]], |policy| policy.modules);
                 Finding {
                     code: Code::Cycle,
+                    props: None,
                     severity: severity(grade, eager_keys.contains(cycle)),
                     title: format!("{TITLE_CYCLE}{}{TITLE_MODULES}", cycle.len()),
                     nodes: cycle

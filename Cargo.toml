@@ -18,6 +18,9 @@ egraph-core = { path = "crates/core", version = "0.1.0" }
 egraph-engine = { path = "crates/engine", version = "0.1.0" }
 egraph-jobs = { path = "crates/jobs", version = "0.1.0" }
 egraph-code = { path = "crates/domains/code", version = "0.1.0" }
+### jscpd 5.4.3 as its lockfile resolved it: its tokenizer and the detection beneath it, pinned so the tokens never drift.
+cpd-core = "=0.1.23"
+cpd-tokenizer = "=0.1.22"
 axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "query", "tokio"] }
 clap = { version = "4.6.10", features = ["derive"] }
 fixedbitset = "0.5.9"
