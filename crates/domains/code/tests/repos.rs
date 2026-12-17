@@ -42,6 +42,13 @@ fn metric(node: &Node, key: &str) -> f64 {
 fn sets(graph: &Graph) -> [BTreeSet<String>; 4] {
     let by: HashMap<&str, &Node> = graph.nodes.iter().map(|n| (n.id.as_str(), n)).collect();
     let parent = |n: &Node| by[n.parent.as_deref().unwrap()].name.clone();
+    let module = |n: &Node| {
+        std::iter::successors(Some(n), |at| at.parent.as_deref().map(|id| by[id]))
+            .find(|at| at.label == "Module")
+            .unwrap()
+            .name
+            .clone()
+    };
     let of = |label: &str, key: &dyn Fn(&Node) -> String| -> BTreeSet<String> {
         graph.nodes.iter().filter(|n| n.label == label).map(key).collect()
     };
@@ -49,7 +56,7 @@ fn sets(graph: &Graph) -> [BTreeSet<String>; 4] {
         of("Module", &|n| {
             format!("{}|{}", n.name, n.props.as_ref().unwrap()["label"].as_str().unwrap())
         }),
-        of("File", &|n| format!("{}|{}|{}", n.name, parent(n), metric(n, "loc"))),
+        of("File", &|n| format!("{}|{}|{}", n.name, module(n), metric(n, "loc"))),
         of("Function", &|n| {
             let m = |key| metric(n, key);
             format!(

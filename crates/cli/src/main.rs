@@ -52,6 +52,9 @@ enum Command {
         /// File extensions to read; all the domain knows when none is given.
         #[arg(long, value_delimiter = ',')]
         language: Vec<String>,
+        /// Container levels the view draws before anything is unfolded: 1 is the modules alone.
+        #[arg(long, default_value_t = egraph_code::bank::FOLD, value_parser = clap::value_parser!(u32).range(1..))]
+        depth: u32,
         /// Directory the two documents are written into.
         #[arg(long)]
         out: PathBuf,
@@ -105,10 +108,10 @@ fn write<T: serde::Serialize>(projection: &T, out: &Path) -> Result<(), Failure>
     file.write_all(b"\n").and_then(|()| file.flush()).map_err(|e| io(&e))
 }
 
-fn scan(domain: Domain, root: &Path, language: &[String], out: &Path, timing: bool) -> Result<(), Failure> {
+fn scan(domain: Domain, root: &Path, language: &[String], depth: u32, out: &Path, timing: bool) -> Result<(), Failure> {
     let mut clock = Clock(Instant::now());
     let emit = match domain {
-        Domain::Code => egraph_engine::run(&egraph_code::engine::Code::of(language), root),
+        Domain::Code => egraph_engine::run(&egraph_code::engine::Code::of(language).with_depth(depth), root),
     }
     .map_err(|e| Failure("io", format!("{}: {}", e.path.display(), e.source)))?;
     clock.lap(timing, "scan");
@@ -132,9 +135,10 @@ fn run(command: Command) -> Result<(), Failure> {
             root,
             domain,
             language,
+            depth,
             out,
             timing,
-        } => scan(domain, &root, &language, &out, timing),
+        } => scan(domain, &root, &language, depth, &out, timing),
         Command::Project {
             graph,
             view,

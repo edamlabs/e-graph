@@ -54,8 +54,12 @@ pub const DEPTH: usize = 2;
 
 /// Node labels, as the view gives them roles.
 pub const MODULE: &str = "Module";
+pub const DIRECTORY: &str = "Directory";
 pub const FILE: &str = "File";
 pub const FUNCTION: &str = "Function";
+
+/// How many container levels the view draws before the user unfolds: modules only, Archify's level.
+pub const FOLD: u32 = 1;
 
 /// The module prop holding its short label: Archify breaks growth ties by it.
 pub const LABEL: &str = "label";

@@ -10,9 +10,14 @@ export const sets = (graph) => {
   const byId = new Map(graph.nodes.map((n) => [n.id, n]));
   const of = (label, key) => new Set(graph.nodes.filter((n) => n.label === label).map(key));
   const m = (n, k) => n.metrics[k];
+  const module = (n) => {
+    let at = n;
+    while (at.label !== 'Module') at = byId.get(at.parent);
+    return at.name;
+  };
   return {
     modules: of('Module', (n) => `${n.name}|${n.props.label}`),
-    files: of('File', (n) => `${n.name}|${byId.get(n.parent).name}|${m(n, 'loc')}`),
+    files: of('File', (n) => `${n.name}|${module(n)}|${m(n, 'loc')}`),
     functions: of('Function', (n) => `${byId.get(n.parent).name}|${n.name}|${m(n, 'order')}|${m(n, 'complexity')}|${m(n, 'nesting')}|${m(n, 'length')}`),
     imports: new Set(graph.edges.map((e) => `${byId.get(e.from).name}|${byId.get(e.to).name}`)),
     signals: new Set((graph.signals ?? []).map((s) => `${s.id}|${s.kind}|${s.severity}|${s.message ?? ''}`)),

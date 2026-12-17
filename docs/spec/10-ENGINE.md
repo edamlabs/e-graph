@@ -46,6 +46,7 @@ table and the gates that hold them) is [11-DOMAINS](11-DOMAINS.md); this table i
 | `facts/` | One file per `Extra` variant: the types the facts layer owns and adapters return (`facts/rust.rs`, `facts/java.rs`, `facts/cpp.rs`). |
 | `adapters/` | One file per entity kind, all behind one trait, all returning the same facts. A kind large enough to split is a file beside a folder of its concerns (`rust.rs` + `rust/`: parse, scope, cfg). Adapters import only `facts`, `bank` and `adapters`. |
 | `model` | Facts grouped into the domain's containers, units and elements; relations resolved. |
+| `model/` | One file per part of the model that outgrew it: `model/directories.rs`, the directory tree of a module. |
 | `rules` + `rules/` | The domain's signals: one file per rule family, each a `Rule` over the model; thresholds, titles and patterns in `bank/rules.rs`. Rules import only `model`, `facts`, `bank` and the core's algorithms. |
 | `view` | The domain's view: roles, ordering relation, metrics, theme. |
 | `bank` | What every entity kind shares: globs, markers, depth, labels, metric keys. |
@@ -54,8 +55,25 @@ table and the gates that hold them) is [11-DOMAINS](11-DOMAINS.md); this table i
 
 ## The code domain
 
-Containers are modules, units are files, elements are functions; `imports` orders. Ids: `module:<slug>`,
-`file:<path>`, `function:<index>`.
+Containers are modules and, below them, directories; units are files, elements are functions; `imports` orders. Ids:
+`module:<slug>`, `dir:<module slug>/<path>`, `file:<path>`, `function:<index>`.
+
+### Directories
+
+A module holds its directory tree, so the cut and the fold work on code (`Directory` is a container label, `props.label`
+equal to its `name`):
+
+- The tree is relative to the module's base, the longest directory every file of the module lies within; `<path>` in the
+  id is from that base. A module whose files all share one directory, and a root-file module, have no directories.
+- A directory with no files of its own and one child directory is not a container: the chain compacts into the deepest
+  one, whose `name` is the whole chain below its parent (`main/java/com/google/gson`).
+- A file's parent is its deepest directory, the module when it sits in the base; a function's parent is still its file.
+- The view cuts at `limits.maxDepth` = 1: only `maxDepth` is set, the budgets stay absent. The cut folds every directory
+  into its module, which receives their units, so the first projection is the module projection Archify draws (the
+  module's `collapsed` flag and its `totals.containers` apart). `egraph scan --depth N` writes `maxDepth: N`; a view
+  with no `limits` shows every directory that holds files (in `dependency-layers`, containers without units of their
+  own are not tree nodes, so a module that only groups directories is absent from `containers`; signals naming it
+  keep it in `totals` and `worstSeverity` but list no container).
 
 ### The language contract
 
@@ -153,6 +171,5 @@ edges as unique sorted pairs where Archify keeps one per import; optional-chain 
 ## Not built yet
 
 - Rules not ported: `architecture/boundary`, `duplicate-block`, and the partial-init candidate message for Python symbols.
-- Nested containers: the directory tree under each module, so the cut and the fold work on code.
 - Annotators: classifiers injected into the engine, run in parallel while it walks, using the core's algorithms.
 - Other domains (documents, ontologies, episodic memory) and drivers (`08-FUTURE-ENGINES.md`).
