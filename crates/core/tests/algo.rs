@@ -1,0 +1,41 @@
+//! The graph algorithms a domain calls over indices: strongly connected components, cycles, transitive reach.
+
+use egraph_core::algo::Digraph;
+
+/// 0 → 1 → 2 → 0 (a cycle), 2 → 3, 3 → 4, 4 → 3 (a second cycle), 5 → 0, 6 alone.
+fn graph() -> Digraph {
+    Digraph::new(7, [(0, 1), (1, 2), (2, 0), (2, 3), (3, 4), (4, 3), (5, 0)])
+}
+
+#[test]
+fn cycles_are_the_components_with_more_than_one_member_sorted_by_first_member() {
+    assert_eq!(graph().components().cycles(), [vec![0, 1, 2], vec![3, 4]]);
+}
+
+#[test]
+fn a_chain_has_no_cycle() {
+    assert_eq!(Digraph::new(3, [(0, 1), (1, 2)]).components().cycles().len(), 0);
+}
+
+#[test]
+fn reach_counts_the_nodes_that_depend_on_each_node_itself_excluded() {
+    let graph = graph();
+    assert_eq!(graph.components().reach(&graph), [3, 3, 3, 5, 5, 0, 0]);
+}
+
+#[test]
+fn degrees_count_distinct_neighbours_and_ignore_repeated_edges() {
+    let graph = Digraph::new(3, [(0, 1), (0, 1), (0, 2), (1, 2)]);
+    assert_eq!(
+        (0..3).map(|v| (graph.fan_in(v), graph.fan_out(v))).collect::<Vec<_>>(),
+        [(0, 2), (1, 1), (2, 0)]
+    );
+}
+
+#[test]
+fn a_component_names_each_node_group() {
+    let components = graph().components();
+    assert_eq!(components.of[0], components.of[2]);
+    assert_ne!(components.of[0], components.of[3]);
+    assert_eq!(components.members[components.of[3]], [3, 4]);
+}

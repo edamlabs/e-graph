@@ -1,0 +1,109 @@
+{
+  "dataset": "gson",
+  "counts": {
+    "modules": 6,
+    "files": 124,
+    "edges": 537,
+    "functions": 1152,
+    "findings": 29
+  },
+  "modules": [
+    {
+      "id": "extras",
+      "label": "extras",
+      "path": "extras"
+    },
+    {
+      "id": "gson",
+      "label": "gson",
+      "path": "gson"
+    },
+    {
+      "id": "metrics",
+      "label": "metrics",
+      "path": "metrics"
+    },
+    {
+      "id": "proto",
+      "label": "proto",
+      "path": "proto"
+    },
+    {
+      "id": "test-jpms",
+      "label": "test-jpms",
+      "path": "test-jpms"
+    },
+    {
+      "id": "test-shrinker",
+      "label": "test-shrinker",
+      "path": "test-shrinker"
+    }
+  ],
+  "trunk": 1,
+  "parent": [
+    1,
+    -1,
+    1,
+    1,
+    -1,
+    1
+  ],
+  "rootOf": [
+    1,
+    1,
+    1,
+    1,
+    4,
+    1
+  ],
+  "rank": [
+    1,
+    0,
+    1,
+    1,
+    0,
+    1
+  ],
+  "layer": [
+    1,
+    0,
+    1,
+    1,
+    0,
+    1
+  ],
+  "comp": [
+    1,
+    0,
+    2,
+    3,
+    4,
+    5
+  ],
+  "inCycle": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+  ],
+  "reach": [
+    0,
+    4,
+    0,
+    0,
+    0,
+    0
+  ],
+  "order": [
+    1,
+    5,
+    0,
+    3,
+    2,
+    4
+  ],
+  "insideDeps": 422,
+  "threads": []
+}

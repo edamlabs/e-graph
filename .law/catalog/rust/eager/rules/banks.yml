@@ -1,0 +1,25 @@
+- id: banks.no-print-macro
+  message: "no `println!`, `print!`, `eprintln!`, `eprint!` or `dbg!` in library code: an event goes through the logger (`tracing`), and a binary's output through its writer, handled"
+  tags: {law: "16", set: BANKS, principle: Expressive}
+  scope:
+    include: ["**/*.rs"]
+    exclude: ["**/tests/**", "**/benches/**", "**/examples/**", "**/build.rs", "**/src/main.rs", "**/src/bin/**"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      kind: macro_invocation
+      has: {field: macro, regex: '^(println|print|eprintln|eprint|dbg)$'}
+  fix: {safety: none, reason: "whether it is an event for the logger or the program's output is the author's to say"}
+  cases:
+    valid:
+      - "fn run(out: &mut dyn std::io::Write) -> std::io::Result<()> { writeln!(out, \"done\") }\n"
+      - path: crates/a/src/main.rs
+        code: "fn main() { println!(\"done\"); }\n"
+      - path: crates/a/src/bin/tool.rs
+        code: "fn main() { eprintln!(\"done\"); }\n"
+      - path: crates/a/build.rs
+        code: "fn main() { println!(\"cargo:rerun-if-changed=build.rs\"); }\n"
+    invalid:
+      - "fn run() { println!(\"done\"); }\n"
+      - "fn run(x: u8) -> u8 { dbg!(x) }\n"

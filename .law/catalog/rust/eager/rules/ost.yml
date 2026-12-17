@@ -1,0 +1,147 @@
+- id: ost.no-super-path
+  message: "paths are absolute from the crate: `use crate::a::b`, never `use super::` — the path is the name, read the same from every module"
+  tags: {law: "1", set: OST, principle: Rooted}
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      kind: use_declaration
+      regex: '^(pub(\([^)]*\))?\s+)?use\s+super::'
+      not:
+        inside:
+          kind: mod_item
+          stopBy: end
+          follows: {kind: attribute_item, regex: '^#\[cfg\(test\)\]$', stopBy: {not: {any: [{kind: attribute_item}, {kind: line_comment}]}}}
+  fix: {safety: none, reason: "the absolute path is the module's place in the crate, which a single file does not show"}
+  cases:
+    valid:
+      - "use crate::engine::Sink;\n"
+      - "use std::path::Path;\n"
+      - "#[cfg(test)]\nmod tests {\n    use super::*;\n}\n"
+      - "#[cfg(test)]\n#[allow(unused_imports)]\nmod tests {\n    use super::*;\n}\n"
+    invalid:
+      - "use super::Sink;\n"
+      - "pub(crate) use super::engine::Sink;\n"
+      - "mod engine {\n    use super::Sink;\n}\n"
+      - "#[cfg(test)]\nfn helper() {}\n\n#[allow(dead_code)]\nmod engine {\n    use super::Sink;\n}\n"
+
+- id: ost.no-mod-rs
+  message: "no `mod.rs`: a module with children is `a.rs` beside `a/`, so a file's name is its module's"
+  tags: {law: "1", set: OST, principle: Rooted}
+  severity: error
+  check:
+    engine: tree
+    dirs: ["src/**", "crates/*/src/**"]
+    deny: ["mod.rs"]
+  fix: {safety: none, reason: "the move renames the file and its parent's `mod` line, which only the crate's layout shows"}
+  cases:
+    valid:
+      - files:
+          crates/a/src/engine.rs: "pub mod sink;\n"
+          crates/a/src/engine/sink.rs: "pub struct Sink;\n"
+    invalid:
+      - files:
+          crates/a/src/engine/mod.rs: "pub mod sink;\n"
+          crates/a/src/engine/sink.rs: "pub struct Sink;\n"
+
+- id: ost.drawer-module
+  message: "`common`, `utils`, `helpers` and `misc` are drawers: what two or more modules share lives in `shared`, what one reads moves beside it"
+  tags: {law: "1", set: OST, principle: Rooted}
+  severity: error
+  check:
+    engine: tree
+    dirs: ["src", "src/**", "crates/*/src", "crates/*/src/**"]
+    deny: ["common/", "common.rs", "utils/", "utils.rs", "helpers/", "helpers.rs", "misc/", "misc.rs"]
+  fix: {safety: none, reason: "whether two or more modules read it is read from its users"}
+  cases:
+    valid:
+      - files:
+          crates/a/src/shared.rs: "pub struct Span;\n"
+    invalid:
+      - files:
+          crates/a/src/utils.rs: "pub fn run() {}\n"
+
+- id: ost.doc-comment-only
+  message: "comments are banned but the doc comments (`///`, `//!`) that say what an item is, and the house's three forms carried into `//` — `// ##### SECTION #####`, a bare `// #####…` rule, one `// ### reason` line: any other `//` line explaining code is code not yet clear"
+  tags: {law: "1", set: OST, principle: Rooted}
+  severity: warning
+  check:
+    engine: pattern
+    rule:
+      kind: line_comment
+      not: {regex: '^//([/!]| ?#{5} .+ #{5}$| ?#{5,}$| ### \S)'}
+  fix: {safety: none, reason: "the clearer code, or the doc comment, is the author's to write"}
+  cases:
+    valid:
+      - "/// The sink of a run.\npub struct Sink;\n"
+      - "//! The engine.\n"
+      - "// ##### PRIVATE #####\npub struct Sink;\n"
+      - "pub struct Sink;\n// ############################################################\npub struct Span;\n"
+      - "fn run() {\n    // ### The sink is flushed first because the writer buffers.\n    flush();\n}\n"
+    invalid:
+      - "// the sink\npub struct Sink;\n"
+      - "// ## two hashes is no form\npub struct Sink;\n"
+      - "// ###no space after the hashes\npub struct Sink;\n"
+
+- id: ost.crate-modules
+  message: "a crate the project's layout names holds only the top-level modules the layout declares — `modules` of `[layout.<name>]` in `law.toml` — each `x.rs` and/or `x/`: a module the layout lacks is a decision of the layout, written there first"
+  tags: {law: "1", set: OST, principle: Rooted}
+  scope:
+    include: ["**/src/**/*.rs"]
+    exclude: ["**/tests/**", "**/benches/**", "**/examples/**", "**/build.rs"]
+  severity: error
+  check: {engine: layout, aspect: modules}
+  fix: {safety: none, reason: "whether the module joins the layout or its contents belong to one the layout declares is the author's to say"}
+  cases:
+    layout:
+      domains:
+        crates: "crates/domains/*"
+        modules: [lib, engine, facts, adapters, model, rules, view, bank]
+    valid:
+      - path: crates/domains/code/src/engine.rs
+        code: "pub struct Engine;\n"
+      - path: crates/domains/code/src/lib.rs
+        code: "pub mod engine;\n"
+      - path: crates/domains/code/src/adapters/rust.rs
+        code: "pub struct Rust;\n"
+      - path: crates/core/src/anything.rs
+        code: "pub struct Anything;\n"
+      - path: crates/domains/code/tests/anything.rs
+        code: "fn run() {}\n"
+    invalid:
+      - path: crates/domains/code/src/strategy.rs
+        code: "pub struct Strategy;\n"
+      - path: crates/domains/code/src/strategy/mod.rs
+        code: "pub struct Strategy;\n"
+
+- id: ost.crate-required
+  message: "every crate a project's layout names has the modules its layout requires — `required` of `[layout.<name>]` in `law.toml` — each `x.rs` or `x/mod.rs` in `src/`: a new crate starts with the standard's modules, whatever it holds"
+  tags: {law: "1", set: OST, principle: Rooted}
+  scope:
+    include: ["**/Cargo.toml"]
+  severity: error
+  check: {engine: layout, aspect: required}
+  fix: {safety: none, reason: "what the missing module holds is the author's to say"}
+  cases:
+    layout:
+      domains:
+        crates: "crates/domains/*"
+        required: [lib, facts]
+    valid:
+      - files:
+          crates/domains/code/Cargo.toml: "[package]\nname = \"x-code\"\n"
+          crates/domains/code/src/lib.rs: "pub mod facts;\n"
+          crates/domains/code/src/facts.rs: "pub struct Fact;\n"
+      - files:
+          crates/domains/code/Cargo.toml: "[package]\nname = \"x-code\"\n"
+          crates/domains/code/src/lib.rs: "pub mod facts;\n"
+          crates/domains/code/src/facts/mod.rs: "pub struct Fact;\n"
+      - files:
+          crates/core/Cargo.toml: "[package]\nname = \"x-core\"\n"
+          crates/core/src/lib.rs: ""
+    invalid:
+      - files:
+          crates/domains/code/Cargo.toml: "[package]\nname = \"x-code\"\n"
+          crates/domains/code/src/lib.rs: "pub mod facts;\n"
+      - files:
+          crates/domains/new/Cargo.toml: "[package]\nname = \"x-new\"\n"

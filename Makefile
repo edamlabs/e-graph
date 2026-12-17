@@ -12,7 +12,7 @@ SHELL := bash
 MAKEFLAGS += --no-print-directory
 
 ##### TARGETS #####
-.PHONY: help install wasm synth fmt lint test integration repos oracle convert project bench deny law check build run clean
+.PHONY: help install wasm synth fmt lint test integration fetch parity repos acceptance oracle convert project bench deny law check build run clean
 
 help:
 	@printf "$(BOLD)$(CYAN)e-graph$(RESET) $(GRAY)· cargo · clippy · cargo-deny · e-law · node · vitest · prek$(RESET)\n\n"
@@ -63,11 +63,23 @@ check: lint test deny law ## the full gate, as CI runs it
 synth: ## a deep synthetic code base for the demo and the integration tests (renderer/demo/data/synth, git-ignored)
 	@node tools/synth/synth.mjs renderer/demo/data/synth --containers=3000 --units=60000 --elements=120000 --edges=120000 --signals=200 --levels=7 --roots=5 --back=0.0005
 
+fetch: ## download the pinned repositories of the registry into tests/resources/repos (git-ignored)
+	@node tools/repos/fetch.mjs $(ARGS)
+
+parity: ## each language adapter against its downloaded repository and Archify's graph of it (make fetch first)
+	@cargo test -q --release --locked -p egraph-code --test repos -- --ignored $(ARGS)
+
 repos: ## regression over the real repositories of tests/integration/repos.json: reanalyse, compare, time (report in .ergon/reports/repos)
 	@cargo build -q --release --locked -p egraph-cli
 	@node tools/repos/regress.mjs $(ARGS)
 
-integration: wasm synth ## the renderer driven by Playwright: every case, judged by indicator (report in .ergon/reports/acceptance)
+acceptance: fetch ## end to end on every registry repository: adapters at parity (signals included), Archify rerun beside our scan (≥10× faster), the viewer drawing our documents
+	@$(MAKE) --no-print-directory parity
+	@$(MAKE) --no-print-directory repos
+	@$(MAKE) --no-print-directory integration ARGS="engine.spec.mjs"
+
+integration: wasm synth fetch ## the renderer driven by Playwright: every case, judged by indicator (report in .ergon/reports/acceptance)
+	@cargo build -q --release --locked -p egraph-cli
 	@npx playwright test -c tests/integration/playwright.config.mjs $(ARGS)
 
 wasm: ## the core as WebAssembly into renderer/src/core/pkg (wasm-bindgen-cli 0.2.130)

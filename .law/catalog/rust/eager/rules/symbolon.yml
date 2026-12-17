@@ -1,0 +1,64 @@
+- id: symbolon.no-unwrap
+  message: "no `.unwrap()` or `.expect()` outside the tests: a failure is a typed error the caller handles (`?`, `ok_or`, `map_err`), never a panic hidden in a value"
+  tags: {law: "13", set: SYMBOLON, principle: Grounded}
+  scope:
+    include: ["**/*.rs"]
+    exclude: ["**/tests/**", "**/benches/**", "**/examples/**", "**/build.rs"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      all:
+        - any:
+            - pattern: $X.unwrap()
+            - pattern: $X.expect($$$ARGS)
+        - not:
+            inside:
+              kind: mod_item
+              stopBy: end
+              follows: {kind: attribute_item, regex: '^#\[cfg\(test\)\]$', stopBy: {not: {any: [{kind: attribute_item}, {kind: line_comment}]}}}
+  fix: {safety: none, reason: "which error the failure becomes, and who handles it, is the author's design"}
+  cases:
+    valid:
+      - "fn run(x: Option<u8>) -> Result<u8, Error> { x.ok_or(Error::Missing) }\n"
+      - path: crates/a/tests/case.rs
+        code: "fn case() { Some(1).unwrap(); }\n"
+      - "#[cfg(test)]\nmod tests {\n    #[test]\n    fn case() { Some(1).unwrap(); }\n}\n"
+      - "#[cfg(test)]\n#[allow(clippy::needless_pass_by_value)]\nmod tests {\n    #[test]\n    fn case() { Some(1).unwrap(); }\n}\n"
+    invalid:
+      - "fn run(x: Option<u8>) -> u8 { x.unwrap() }\n"
+      - "mod engine {\n    fn run(x: Option<u8>) -> u8 { x.unwrap() }\n}\n"
+      - "fn run(x: Result<u8, E>) -> u8 { x.expect(\"a value\") }\n"
+      - "#[cfg(test)]\nfn helper() {}\n\n#[allow(dead_code)]\nmod engine {\n    fn run(x: Option<u8>) -> u8 { x.unwrap() }\n}\n"
+
+- id: symbolon.no-unsafe
+  message: "no `unsafe` block: a contract the compiler cannot prove is no contract; a crate that truly needs one isolates it behind a safe API and licenses it in the exceptions registry, with its reason"
+  tags: {law: "13", set: SYMBOLON, principle: Grounded}
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      kind: unsafe_block
+  fix: {safety: none, reason: "the safe form of the operation is the author's design"}
+  cases:
+    valid:
+      - "fn run(v: &[u8]) -> Option<&u8> { v.first() }\n"
+    invalid:
+      - "fn run(p: *const u8) -> u8 { unsafe { *p } }\n"
+
+- id: symbolon.no-unfinished
+  message: "no `todo!()` or `unimplemented!()`: production from line one — an unfinished path is a typed error or it is not shipped"
+  tags: {law: "11", set: ELENCHOS, principle: Grounded}
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      kind: macro_invocation
+      has: {field: macro, regex: '^(todo|unimplemented)$'}
+  fix: {safety: none, reason: "what the path does is the author's to write"}
+  cases:
+    valid:
+      - "fn run() -> u8 { 1 }\n"
+    invalid:
+      - "fn run() -> u8 { todo!() }\n"
+      - "fn run() -> u8 { unimplemented!(\"later\") }\n"

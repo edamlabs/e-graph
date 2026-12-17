@@ -1,0 +1,83 @@
+- id: natures.crate-imports
+  message: "a module of a crate the project's layout names reads only the modules its row of the layout's import table lets it — `imports` of `[layout.<name>]` in `law.toml` — by `use crate::<module>`; `*` lets a module read all, and a module with no row is not judged: layers look only down, and a new edge is a decision of the table, written there first"
+  tags: {law: "23", set: NATURES, principle: Rooted}
+  scope:
+    include: ["**/src/**/*.rs"]
+    exclude: ["**/tests/**", "**/benches/**", "**/examples/**", "**/build.rs"]
+  severity: error
+  check: {engine: layout, aspect: imports}
+  fix: {safety: none, reason: "whether the edge joins the table, or the shared value moves to a module both may read, is the author's to say"}
+  cases:
+    layout:
+      domains:
+        crates: "crates/domains/*"
+        modules: [lib, engine, facts, adapters, model, rules, view, bank]
+        imports:
+          facts: []
+          bank: []
+          adapters: [facts, bank, adapters]
+          model: [adapters, facts, bank]
+          view: [bank]
+          rules: [model, facts, bank]
+          engine: ["*"]
+    valid:
+      - path: crates/domains/code/src/facts.rs
+        code: "use std::path::Path;\nuse serde::Serialize;\n"
+      - path: crates/domains/code/src/facts/node.rs
+        code: "use crate::facts::Kind;\nuse self::Other;\n"
+      - path: crates/domains/code/src/adapters/rust.rs
+        code: "use crate::facts::Fact;\nuse crate::bank::rust::FN;\nuse crate::adapters::Adapter;\n"
+      - path: crates/domains/code/src/adapters/rust.rs
+        code: "use crate::{adapters::Adapter, bank::rust, facts::Fact};\n"
+      - path: crates/domains/code/src/engine.rs
+        code: "use crate::model::Model;\nuse crate::view::View;\nuse crate::rules::Rule;\n"
+      - path: crates/domains/code/src/lib.rs
+        code: "pub use crate::model::Model;\n"
+      - path: crates/domains/code/src/model.rs
+        code: "use crate::Model;\nuse crate::other::Thing;\n"
+      - path: crates/core/src/facts.rs
+        code: "use crate::model::Model;\n"
+    invalid:
+      - path: crates/domains/code/src/facts.rs
+        code: "use crate::model::Model;\n"
+      - path: crates/domains/code/src/adapters/java.rs
+        code: "use crate::model::Model;\n"
+      - path: crates/domains/code/src/adapters/java.rs
+        code: "use crate::{facts::Fact, model::Model};\n"
+      - path: crates/domains/code/src/view.rs
+        code: "pub(crate) use crate::facts::{Fact as F};\n"
+      - path: crates/domains/code/src/view.rs
+        code: "use crate::model::*;\n"
+      - path: crates/domains/code/src/bank.rs
+        code: "use crate::{self, rules::Rule};\n"
+
+- id: natures.crate-depends
+  message: "a crate a project's layout names depends only on the crates of the project its layout lets it — `depends` of `[layout.<name>]` in `law.toml`, by package name, `*` for any — in `[dependencies]` and `[build-dependencies]`: layers look only down, a domain never reads another domain, and a new edge is a decision of the layout, written there first; a dependency that is no crate of the project is cargo's and deny's"
+  tags: {law: "23", set: NATURES, principle: Rooted}
+  scope:
+    include: ["**/Cargo.toml"]
+  severity: error
+  check: {engine: layout, aspect: depends}
+  fix: {safety: none, reason: "whether the edge joins the layout, or what the crate reads moves to a crate both may depend on, is the author's to say"}
+  cases:
+    layout:
+      core: {crates: "crates/core", depends: []}
+      domains: {crates: "crates/domains/*", depends: [x-core]}
+      cli: {crates: "crates/cli", depends: ["*"]}
+    valid:
+      - files:
+          crates/core/Cargo.toml: "[package]\nname = \"x-core\"\n\n[dependencies]\nserde = \"1\"\n"
+          crates/domains/code/Cargo.toml: "[package]\nname = \"x-code\"\n\n[dependencies]\nx-core.workspace = true\nserde = \"1\"\n"
+          crates/cli/Cargo.toml: "[package]\nname = \"x-cli\"\n\n[dependencies]\nx-core.workspace = true\nx-code.workspace = true\n"
+      - files:
+          crates/tools/Cargo.toml: "[package]\nname = \"x-tools\"\n\n[dependencies]\nx-core.workspace = true\nx-code.workspace = true\n"
+          crates/core/Cargo.toml: "[package]\nname = \"x-core\"\n"
+          crates/domains/code/Cargo.toml: "[package]\nname = \"x-code\"\n"
+    invalid:
+      - files:
+          crates/core/Cargo.toml: "[package]\nname = \"x-core\"\n\n[dependencies]\nx-code.workspace = true\n"
+          crates/domains/code/Cargo.toml: "[package]\nname = \"x-code\"\n"
+      - files:
+          crates/core/Cargo.toml: "[package]\nname = \"x-core\"\n"
+          crates/domains/code/Cargo.toml: "[package]\nname = \"x-code\"\n"
+          crates/domains/other/Cargo.toml: "[package]\nname = \"x-other\"\n\n[build-dependencies]\nx-code = { path = \"../code\" }\n"

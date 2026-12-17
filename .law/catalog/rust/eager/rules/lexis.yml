@@ -1,0 +1,16 @@
+- id: lexis.no-else-if
+  message: "no `if … else if` chain: a decision table is a `match` (on a value, a tuple of conditions, or a guard), never a ladder of branches"
+  tags: {law: "5", set: LEXIS, principle: Expressive}
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      kind: else_clause
+      has: {kind: if_expression}
+  fix: {safety: none, reason: "the match arms and their order are the author's to write"}
+  cases:
+    valid:
+      - "fn run(x: u8) -> u8 { match x { 0 => 1, _ => 2 } }\n"
+      - "fn run(x: bool) -> u8 { if x { 1 } else { 2 } }\n"
+    invalid:
+      - "fn run(x: u8) -> u8 { if x == 0 { 1 } else if x == 1 { 2 } else { 3 } }\n"

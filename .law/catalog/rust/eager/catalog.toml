@@ -1,0 +1,18 @@
+name = "rust/eager"
+version = "0.2.0"
+description = "The EAGER law for Rust: what its tree and its code's shape show — contracts, banks, taxonomy, diction"
+language = "rust"
+require-cases = true
+
+sets = [
+    "OST", "NATURES", "LEXIS", "BANKS", "SYMBOLON", "KAIROS", "METRON", "ELENCHOS", "ERGON", "ALETHEIA",
+    "PHRONESIS", "HOROS", "KANON", "TRIAD", "KATOPTRON", "GENOS",
+]
+
+[[prose]]
+tags = {law = "13", set = "SYMBOLON", principle = "Grounded"}
+text = "types as contracts are Rust's own: the compiler and clippy hold most of law 13; this catalog adds what the house asks beyond them — no unwrap or expect outside the tests, no unsafe block, no unfinished macro"
+
+[[prose]]
+tags = {law = "1", set = "OST", principle = "Rooted"}
+text = "the path is the name: modules by file (`a.rs` beside `a/`), absolute paths from `crate::`; a crate's layering across crates is cargo's and the workspace's; inside a crate it is the project's `[layout]` in `law.toml`, read by `ost.crate-modules` and `natures.crate-imports`"

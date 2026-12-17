@@ -6,7 +6,8 @@ export default defineConfig({
   testDir: '.',
   testMatch: '*.spec.mjs',
   fullyParallel: true,
-  workers: 4,
+  // Two browsers at most: each holds a GPU context, and the machine is shared.
+  workers: 2,
   timeout: 60_000,
   expect: { timeout: 15_000 },
   reporter: [['list'], ['../../tools/acceptance/reporter.mjs']],

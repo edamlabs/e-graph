@@ -109,3 +109,48 @@ fn validate_unreadable_and_unparsable_files_exit_one() {
         assert!(stderr(&out).starts_with(prefix), "{}", stderr(&out));
     }
 }
+
+#[test]
+fn scan_writes_a_graph_and_a_view_the_binary_then_validates() {
+    let root = scratch("scan-tree");
+    fs::create_dir_all(root.join("pkg")).unwrap();
+    fs::write(root.join("pkg/__init__.py"), "").unwrap();
+    fs::write(
+        root.join("pkg/a.py"),
+        "from pkg import b\ndef f(x):\n    return x or 1\n",
+    )
+    .unwrap();
+    fs::write(root.join("pkg/b.py"), "").unwrap();
+    let out = scratch("scan-out");
+    let scan = egraph([
+        OsStr::new("scan"),
+        root.as_os_str(),
+        OsStr::new("--out"),
+        out.as_os_str(),
+    ]);
+    assert!(scan.status.success(), "{}", String::from_utf8_lossy(&scan.stderr));
+    let graph = fs::read_to_string(out.join("graph.json")).unwrap();
+    assert!(
+        graph.contains("\"file:pkg/b.py\"") && graph.contains("\"complexity\": 2.0"),
+        "{graph}"
+    );
+    let check = egraph([
+        OsStr::new("validate"),
+        OsStr::new("--graph"),
+        out.join("graph.json").as_os_str(),
+        OsStr::new("--view"),
+        out.join("view.json").as_os_str(),
+    ]);
+    assert!(check.status.success(), "{}", String::from_utf8_lossy(&check.stderr));
+}
+
+#[test]
+fn scan_of_a_missing_tree_fails_with_the_io_code() {
+    let out = egraph(["scan", "/nonexistent/egraph-tree", "--out", "/tmp/egraph-never"]);
+    assert!(!out.status.success());
+    assert!(
+        String::from_utf8_lossy(&out.stderr).starts_with("io:"),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}

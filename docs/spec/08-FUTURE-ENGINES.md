@@ -1,6 +1,6 @@
 # What comes next: framework and engines
 
-This document is not part of the current assignment. It explains where the project is heading so that the core and the renderer make no decisions that rule it out.
+This document explains where the project is heading so that the core and the renderer make no decisions that rule it out. The engine layer now exists, in Rust rather than Python, for the code domain: see `10-ENGINE.md`. What follows remains the horizon for the other domains and for drivers.
 
 ## The missing layer
 

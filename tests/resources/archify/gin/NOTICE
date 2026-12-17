@@ -1,0 +1,4 @@
+Test data: Archify's analysis (https://github.com/tt-a1i/archify @ 694919b8b402137380e97b4f65f0f9ae244cf622,
+code-analysis prepare --language go, experiments/atlas-3d/build-data.mjs) of gin-gonic/gin at
+c46982bef4e631cd6e8af239a581325625c73dcc (MIT). Names, sizes, imports and findings only, no source text.
+See THIRD_PARTY_NOTICES.md.

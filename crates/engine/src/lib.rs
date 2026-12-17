@@ -1,0 +1,138 @@
+//! The generic mechanism every domain runs through: walk a source tree, parse in parallel, emit graph and view.
+//!
+//! It knows no domain. A domain plugs in through [`Domain`]; the graph algorithms stay in `egraph-core`.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use egraph_core::model::graph::Graph;
+use egraph_core::model::view::View;
+use rayon::prelude::*;
+
+/// What a domain does with a path of the tree.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Want {
+    /// Read it and parse it.
+    Parse,
+    /// Keep its path only: a marker the domain reads structure from.
+    Note,
+    /// Ignore it.
+    Skip,
+}
+
+/// One file of the tree, read.
+#[derive(Debug, Clone)]
+pub struct Source {
+    /// Path from the root, `/`-separated.
+    pub path: String,
+    pub text: String,
+}
+
+/// What a run hands the core: the domain's graph and the view that reads it.
+#[derive(Debug, Clone)]
+pub struct Emit {
+    pub graph: Graph,
+    pub view: View,
+}
+
+/// Everything a domain was given: parsed sources in path order, and the noted files with their text.
+#[derive(Debug)]
+pub struct Harvest<F> {
+    pub title: String,
+    pub parsed: Vec<(Source, F)>,
+    pub notes: Vec<Source>,
+}
+
+/// A domain: which paths it reads, what it extracts from one, and the graph it builds from all.
+pub trait Domain: Sync {
+    /// What parsing one source yields.
+    type Facts: Send;
+
+    /// Whether the walk descends into a directory (path ends without `/`).
+    fn enters(&self, dir: &str) -> bool;
+    /// What to do with a file.
+    fn wants(&self, path: &str) -> Want;
+    /// Facts of one source; runs in parallel, so it sees nothing but its source.
+    fn parse(&self, source: &Source) -> Self::Facts;
+    /// The domain's model, rules and view, as the two documents the core reads.
+    fn emit(&self, harvest: Harvest<Self::Facts>) -> Emit;
+}
+
+/// A run that could not read its tree.
+#[derive(Debug, thiserror::Error)]
+#[error("io: {path}: {source}")]
+pub struct Error {
+    pub path: PathBuf,
+    #[source]
+    pub source: std::io::Error,
+}
+
+fn run_walk<D: Domain>(domain: &D, root: &Path, dir: &str, out: &mut Vec<(String, Want)>) -> Result<(), Error> {
+    let at = root.join(dir);
+    let fail = |source| Error {
+        path: at.clone(),
+        source,
+    };
+    let mut entries = fs::read_dir(&at)
+        .map_err(fail)?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(fail)?;
+    entries.sort_by_key(fs::DirEntry::file_name);
+    entries.into_iter().try_for_each(|entry| {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let path = [dir, name.as_str()]
+            .iter()
+            .filter(|part| !part.is_empty())
+            .copied()
+            .collect::<Vec<_>>()
+            .join("/");
+        let kind = entry.file_type().map_err(fail)?;
+        match (kind.is_dir(), kind.is_file()) {
+            (true, _) if domain.enters(&path) => run_walk(domain, root, &path, out),
+            (_, true) => {
+                let want = domain.wants(&path);
+                (want != Want::Skip).then(|| out.push((path, want)));
+                Ok(())
+            }
+            _ => Ok(()),
+        }
+    })
+}
+
+fn run_read(root: &Path, path: String) -> Result<Source, Error> {
+    let at = root.join(&path);
+    let bytes = fs::read(&at).map_err(|source| Error { path: at, source })?;
+    Ok(Source {
+        path,
+        text: String::from_utf8_lossy(&bytes).into_owned(),
+    })
+}
+
+/// Run a domain over the tree at `root`: one sequential walk, parallel read and parse, one emit.
+///
+/// # Errors
+/// A directory or file of the tree that cannot be read.
+pub fn run<D: Domain>(domain: &D, root: &Path) -> Result<Emit, Error> {
+    let mut found = Vec::new();
+    run_walk(domain, root, "", &mut found)?;
+    let (wanted, marked): (Vec<_>, Vec<_>) = found.into_iter().partition(|(_, want)| *want == Want::Parse);
+    let mut parsed = wanted
+        .into_par_iter()
+        .map(|(path, _)| {
+            let source = run_read(root, path)?;
+            let facts = domain.parse(&source);
+            Ok((source, facts))
+        })
+        .collect::<Result<Vec<_>, Error>>()?;
+    parsed.sort_by(|a, b| a.0.path.cmp(&b.0.path));
+    let notes = marked
+        .into_iter()
+        .map(|(path, _)| run_read(root, path))
+        .collect::<Result<Vec<_>, Error>>()?;
+    let title = root
+        .canonicalize()
+        .ok()
+        .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
+        .unwrap_or_default();
+    Ok(domain.emit(Harvest { title, parsed, notes }))
+}

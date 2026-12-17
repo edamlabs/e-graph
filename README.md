@@ -1,26 +1,55 @@
-# e-graph
+<p align="center">
+  <img src="assets/e-graph.svg" alt="e-graph" height="110" />
+</p>
 
-A generic graph core in Rust and a 3D particle renderer in JavaScript, decoupled by three JSON contracts:
-`graph.json` + `view.json` → **core** → `projection.json` → **renderer**.
+**Graph algorithms on any domain, drawn as a 3D particle tree.** A domain engine in Rust reads sources into a graph, a
+generic core computes its structure, and a three.js renderer draws it — three pieces joined by JSON contracts:
 
-The core validates a graph, applies a cut, lifts relations, and runs a pluggable strategy (`dependency-layers`:
-Tarjan cycles, condensation layers, trunk, branch growth; `containment`). The result is a projection with no
-coordinates. The renderer draws it as a particle tree, with the look of the Atlas 3D view of
-[Archify](https://github.com/tt-a1i/archify). Neither piece knows about any domain.
+```
+sources → engine (domain) → graph.json + view.json → core → projection.json → renderer
+```
+
+The **engine** walks a tree once, parses in parallel with each language's own parser, and emits the domain's graph and
+view. The **core** validates, cuts and lifts the graph and runs a pluggable strategy (`dependency-layers`: Tarjan
+cycles, condensation layers, trunk, branch growth; `containment`). The **renderer** draws the projection with the look
+of the Atlas 3D view of [Archify](https://github.com/tt-a1i/archify). Only the engine knows the domain.
+
+The first domain is source code. On every repository where Archify can serve as a reference, the scan gives the same
+modules, files, function measures and import edges, in a fraction of Archify's time (`make repos`, on a shared machine):
+
+| Language | Parser | Repository | Agreement with Archify | Archify | e-graph |
+| --- | --- | --- | --- | --- | --- |
+| Python | `ruff_python_parser` | Django | 1.000 | 35.5 s | 0.20 s |
+| Rust | `syn` | e-law | 1.000 | 8.4 s | 0.04 s |
+| JavaScript, TypeScript | `oxc` | hono | 1.000 | 9.6 s | 0.02 s |
+| Go | `tree-sitter-go` | gin | 1.000 | 2.9 s | 0.10 s |
+| Java | `tree-sitter-java` | gson | 1.000 | 22.0 s | 0.10 s |
+| C | `tree-sitter-c` | redis | no reference | — | 0.52 s |
+| C++ | `tree-sitter-cpp` | nlohmann/json | no reference | — | 0.76 s |
+
+```sh
+egraph scan <repo> --language py --out out/      # graph.json + view.json
+egraph project --graph out/graph.json --view out/view.json --out out/projection.json
+```
 
 | Path | What |
 | --- | --- |
-| `crates/core` | `egraph-core`: the pure library |
-| `crates/cli` | `egraph validate`, `egraph project` |
+| `crates/core` | `egraph-core`: the graph algorithms and the projection |
+| `crates/engine` | `egraph-engine`: the mechanism every domain runs through |
+| `crates/domains/code` | `egraph-code`: the code domain and its language adapters |
+| `crates/cli` | `egraph scan`, `egraph project`, `egraph validate` |
+| `crates/wasm` | the core in WebAssembly, for the renderer's fold and unfold |
 | `renderer/` | `@edamlabs/egraph-renderer` |
 | `schemas/` | JSON Schema of the three contracts |
-| `tools/oracle` | Archify's original code, run as the parity reference |
-| `tests/resources/` | Contract examples and datasets |
-| `docs/spec/` | The specification, phases 0–5 |
+| `tools/` | Archify's code as the parity oracle, its data converter, the repository registry |
+| `docs/spec/` | The specification; `10-ENGINE.md` for the engine |
 
 ```sh
-make install   # toolchain, cargo-deny, npm packages, git hooks
-make check     # lint · test · deny · law — what CI runs
+make install      # toolchain, cargo-deny, npm packages, git hooks
+make check        # lint · test · deny · law — what CI runs
+make fetch        # download the pinned repositories of tests/integration/repos.json
+make parity       # each language adapter against its repository and Archify's graph of it
+make integration  # scan, project and draw real repositories in the viewer (Playwright)
 ```
 
 MIT. Third-party notices: `THIRD_PARTY_NOTICES.md`.

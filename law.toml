@@ -1,3 +1,35 @@
 ##### LAW #####
 catalog = ["rust/eager"]
 roots = ["crates"]
+
+##### LAYOUT #####
+[layout.core]
+crates = "crates/core"
+depends = []
+
+[layout.engine]
+crates = "crates/engine"
+depends = ["egraph-core"]
+
+[layout.wasm]
+crates = "crates/wasm"
+depends = ["egraph-core"]
+
+[layout.cli]
+crates = "crates/cli"
+depends = ["*"]
+
+[layout.domains]
+crates = "crates/domains/*"
+depends = ["egraph-core", "egraph-engine"]
+modules = ["lib", "engine", "facts", "adapters", "model", "rules", "view", "bank"]
+required = ["lib", "engine", "facts", "model", "view", "bank"]
+
+[layout.domains.imports]
+facts = []
+bank = []
+adapters = ["facts", "bank", "adapters"]
+model = ["adapters", "facts", "bank"]
+view = ["bank"]
+rules = ["model", "facts", "bank"]
+engine = ["*"]

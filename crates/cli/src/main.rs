@@ -8,7 +8,6 @@ use std::time::Instant;
 
 use clap::{Parser, Subcommand};
 use egraph_core::model::graph::Graph;
-use egraph_core::model::projection::Projection;
 use egraph_core::model::view::{Cut, View};
 use serde::de::DeserializeOwned;
 
@@ -43,6 +42,29 @@ enum Command {
         #[arg(long)]
         timing: bool,
     },
+    /// Read a source tree through a domain and write its graph.json and view.json.
+    Scan {
+        /// The root of the tree.
+        root: PathBuf,
+        /// The domain that reads it.
+        #[arg(long, default_value = "code")]
+        domain: Domain,
+        /// File extensions to read; all the domain knows when none is given.
+        #[arg(long, value_delimiter = ',')]
+        language: Vec<String>,
+        /// Directory the two documents are written into.
+        #[arg(long)]
+        out: PathBuf,
+        /// Print the time of each phase to stderr.
+        #[arg(long)]
+        timing: bool,
+    },
+}
+
+/// The domains this binary was built with: the composition root's registry.
+#[derive(Debug, Clone, Copy, clap::ValueEnum)]
+enum Domain {
+    Code,
 }
 
 /// A failure as printed: stable code, then message.
@@ -70,7 +92,7 @@ fn read<T: DeserializeOwned>(path: &Path, clock: &mut Clock, timing: bool) -> Re
 }
 
 /// The projection as pretty JSON and a newline, streamed to `out` (no 100 MB intermediate buffer).
-fn write(projection: &Projection, out: &Path) -> Result<(), Failure> {
+fn write<T: serde::Serialize>(projection: &T, out: &Path) -> Result<(), Failure> {
     let io = |e: &dyn std::fmt::Display| Failure("io", format!("{}: {e}", out.display()));
     let mut file = BufWriter::new(File::create(out).map_err(|e| io(&e))?);
     serde_json::to_writer_pretty(&mut file, projection).map_err(|e| {
@@ -83,6 +105,20 @@ fn write(projection: &Projection, out: &Path) -> Result<(), Failure> {
     file.write_all(b"\n").and_then(|()| file.flush()).map_err(|e| io(&e))
 }
 
+fn scan(domain: Domain, root: &Path, language: &[String], out: &Path, timing: bool) -> Result<(), Failure> {
+    let mut clock = Clock(Instant::now());
+    let emit = match domain {
+        Domain::Code => egraph_engine::run(&egraph_code::engine::Code::of(language), root),
+    }
+    .map_err(|e| Failure("io", format!("{}: {}", e.path.display(), e.source)))?;
+    clock.lap(timing, "scan");
+    fs::create_dir_all(out).map_err(|e| Failure("io", format!("{}: {e}", out.display())))?;
+    write(&emit.graph, &out.join("graph.json"))?;
+    write(&emit.view, &out.join("view.json"))?;
+    clock.lap(timing, "write");
+    Ok(())
+}
+
 fn run(command: Command) -> Result<(), Failure> {
     let core = |e: egraph_core::error::Error| Failure(e.code.as_str(), e.message);
     let mut clock = Clock(Instant::now());
@@ -92,6 +128,13 @@ fn run(command: Command) -> Result<(), Failure> {
             &read::<View>(&view, &mut clock, false)?,
         )
         .map_err(core),
+        Command::Scan {
+            root,
+            domain,
+            language,
+            out,
+            timing,
+        } => scan(domain, &root, &language, &out, timing),
         Command::Project {
             graph,
             view,

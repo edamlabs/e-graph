@@ -1,7 +1,9 @@
 ##### WORKSPACE #####
 [workspace]
 resolver = "3"
-members = ["crates/*"]
+members = ["crates/cli", "crates/core", "crates/domains/*", "crates/engine", "crates/wasm"]
+### Downloaded repositories carry their own manifests; cargo must never take them for members.
+exclude = ["tests/resources/repos"]
 
 [workspace.package]
 version = "0.1.0"
@@ -13,14 +15,37 @@ publish = false
 
 [workspace.dependencies]
 egraph-core = { path = "crates/core", version = "0.1.0" }
+egraph-engine = { path = "crates/engine", version = "0.1.0" }
+egraph-code = { path = "crates/domains/code", version = "0.1.0" }
 clap = { version = "4.6.10", features = ["derive"] }
 fixedbitset = "0.5.9"
 foldhash = "0.2.0"
+globset = "0.4"
+oxc_allocator = "=0.163.0"
+oxc_ast = "=0.163.0"
+oxc_ast_visit = "=0.163.0"
+oxc_parser = "=0.163.0"
+oxc_span = "=0.163.0"
+oxc_syntax = "=0.163.0"
+rayon = "1"
+ruff_python_ast = "=0.0.24"
+ruff_python_parser = "=0.0.24"
+ruff_text_size = "=0.0.24"
+proc-macro2 = { version = "1", features = ["span-locations"] }
 petgraph = { version = "0.8.3", default-features = false, features = ["std"] }
 proptest = "1.12.0"
+quote = "1"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["preserve_order"] }
+sha2 = { version = "0.11.3", default-features = false }
+tree-sitter = "=0.27.3"
+tree-sitter-c = "=0.24.2"
+tree-sitter-cpp = "=0.23.4"
+tree-sitter-go = "=0.25.0"
+syn = { version = "=3.0.10", features = ["full", "visit"] }
+tree-sitter-java = "=0.23.5"
 thiserror = "2.0.21"
+toml = "1.2.3"
 wasm-bindgen = "0.2.130"
 
 [workspace.lints.rust]

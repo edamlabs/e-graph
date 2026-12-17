@@ -55,7 +55,7 @@ Reproduces the computation of Archify's Atlas 3D view, generalised. Recall that 
 **Branch growth.** The tree starts with the trunk. Repeat until there are no candidates:
 
 - Candidate: a container `m` outside the tree with an edge `m → x` to a container `x` already in the tree.
-- Pick the candidate with the largest weight on that edge. Tie-breaks, in this order: largest `reach` of `x`, name of `m` alphabetically smallest, smallest index of `m`, smallest index of `x`.
+- Pick the candidate with the largest weight on that edge. Tie-breaks, in this order: largest `reach` of `x`, name of `m` alphabetically smallest (its `strategy.tiebreak` prop when the view names one: Archify compares module labels, not paths), smallest index of `m`, smallest index of `x`.
 - `m` enters the tree with `treeParent = x` and the same root as `x`.
 
 **Forest.** If containers remain outside, pick a new root and repeat the growth from it:

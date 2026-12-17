@@ -1,0 +1,3 @@
+- kind: crate-module
+  home: ["**/src/**/*.rs"]
+  thresholds: {lines: 500}

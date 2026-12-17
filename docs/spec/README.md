@@ -5,7 +5,7 @@ Work package for a coding agent. It describes how to build, from scratch and in 
 1. **Core** (Rust): takes a generic graph, computes its structure (cycles, layers, trunk, branches, totals) and emits a **projection** ready to draw.
 2. **Renderer** (JavaScript, three.js): draws that projection as a 3D particle tree, with the look of Archify's Atlas 3D view.
 
-The project is named `egraph`. Its crates are `egraph-core`, `egraph-cli` and `egraph-wasm`, unpublished (`publish = false`) until a public name is chosen.
+The project is named `egraph`. Its crates are `egraph-core`, `egraph-cli`, `egraph-wasm`, `egraph-engine` and one per domain (`egraph-code`), unpublished (`publish = false`) until a public name is chosen.
 
 ## Reading order
 
@@ -21,6 +21,7 @@ The project is named `egraph`. Its crates are `egraph-core`, `egraph-cli` and `e
 | `07-ARCHIFY-REFERENCE.md` | Map of the Archify code used as reference, and licences. |
 | `08-FUTURE-ENGINES.md` | What comes next (framework, engines, adapters, drivers). Out of scope now. |
 | `09-OPEN-DECISIONS.md` | What the project owner has decided and what is still open. |
+| `10-ENGINE.md` | The engine layer as built: the domain contract, the code domain, its languages and their tests. |
 | `schemas/` | JSON Schema of the three contracts (version 0.1). |
 | `tests/resources/contracts/` | A minimal, consistent example of each contract. |
 
