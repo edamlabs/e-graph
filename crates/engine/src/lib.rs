@@ -189,8 +189,16 @@ pub fn run_with<D: Domain>(domain: &D, root: &Path, registry: &Registry) -> Resu
     }
     let schedule = Schedule::new(registry, Mode::Direct);
     let (harvest, sides): (_, Vec<Vec<SourceRun>>) = run_harvest(domain, root, &|source| schedule.source(source))?;
+    let asks = schedule.asks();
+    let texts: schedule::Texts = harvest
+        .parsed
+        .iter()
+        .filter(|(source, _)| asks && !source.lossy)
+        .map(|(source, _)| (source.path.clone(), source.text.clone()))
+        .collect();
     let Emit { graph, view } = domain.emit(harvest);
-    let graph = schedule
+    let graph = Schedule::new(registry, Mode::Direct)
+        .reading(&texts)
         .run(graph, sides.into_iter().flatten().collect(), &|_| ())?
         .graph;
     Ok(Emit { graph, view })

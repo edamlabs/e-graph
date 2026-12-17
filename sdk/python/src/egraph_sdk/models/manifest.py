@@ -26,6 +26,13 @@ class Mode(StrEnum):
     JOB = "job"
 
 
+class Content(StrEnum):
+    """What literal text an annotator is handed: none, or the text its node stands for (node scope, direct scan)."""
+
+    NONE = "none"
+    NODE = "node"
+
+
 class Rollup(StrEnum):
     """How a key aggregates up the containment, over a node and everything below it."""
 
@@ -57,4 +64,5 @@ class Manifest(msgspec.Struct, frozen=True):
     stage: int = 0
     reads: tuple[str, ...] = ()
     languages: tuple[str, ...] = ()
+    content: Content = Content.NONE
     api_version: int = API_VERSION

@@ -21,7 +21,7 @@ from beartype.door import TypeHint, is_bearable
 
 from egraph_sdk.errors import DefinitionError, RunError
 from egraph_sdk.models.input import GraphInput, NodeInput, PartitionInput, SourceInput
-from egraph_sdk.models.manifest import Manifest, Mode, Namespace, Scope
+from egraph_sdk.models.manifest import Content, Manifest, Mode, Namespace, Scope
 from egraph_sdk.models.patch import Put
 from egraph_sdk.values import Values
 
@@ -80,6 +80,7 @@ class Annotator[I, V: Values, R]:
     stage: ClassVar[int] = 0
     reads: ClassVar[tuple[str, ...]] = ()
     languages: ClassVar[tuple[str, ...]] = ()
+    content: ClassVar[Content] = Content.NONE
     concurrency: ClassVar[int] = 16
     scope: ClassVar[Scope]
     values: ClassVar[type[Values]]
@@ -120,6 +121,11 @@ class Annotator[I, V: Values, R]:
                 else []
             ),
             *([] if cls.concurrency >= 1 else ["concurrency must be at least 1"]),
+            *(
+                ["only a node annotator is handed content"]
+                if cls.content is Content.NODE and cls.scope is not Scope.NODE
+                else []
+            ),
         ]
 
     @classmethod
@@ -171,6 +177,7 @@ class Annotator[I, V: Values, R]:
             stage=cls.stage,
             reads=cls.reads,
             languages=cls.languages,
+            content=cls.content,
         )
 
     ############################################################

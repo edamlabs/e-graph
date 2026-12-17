@@ -68,3 +68,14 @@ markup), cut at `config.content.maxChars` (12 000) with the cut said in the head
 words. `data-egraph-content` on the root reads `loading`, `ready` or `failed`.
 
 Gate: `renderer/tests/lazy.test.js`, `renderer/tests/content.test.js`, `tests/integration/lazy.spec.mjs`.
+
+## Annotators
+
+An annotator asks in its manifest, `content: "node"`, and the scan hands each node its text in the input, sliced from
+the sources the parse already holds — no second read, no port (`10-ENGINE.md`, Annotators). Jobs get none yet: they
+read a finished graph, and resolving through this crate's ports from the job worker is the next step when one needs it.
+Both SDKs carry it: `Declare::content` and `NodeView.content` in Rust, `content = Content.NODE` and `NodeInput.content`
+in Python.
+
+Gate: `crates/engine/tests/annotate.rs`, `crates/domains/code/tests/locator.rs` (every language),
+`crates/sdk/tests/sdk.rs`, `sdk/python/tests/integration/egraph_sdk/test_stdio.py`.

@@ -62,11 +62,11 @@ def scan(egraph: Path, tmp_path: Path) -> Callable[..., Path]:
 
 
 @pytest.fixture
-async def serving(egraph: Path) -> AsyncIterator[Callable[[Path], Awaitable[str]]]:
-    """Starts `egraph serve --port 0` over a scan's output; killed by its own handle at teardown."""
+async def serving(egraph: Path) -> AsyncIterator[Callable[..., Awaitable[str]]]:
+    """Starts `egraph serve --port 0` over a scan's output, with any extra flags; killed by its handle at teardown."""
     started: list[asyncio.subprocess.Process] = []
 
-    async def open_door(out: Path) -> str:
+    async def open_door(out: Path, *extra: str) -> str:
         process = await asyncio.create_subprocess_exec(
             str(egraph),
             "serve",
@@ -76,6 +76,7 @@ async def serving(egraph: Path) -> AsyncIterator[Callable[[Path], Awaitable[str]
             str(out / "view.json"),
             "--port",
             "0",
+            *extra,
             stdout=subprocess.PIPE,
         )
         started.append(process)

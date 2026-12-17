@@ -41,6 +41,23 @@ pub enum Mode {
     Job,
 }
 
+/// What literal text an annotator is handed beside its input: none, or the text its node stands for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Content {
+    #[default]
+    None,
+    Node,
+}
+
+impl Content {
+    /// Whether nothing is asked: the manifest then says nothing about it.
+    #[must_use]
+    pub const fn is_none(&self) -> bool {
+        matches!(self, Self::None)
+    }
+}
+
 /// Everything an annotator declares about itself.
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -59,6 +76,9 @@ pub struct Manifest {
     /// File extensions it applies to; every source when empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub languages: Vec<String>,
+    /// The literal text it is handed; a node annotator of a direct scan only, whose node's file was read as its bytes.
+    #[serde(default, skip_serializing_if = "Content::is_none")]
+    pub content: Content,
     pub api_version: u32,
 }
 
@@ -156,6 +176,9 @@ pub enum Input<'a> {
         outgoing: Vec<&'a Edge>,
         #[serde(skip_serializing_if = "BTreeMap::is_empty")]
         reads: Layers,
+        /// The text the node stands for, when the manifest asks for it and the scan still holds it.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        content: Option<&'a str>,
     },
     /// A root container and everything below it, with every edge that touches the subtree.
     Partition {

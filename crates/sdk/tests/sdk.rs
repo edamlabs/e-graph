@@ -16,8 +16,8 @@ use egraph_core::model::annotation::{Aggregation, ErrorKind, Namespace};
 use egraph_core::model::graph::{Graph, Node};
 use egraph_engine::annotator::{API_VERSION, Annotator, Failure, Input, Manifest, Mode, Patch, Put, Registry, Scope};
 use egraph_sdk::{
-    Declare, GraphAnnotator, Identity, NodeAnnotator, NodeView, PartitionAnnotator, PartitionView, SourceAnnotator,
-    SourceView, Targets, Typed, Values,
+    Content, Declare, GraphAnnotator, Identity, NodeAnnotator, NodeView, PartitionAnnotator, PartitionView,
+    SourceAnnotator, SourceView, Targets, Typed, Values,
 };
 use serde_json::json;
 use toy::scan;
@@ -111,6 +111,7 @@ fn a_typed_annotator_writes_the_same_graph_as_its_raw_twin() {
         stage: 0,
         reads: vec![],
         languages: vec![],
+        content: Content::None,
         api_version: API_VERSION,
     };
     let ours = scan("sdk-twin", &registry(vec![typed(Typed::node(Lengths))]));
@@ -303,6 +304,7 @@ fn a_batch_runs_its_calls_at_once() {
             incoming: vec![],
             outgoing: vec![],
             reads: BTreeMap::new(),
+            content: None,
         })
         .collect();
     let started = Instant::now();
@@ -312,5 +314,49 @@ fn a_batch_runs_its_calls_at_once() {
     assert!(
         took < NAP * 3,
         "16 naps of {NAP:?} took {took:?}: sequential, not concurrent"
+    );
+}
+
+egraph_sdk::values! {
+    pub struct Said { text: Option<String> }
+}
+
+struct Reads(Content);
+
+impl Declare for Reads {
+    type Values = Said;
+
+    fn identity(&self) -> Identity {
+        Identity::new("said", "1", "probe:said@1")
+    }
+
+    fn content(&self) -> Content {
+        self.0
+    }
+}
+
+impl NodeAnnotator for Reads {
+    async fn run(&self, view: NodeView<'_>) -> Result<Option<Said>, Failure> {
+        Ok(Some(Said {
+            text: view.content.map(str::to_owned),
+        }))
+    }
+}
+
+#[test]
+fn a_typed_annotator_declaring_content_reads_its_node_text() {
+    let asks = Typed::node(Reads(Content::Node)).unwrap();
+    assert_eq!(asks.manifest().content, Content::Node);
+    let graph = scan("sdk-content", &registry(vec![Arc::new(asks)]));
+    assert_eq!(graph.annotations.nodes["file:b.txt"]["said"]["text"], json!("x\n"));
+    let graph = scan("sdk-blind", &registry(vec![typed(Typed::node(Reads(Content::None)))]));
+    let blind = graph
+        .annotations
+        .nodes
+        .get("file:b.txt")
+        .and_then(|layers| layers.get("said"));
+    assert!(
+        blind.is_none_or(|said| !said.contains_key("text")),
+        "content is handed only on demand"
     );
 }

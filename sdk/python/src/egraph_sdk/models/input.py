@@ -20,6 +20,7 @@ class NodeInput(msgspec.Struct, frozen=True):
     incoming: tuple[Edge, ...] = ()
     outgoing: tuple[Edge, ...] = ()
     reads: Layers = {}
+    content: str | None = None
 
 
 class PartitionInput(msgspec.Struct, frozen=True):

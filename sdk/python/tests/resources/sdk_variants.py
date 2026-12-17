@@ -7,7 +7,7 @@ from typing import Annotated
 
 from egraph_sdk.annotator import GraphAnnotator, NodeAnnotator
 from egraph_sdk.models.input import GraphInput, NodeInput
-from egraph_sdk.models.manifest import Mode, Namespace, Rollup
+from egraph_sdk.models.manifest import Content, Mode, Namespace, Rollup
 from egraph_sdk.stdio import serve
 from egraph_sdk.values import Values
 
@@ -48,7 +48,17 @@ class JobAnnotator(GraphAnnotator[Nodes]):
         return {"graph": Nodes(nodes=len(graph.graph.nodes))}
 
 
-VARIANTS = {"noisy": NoisyAnnotator, "failing": FailingAnnotator, "job": JobAnnotator}
+class ReaderAnnotator(NodeAnnotator[Size]):
+    """Asks for its node's text and says how many bytes it holds."""
+
+    namespace = Namespace("acme.reader", version="1")
+    content = Content.NODE
+
+    async def run(self, node: NodeInput) -> Size | None:
+        return None if node.content is None else Size(size=len(node.content.encode()))
+
+
+VARIANTS = {"noisy": NoisyAnnotator, "failing": FailingAnnotator, "job": JobAnnotator, "reader": ReaderAnnotator}
 
 if __name__ == "__main__":
     serve(VARIANTS[sys.argv[1]]())

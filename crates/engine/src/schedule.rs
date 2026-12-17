@@ -16,7 +16,7 @@ use egraph_core::model::graph::{Graph, Node};
 use rayon::prelude::*;
 
 use crate::annotator::Failure;
-use crate::annotator::{Entry, GRAPH, Input, Mode, Patch, Registry, SOURCE, Scope};
+use crate::annotator::{Content, Entry, GRAPH, Input, Mode, Patch, Registry, SOURCE, Scope};
 use crate::{Error, Source};
 
 /// Nodes per message to an annotator of node scope: one message per chunk, never one per node.
@@ -28,6 +28,9 @@ pub struct SourceRun {
     pub entry: usize,
     pub result: Result<Patch, Failure>,
 }
+
+/// The texts of a scan's sources by uri, kept only for those read as their own bytes.
+pub type Texts = HashMap<String, String>;
 
 /// What a run of the annotators leaves: the graph carrying their values, and one document per annotator.
 #[derive(Debug)]
@@ -124,7 +127,17 @@ impl Index {
         node
     }
 
-    fn input_node<'g>(&self, graph: &'g Graph, at: usize, reads: &[String]) -> Input<'g> {
+    /// The text `node` stands for: its file whole, or the bytes its range spans; none without both ends of it.
+    fn content<'t>(node: &Node, texts: &'t Texts) -> Option<&'t str> {
+        let source = node.source.as_ref()?;
+        let text = texts.get(source.get("uri")?.as_str()?)?;
+        source.get("range").map_or(Some(text.as_str()), |range| {
+            let at = |key: &str| usize::try_from(range.get(key)?.as_u64()?).ok();
+            text.get(at("start")?..at("end")?)
+        })
+    }
+
+    fn input_node<'g>(&self, graph: &'g Graph, at: usize, reads: &[String], texts: Option<&'g Texts>) -> Input<'g> {
         let node = &graph.nodes[at];
         let ancestors = std::iter::successors(self.parent[at], |&up| self.parent[up].filter(|&next| next != at))
             .take(graph.nodes.len())
@@ -136,6 +149,7 @@ impl Index {
             incoming: self.inn[at].iter().map(|&e| &graph.edges[e]).collect(),
             outgoing: self.out[at].iter().map(|&e| &graph.edges[e]).collect(),
             reads: Self::reading(graph.annotations.nodes.get(&node.id), reads),
+            content: texts.and_then(|texts| Self::content(node, texts)),
         }
     }
 
@@ -177,12 +191,35 @@ impl Index {
 pub struct Schedule<'r> {
     registry: &'r Registry,
     mode: Mode,
+    texts: Option<&'r Texts>,
 }
 
 impl<'r> Schedule<'r> {
     #[must_use]
     pub const fn new(registry: &'r Registry, mode: Mode) -> Self {
-        Self { registry, mode }
+        Self {
+            registry,
+            mode,
+            texts: None,
+        }
+    }
+
+    /// The same schedule, handing node annotators that ask for content the text their node stands for.
+    #[must_use]
+    pub const fn reading(self, texts: &'r Texts) -> Self {
+        Self {
+            texts: Some(texts),
+            ..self
+        }
+    }
+
+    /// Whether an entry of this schedule asks for content: only then are the scan's texts worth keeping.
+    #[must_use]
+    pub fn asks(&self) -> bool {
+        self.registry.entries().iter().any(|e| {
+            let manifest = e.annotator.manifest();
+            manifest.mode == self.mode && manifest.content == Content::Node
+        })
     }
 
     fn run_message(payload: &(dyn Any + Send)) -> String {
@@ -265,7 +302,10 @@ impl<'r> Schedule<'r> {
                             .and_then(|s| s.get("uri")?.as_str())
                             .is_none_or(|uri| manifest.wants(uri))
                     })
-                    .map(|i| index.input_node(graph, i, &manifest.reads))
+                    .map(|i| {
+                        let texts = self.texts.filter(|_| manifest.content == Content::Node);
+                        index.input_node(graph, i, &manifest.reads, texts)
+                    })
                     .collect();
                 (*at, (!inputs.is_empty()).then(|| Self::run_call(entry, &inputs)))
             }

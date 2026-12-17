@@ -6,13 +6,19 @@
     reason = "a failed write or lookup is the test failing"
 )]
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use egraph_code::engine::Code;
 use egraph_core::hash::sha256 as digest;
+use egraph_core::model::annotation::Namespace;
 use egraph_core::model::graph::{Graph, Node};
-use serde_json::Value;
+use egraph_engine::annotator::{
+    API_VERSION, Annotator, Content, Failure, Input, Manifest, Mode, Patch, Put, Registry, Scope,
+};
+use serde_json::{Value, json};
 
 /// One function per language, each preceded by something multi-byte so a char column is not a byte offset.
 const FILES: [(&str, &[u8], &str); 7] = [
@@ -50,13 +56,17 @@ const FILES: [(&str, &[u8], &str); 7] = [
 ];
 
 fn scan(name: &str, files: &[(&str, &[u8])]) -> Graph {
+    scan_with(name, files, &Registry::new())
+}
+
+fn scan_with(name: &str, files: &[(&str, &[u8])], registry: &Registry) -> Graph {
     let root: PathBuf = std::env::temp_dir().join(format!("egraph-locator-{name}-{}", std::process::id()));
     for (path, bytes) in files {
         let at = root.join(path);
         fs::create_dir_all(at.parent().unwrap()).unwrap();
         fs::write(at, bytes).unwrap();
     }
-    let emit = egraph_engine::run(&Code::of(&[]), &root).unwrap();
+    let emit = egraph_engine::run_with(&Code::of(&[]), &root, registry).unwrap();
     fs::remove_dir_all(&root).unwrap();
     emit.graph
 }
@@ -153,5 +163,82 @@ fn every_function_of_a_file_slices_to_its_own_text_nested_and_crlf_alike() {
     assert_eq!(
         slices("r.rs", rust),
         ["pub(crate) fn é(&self) {\r\n        let _ = 'ñ';\r\n    }", "fn z() {}"]
+    );
+}
+
+/// A node annotator that asks for content and writes it back, or `false` when none was handed.
+struct Reader(Manifest);
+
+impl Annotator for Reader {
+    fn manifest(&self) -> &Manifest {
+        &self.0
+    }
+
+    fn run(&self, input: &Input<'_>) -> Result<Patch, Failure> {
+        let Input::Node { node, content, .. } = input else {
+            return Err(Failure::error("not a node"));
+        };
+        Ok(vec![Put {
+            target: node.id.clone(),
+            key: "text".into(),
+            value: content.map_or(json!(false), |t| json!(t)),
+        }])
+    }
+}
+
+fn reading() -> Registry {
+    let mut registry = Registry::new();
+    registry
+        .add(Arc::new(Reader(Manifest {
+            namespace: Namespace {
+                name: "probe.text".into(),
+                version: "1".into(),
+                provenance: "probe:text@1".into(),
+                rollup: BTreeMap::new(),
+                schema: None,
+            },
+            scope: Scope::Node,
+            mode: Mode::Direct,
+            stage: 0,
+            reads: vec![],
+            languages: vec![],
+            content: Content::Node,
+            api_version: API_VERSION,
+        })))
+        .unwrap();
+    registry
+}
+
+#[test]
+fn an_annotator_asking_for_content_gets_each_function_and_file_text_in_every_language() {
+    let files = FILES.iter().map(|(p, b, _)| (*p, *b)).collect::<Vec<_>>();
+    let graph = scan_with("content", &files, &reading());
+    let text = |id: &str| graph.annotations.nodes[id]["probe.text"]["text"].clone();
+    for (path, bytes, expected) in FILES {
+        let function = graph
+            .nodes
+            .iter()
+            .find(|n| n.label == "Function" && n.parent.as_deref() == Some(&format!("file:{path}")))
+            .unwrap();
+        assert_eq!(text(&function.id), json!(expected), "{path}: function");
+        assert_eq!(
+            text(&format!("file:{path}")),
+            json!(std::str::from_utf8(bytes).unwrap()),
+            "{path}: file"
+        );
+    }
+}
+
+#[test]
+fn a_function_of_a_file_that_is_not_utf8_gets_no_content() {
+    let graph = scan_with(
+        "content-lossy",
+        &[("x.py", b"def f():\n    return '\xff'\n")],
+        &reading(),
+    );
+    let function = graph.nodes.iter().find(|n| n.label == "Function").unwrap();
+    assert_eq!(
+        graph.annotations.nodes[&function.id]["probe.text"]["text"],
+        json!(false)
     );
 }

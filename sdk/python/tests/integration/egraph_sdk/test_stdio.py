@@ -52,3 +52,19 @@ async def test_scan_sdk_annotator_that_raises_is_a_record_and_the_scan_completes
     assert (error["namespace"], error["kind"]) == ("acme.failing", "error")
     assert error["message"].startswith("ValueError: cannot read ")
     assert not graph.get("annotations", {}).get("nodes")
+
+
+async def test_scan_sdk_annotator_asking_for_content_reads_each_node_text(
+    scan: Callable[..., Path], annotators: Callable[..., Path]
+) -> None:
+    graph = graph_of(scan("reader", annotators(("sdk_variants.py", "reader"))))
+    sizes = {id_: layers["acme.reader"]["size"] for id_, layers in graph["annotations"]["nodes"].items()}
+    spans = {
+        node["id"]: node["source"]["range"]["end"] - node["source"]["range"]["start"]
+        if "range" in node.get("source", {})
+        else (REPO / "crates/core/src" / node["source"]["uri"]).stat().st_size
+        for node in graph["nodes"]
+        if "uri" in node.get("source", {})
+    }
+    assert sizes == spans
+    assert "annotationErrors" not in graph

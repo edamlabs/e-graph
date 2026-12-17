@@ -94,6 +94,7 @@ impl<A: NodeAnnotator> Scoped for Node<A> {
             incoming,
             outgoing,
             reads,
+            content,
         } = input
         else {
             return Err(mismatch(Self::SCOPE));
@@ -104,6 +105,7 @@ impl<A: NodeAnnotator> Scoped for Node<A> {
             incoming,
             outgoing,
             reads,
+            content: *content,
         };
         one(&node.id, self.0.run(view).await?)
     }
@@ -196,6 +198,7 @@ impl<S: Scoped> Typed<S> {
             stage: inner.stage(),
             reads: inner.reads(),
             languages: inner.languages(),
+            content: inner.content(),
             api_version: API_VERSION,
         };
         Self {

@@ -7,7 +7,7 @@ from egraph_sdk.annotator import GraphAnnotator, NodeAnnotator, PartitionAnnotat
 from egraph_sdk.errors import DefinitionError, RunError, ValuesError
 from egraph_sdk.models.graph import Graph, Node
 from egraph_sdk.models.input import GraphInput, NodeInput, PartitionInput, SourceInput
-from egraph_sdk.models.manifest import Mode, Namespace, Rollup, Scope
+from egraph_sdk.models.manifest import Content, Mode, Namespace, Rollup, Scope
 from egraph_sdk.values import Values
 
 
@@ -52,6 +52,20 @@ async def test_annotator_manifest_is_derived() -> None:
     assert manifest.namespace.provenance == "egraph-sdk:acme.chars@1"
     assert manifest.namespace.schema is not None
     assert manifest.namespace.schema["required"] == ["chars", "has_x"]
+
+
+async def test_annotator_manifest_asks_content_only_when_declared() -> None:
+    class Reads(NodeAnnotator[Chars]):
+        namespace = Namespace("acme.reads", version="1")
+        content = Content.NODE
+
+        async def run(self, node: NodeInput) -> Chars | None:
+            return None if node.content is None else Chars(chars=len(node.content), has_x="x" in node.content)
+
+    assert CharsAnnotator.manifest.content is Content.NONE
+    assert Reads.manifest.content is Content.NODE
+    assert await Reads().patch(NodeInput(node=a_node(), content="xy")) != []
+    assert await Reads().patch(NodeInput(node=a_node())) == []
 
 
 async def test_annotator_manifest_keeps_a_declared_provenance() -> None:
@@ -226,6 +240,17 @@ def _source_in_job_mode() -> type:
     return Bad
 
 
+def _content_out_of_node_scope() -> type:
+    class Bad(GraphAnnotator[Chars]):
+        namespace = NS
+        content = Content.NODE
+
+        async def run(self, graph: GraphInput) -> Mapping[str, Chars]:
+            return {}
+
+    return Bad
+
+
 def _no_concurrency() -> type:
     class Bad(NodeAnnotator[Chars]):
         namespace = NS
@@ -249,6 +274,7 @@ REFUSED: dict[str, tuple[Callable[[], type], str]] = {
     "no-values": (_no_values, "Values"),
     "source-in-job-mode": (_source_in_job_mode, "job"),
     "no-concurrency": (_no_concurrency, "concurrency"),
+    "content-out-of-node-scope": (_content_out_of_node_scope, "content"),
 }
 
 

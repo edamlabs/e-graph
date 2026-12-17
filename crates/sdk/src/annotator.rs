@@ -6,7 +6,7 @@ use std::future::Future;
 
 use egraph_core::model::annotation::Layers;
 use egraph_core::model::graph::{Edge, Graph, Node};
-use egraph_engine::annotator::{Failure, Mode};
+use egraph_engine::annotator::{Content, Failure, Mode};
 
 use crate::values::Values;
 
@@ -56,6 +56,11 @@ pub trait Declare: Send + Sync + 'static {
     fn languages(&self) -> Vec<String> {
         Vec::new()
     }
+
+    /// The literal text it is handed: [`Content::Node`] puts the node's own text in [`NodeView::content`].
+    fn content(&self) -> Content {
+        Content::None
+    }
 }
 
 /// One source, as the domain parsed it.
@@ -73,6 +78,8 @@ pub struct NodeView<'a> {
     pub incoming: &'a [&'a Edge],
     pub outgoing: &'a [&'a Edge],
     pub reads: &'a Layers,
+    /// The text the node stands for, when [`Declare::content`] asks and the scan still holds it.
+    pub content: Option<&'a str>,
 }
 
 /// A root container, everything below it, every edge touching it, and what earlier stages wrote per node.

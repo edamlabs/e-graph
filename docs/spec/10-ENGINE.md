@@ -152,7 +152,7 @@ pub fn run_with<D: Domain>(domain: &D, root: &Path, registry: &Registry) -> Resu
 
 **Manifest**: `namespace` (the core's declaration: name, version, provenance, roll-up per key), `scope`, `mode`
 (`direct`, the default, or `job`), `stage` (0), `reads` (namespaces of earlier stages), `languages` (file extensions;
-every source when empty) and `api_version` (1). A registry refuses a second writer of a namespace, an `api_version`
+every source when empty), `content` (`none`, the default and left out, or `node`) and `api_version` (1). A registry refuses a second writer of a namespace, an `api_version`
 this engine does not speak, and a `source` annotator in job mode (a job reads a finished graph). Registration order
 never matters: entries are kept in namespace order.
 
@@ -164,6 +164,12 @@ never matters: entries are kept in namespace order.
 | `node` | the node, its ancestors (nearest first), incoming and outgoing edges, and the `reads` layers | in chunks of 256 nodes, in parallel |
 | `partition` | a root container (`parent` absent) and its whole subtree, every edge touching it, the `reads` layers | one call per root, in parallel |
 | `graph` | the whole graph, with what earlier stages wrote | alone, one annotator at a time |
+
+**Content**: a node annotator of a direct scan whose manifest says `content: "node"` finds in its input `content`, the
+literal text its node stands for — the whole file when the locator has no range, the bytes `start..end` of it otherwise
+(`13-CONTENT.md`). The texts are those the parse already read, kept past the emit only when an entry asks, so content
+costs nothing to a scan that does not. A node without a locator, a file that was not UTF-8, and every job (it reads a
+finished graph, not a scan) get none: the field is absent, never a guess.
 
 **Stages**: after the emit, per stage in ascending order: node and partition annotators in parallel, then graph
 annotators alone, then a barrier where the patches are sorted `(target, key)`, checked and merged through
@@ -225,7 +231,7 @@ viewer's panel shows a probe's roll-up. On django, the empty registry is timed a
 ### The Rust SDK (`egraph-sdk`)
 
 A typed layer over the trait above. An annotator implements `Declare` (its `Identity`, its `Values` type, and the
-manifest's defaults: mode, stage, reads, languages) and the one scope trait it serves — `SourceAnnotator`,
+manifest's defaults: mode, stage, reads, languages, content — `NodeView.content` carries the text when asked) and the one scope trait it serves — `SourceAnnotator`,
 `NodeAnnotator`, `PartitionAnnotator`, `GraphAnnotator` — whose `async fn run` takes the scope's view and answers its
 `Values` (one target) or `Targets<Values>` (many). `values!` declares a `Values` type: each field a key, `=> Sum`
 (any `Aggregation`) its roll-up. `Typed::node(annotator)` (and `source`, `partition`, `graph`) is the engine
