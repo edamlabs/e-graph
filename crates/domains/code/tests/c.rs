@@ -5,7 +5,7 @@
 use egraph_code::adapters::c::C;
 use egraph_code::adapters::{Language, Tree};
 use egraph_code::facts::cpp::{CppFacts, Include};
-use egraph_code::facts::{Extra, Facts};
+use egraph_code::facts::{Extra, Facts, Traits, Visibility};
 use egraph_engine::Source;
 
 fn parse(text: &str) -> Facts {
@@ -18,6 +18,35 @@ fn parse(text: &str) -> Facts {
 fn measure(body: &str) -> (u32, u32) {
     let facts = parse(&format!("int f(int a, int b) {{\n{body}\n}}\n"));
     (facts.functions[0].complexity, facts.functions[0].nesting)
+}
+
+fn with(visibility: Visibility, entry: bool) -> Traits {
+    Traits {
+        visibility: Some(visibility),
+        entry,
+        ..Traits::default()
+    }
+}
+
+#[test]
+fn traits_are_functions_private_when_static_and_main_is_the_entry() {
+    let seen = parse(
+        "int open(void) { return 0; }\nstatic int hidden(void) { return 0; }\nstatic inline void both(void) {}\nint main(int argc, char **argv) { return 0; }\nstatic int main2(void) { return 0; }\n",
+    )
+    .functions
+    .into_iter()
+    .map(|f| (f.name, f.traits))
+    .collect::<Vec<_>>();
+    assert_eq!(
+        seen,
+        [
+            ("open()".to_owned(), with(Visibility::Public, false)),
+            ("hidden()".to_owned(), with(Visibility::Private, false)),
+            ("both()".to_owned(), with(Visibility::Private, false)),
+            ("main(int, char **)".to_owned(), with(Visibility::Public, true)),
+            ("main2()".to_owned(), with(Visibility::Private, false)),
+        ]
+    );
 }
 
 fn resolve(module: &str, quoted: bool, from: &str, files: &[&str]) -> Vec<String> {

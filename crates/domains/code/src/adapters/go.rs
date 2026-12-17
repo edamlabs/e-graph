@@ -8,7 +8,7 @@ use tree_sitter::{Node, Parser, Point};
 use crate::adapters::{Entry, Language, Link, Scope, Tree};
 use crate::bank::go::{self as bank, field, kind};
 use crate::bank::traits;
-use crate::facts::{Dialect, Facts, Flags, Function, Import};
+use crate::facts::{Callable, Dialect, Facts, Flags, Function, Import, Traits, Visibility};
 
 /// The Go language adapter.
 #[derive(Debug, Clone, Copy)]
@@ -30,6 +30,10 @@ impl Measure {
 /// One walk of a file: every function, interface method and import, and the measures of each function body.
 struct Collect<'t> {
     bytes: &'t [u8],
+    /// The file is a `_test.go` file.
+    test_file: bool,
+    /// The file's package clause names `main`.
+    main_package: bool,
     measure: Measure,
     facts: Facts,
 }
@@ -94,7 +98,10 @@ impl<'t> Collect<'t> {
                     end: Self::line(method.end_position()),
                     complexity: 1,
                     nesting: 0,
-                    ..Default::default()
+                    traits: Traits {
+                        visibility: Some(Self::walk_visibility(name)),
+                        ..Traits::default()
+                    },
                 })
             })
             .collect::<Vec<_>>();
@@ -128,15 +135,60 @@ impl<'t> Collect<'t> {
         }
     }
 
-    /// A method is named by its receiver type as written, keeping `*` and type parameters.
-    fn walk_name(&self, node: Node) -> Option<String> {
-        let name = self.text(node.child_by_field_name(field::NAME)?);
-        let receiver = node
-            .child_by_field_name(field::RECEIVER)
+    /// The receiver's type as written, keeping `*` and type parameters.
+    fn walk_receiver(node: Node<'t>) -> Option<Node<'t>> {
+        node.child_by_field_name(field::RECEIVER)
             .and_then(|list| list.named_child(0))
             .and_then(|param| param.child_by_field_name(field::TYPE))
-            .map(|typ| self.text(typ));
+    }
+
+    /// A receiver's type name, without `*`, parentheses or type parameters.
+    fn walk_base(&self, typ: Node<'t>) -> &'t str {
+        let inner = match typ.kind() {
+            kind::POINTER | kind::PARENTHESIZED => typ.named_child(0),
+            kind::GENERIC => typ.child_by_field_name(field::TYPE),
+            _ => None,
+        };
+        inner.map_or_else(|| self.text(typ), |inner| self.walk_base(inner))
+    }
+
+    /// A method is named by its receiver type as written, keeping `*` and type parameters.
+    fn walk_name(&self, node: Node<'t>) -> Option<String> {
+        let name = self.text(node.child_by_field_name(field::NAME)?);
+        let receiver = Self::walk_receiver(node).map(|typ| self.text(typ));
         Some(receiver.map_or_else(|| name.to_owned(), |receiver| format!("{receiver}.{name}")))
+    }
+
+    /// Exported names are public, the rest internal to their package.
+    fn walk_visibility(name: &str) -> Visibility {
+        if name.starts_with(char::is_uppercase) {
+            Visibility::Public
+        } else {
+            Visibility::Internal
+        }
+    }
+
+    /// `Test*`, `Benchmark*`, `Fuzz*` and `Example*` followed by the end or a non-lowercase letter.
+    fn walk_test(name: &str) -> bool {
+        bank::TEST_PREFIXES.iter().any(|prefix| {
+            name.strip_prefix(prefix)
+                .is_some_and(|rest| !rest.starts_with(char::is_lowercase))
+        })
+    }
+
+    /// A method has a receiver; only a function can be a test or the entry.
+    fn walk_traits(&self, node: Node<'t>) -> Traits {
+        let name = node.child_by_field_name(field::NAME).map_or("", |name| self.text(name));
+        let receiver = Self::walk_receiver(node);
+        let free = receiver.is_none();
+        Traits {
+            callable: if free { Callable::Function } else { Callable::Method },
+            owner: receiver.map(|typ| self.walk_base(typ).to_owned()),
+            visibility: Some(Self::walk_visibility(name)),
+            test: free && self.test_file && Self::walk_test(name),
+            entry: free && self.main_package && name == bank::MAIN,
+            ..Traits::default()
+        }
     }
 
     fn walk_function(&mut self, node: Node) {
@@ -152,7 +204,7 @@ impl<'t> Collect<'t> {
             end: Self::line(body.end_position()),
             complexity: self.measure.complexity,
             nesting: self.measure.nesting,
-            ..Default::default()
+            traits: self.walk_traits(node),
         });
         self.facts.functions.extend(function);
     }
@@ -345,12 +397,21 @@ impl Language for Go {
         let Some(tree) = tree else {
             return facts;
         };
+        let root = tree.root_node();
+        let mut cursor = root.walk();
+        let main_package = root
+            .children(&mut cursor)
+            .find(|child| child.kind() == kind::PACKAGE)
+            .and_then(|clause| clause.named_child(0))
+            .is_some_and(|name| name.utf8_text(source.text.as_bytes()) == Ok(bank::MAIN));
         let mut collect = Collect {
             bytes: source.text.as_bytes(),
+            test_file: source.path.ends_with(&format!("{}{}", bank::TEST_SUFFIX, bank::SUFFIX)),
+            main_package,
             measure: Measure::START,
             facts,
         };
-        collect.walk_file(tree.root_node());
+        collect.walk_file(root);
         collect.facts
     }
 

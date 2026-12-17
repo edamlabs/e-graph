@@ -23,7 +23,7 @@ use crate::adapters::{Entry, Language, Link, Scope, Tree};
 use crate::bank::cpp::{self as bank, Table, field, kind};
 use crate::bank::traits;
 use crate::facts::cpp::{CppFacts, Include};
-use crate::facts::{Dialect, Extra, Facts, Function};
+use crate::facts::{Callable, Dialect, Extra, Facts, Function, Traits, Visibility};
 
 /// The C++ language adapter.
 #[derive(Debug, Clone, Copy)]
@@ -121,19 +121,94 @@ impl<'t> Walk<'t> {
         }
     }
 
-    /// The names of the enclosing scopes, outermost first; an anonymous one has none.
-    fn walk_prefix(&self, node: Node<'t>) -> Vec<String> {
-        let mut scopes = std::iter::successors(node.parent(), Node::parent)
-            .filter(|ancestor| self.table.scopes.contains(&ancestor.kind()))
-            .filter_map(|scope| scope.child_by_field_name(field::NAME))
+    /// The name of a scope node as written, `None` when anonymous.
+    fn walk_scope(&self, scope: Node<'t>) -> Option<String> {
+        scope
+            .child_by_field_name(field::NAME)
             .map(|name| match name.kind() {
                 kind::TEMPLATE_TYPE => name.child_by_field_name(field::NAME).unwrap_or(name),
                 _ => name,
             })
             .map(|name| Self::walk_normalise(self.text(name)))
+    }
+
+    /// The names of the enclosing scopes, outermost first; an anonymous one has none.
+    fn walk_prefix(&self, node: Node<'t>) -> Vec<String> {
+        let mut scopes = std::iter::successors(node.parent(), Node::parent)
+            .filter(|ancestor| self.table.scopes.contains(&ancestor.kind()))
+            .filter_map(|scope| self.walk_scope(scope))
             .collect::<Vec<_>>();
         scopes.reverse();
         scopes
+    }
+
+    /// The class whose body directly holds a definition, and the member of that body that holds it: a template
+    /// wraps the definition without leaving the body.
+    fn walk_member(node: Node<'t>) -> Option<(Node<'t>, Node<'t>)> {
+        let item = std::iter::successors(Some(node), |item| {
+            item.parent().filter(|up| up.kind() == kind::TEMPLATE)
+        })
+        .last()?;
+        let class = item
+            .parent()
+            .filter(|list| list.kind() == kind::FIELD_LIST)?
+            .parent()
+            .filter(|class| bank::CLASSES.contains(&class.kind()))?;
+        Some((class, item))
+    }
+
+    /// The access in effect at a member: the last specifier before it, else the class's default.
+    fn walk_access(&self, class: Node<'t>, item: Node<'t>) -> Visibility {
+        let written = std::iter::successors(item.prev_sibling(), Node::prev_sibling)
+            .find(|sibling| sibling.kind() == kind::ACCESS)
+            .map(|access| self.text(access).trim_end_matches(':'));
+        match written {
+            Some(bank::PROTECTED) => Visibility::Internal,
+            Some(bank::PRIVATE) => Visibility::Private,
+            None if class.kind() == kind::CLASS => Visibility::Private,
+            Some(_) | None => Visibility::Public,
+        }
+    }
+
+    /// Whether a free definition is private to its file: `static`, or inside an anonymous namespace.
+    fn walk_hidden(&self, node: Node<'t>) -> bool {
+        let mut cursor = node.walk();
+        let is_static = node
+            .children(&mut cursor)
+            .any(|child| child.kind() == kind::STORAGE && self.text(child) == bank::STATIC);
+        is_static
+            || std::iter::successors(node.parent(), Node::parent).any(|ancestor| {
+                ancestor.kind() == kind::NAMESPACE && ancestor.child_by_field_name(field::NAME).is_none()
+            })
+    }
+
+    /// What a definition is: a method of the class holding it or of the last qualifier of its name, else a free
+    /// function. A qualified name outside a class tells its owner but not its access.
+    fn walk_traits(&self, node: Node<'t>, name: &str, prefix: &[String]) -> Traits {
+        let member = Self::walk_member(node);
+        let qualifier = name.rsplit_once(bank::SEPARATOR).map(|(head, _)| head);
+        let owner = member.and_then(|(class, _)| self.walk_scope(class)).or_else(|| {
+            qualifier
+                .and_then(|head| head.rsplit(bank::SEPARATOR).next())
+                .and_then(|last| last.split('<').next())
+                .map(str::to_owned)
+        });
+        let free = member.is_none() && qualifier.is_none();
+        Traits {
+            callable: if free { Callable::Function } else { Callable::Method },
+            owner,
+            visibility: match member {
+                Some((class, item)) => Some(self.walk_access(class, item)),
+                None if free => Some(if self.walk_hidden(node) {
+                    Visibility::Private
+                } else {
+                    Visibility::Public
+                }),
+                None => None,
+            },
+            entry: free && prefix.is_empty() && name == bank::MAIN,
+            ..Traits::default()
+        }
     }
 
     /// Complexity and nesting of a definition: every node under it but nested definitions and what is opaque.
@@ -171,7 +246,9 @@ impl<'t> Walk<'t> {
             .filter(|_| !node.is_error() && !node.is_missing())
             .map(|(body, (name, params))| {
                 let (complexity, nesting) = self.walk_measure(node);
-                let mut parts = self.walk_prefix(node);
+                let prefix = self.walk_prefix(node);
+                let traits = self.walk_traits(node, &name, &prefix);
+                let mut parts = prefix;
                 parts.push(name);
                 Function {
                     name: format!("{}({})", parts.join(bank::SEPARATOR), self.walk_parameters(params)),
@@ -179,7 +256,7 @@ impl<'t> Walk<'t> {
                     end: Self::line(body.end_position().row),
                     complexity,
                     nesting,
-                    ..Default::default()
+                    traits,
                 }
             });
         let found = function.is_some();
