@@ -15,7 +15,7 @@ sources -> adapter (one per entity kind) -> domain engine (model, rules, view) -
 | Engine | `crates/engine` (`egraph-engine`) | The generic mechanism every domain runs through: one sorted walk of the tree, parallel read and parse, one emit. |
 | Domain | `crates/domains/<domain>` | One crate per domain. Implements the trait `Domain` in its own `engine.rs`. |
 | Adapter | `crates/domains/<domain>/src/adapters/<entity>.rs` | Reads one kind of entity (for code, a language) into the domain's facts. |
-| Core | `crates/core` | Every graph algorithm: validation, cycles (Tarjan), layers, trunk, branches, totals, projection. A domain never runs its own copy. |
+| Core | `crates/core` | Every graph algorithm: validation, cycles (Tarjan), `algo` (`Digraph`, `Components`, transitive reach), layers, trunk, branches, totals, projection. A domain never runs its own copy. |
 
 Placement rule: an algorithm that needs only nodes and edges belongs to the core; a rule that needs a word of the
 domain belongs to the domain.
@@ -46,7 +46,7 @@ table and the gates that hold them) is [11-DOMAINS](11-DOMAINS.md); this table i
 | `facts/` | One file per `Extra` variant: the types the facts layer owns and adapters return (`facts/rust.rs`, `facts/java.rs`, `facts/cpp.rs`). |
 | `adapters/` | One file per entity kind, all behind one trait, all returning the same facts. A kind large enough to split is a file beside a folder of its concerns (`rust.rs` + `rust/`: parse, scope, cfg). Adapters import only `facts`, `bank` and `adapters`. |
 | `model` | Facts grouped into the domain's containers, units and elements; relations resolved. |
-| `rules/` | The domain's signals (not built yet for code). |
+| `rules` + `rules/` | The domain's signals: one file per rule family, each a `Rule` over the model; thresholds, titles and patterns in `bank/rules.rs`. Rules import only `model`, `facts`, `bank` and the core's algorithms. |
 | `view` | The domain's view: roles, ordering relation, metrics, theme. |
 | `bank` | What every entity kind shares: globs, markers, depth, labels, metric keys. |
 | `bank/` | One file per entity kind with the literals of its own: manifests, grammar node kinds, cfg tables (`bank/go.rs`, `bank/java.rs`…), re-exported at `bank::<kind>`. |
@@ -118,16 +118,41 @@ One adapter file, one row in `LANGUAGES`, its dependency lines (the parser is ba
 | Tier | Command | What it proves |
 | --- | --- | --- |
 | Unit | `cargo test -p egraph-code` | Each rule of each adapter on inline sources and small trees. |
-| Real repositories | `make fetch`, then `make parity` | Each adapter on its downloaded repository against Archify's graph of it (modules = 1, files = 1, functions ≥ 0.99, imports ≥ 0.98, Jaccard); C and C++, which have no Archify graph, by integrity floors. A missing checkout fails. |
+| Real repositories | `make fetch`, then `make parity` | Each adapter on its downloaded repository against Archify's graph of it (modules = 1, files = 1, functions ≥ 0.99, imports ≥ 0.98, signals = 1 by `id|kind|severity|title` and the nodes each id names, Jaccard); C and C++, which have no Archify graph, by integrity floors. A missing checkout fails. |
 | Regression | `make repos` | Archify rerun at its pin, our scan beside it: parity and the tenfold time bar. |
 | Integration | `make integration` | Scan, project and draw each repository marked `engine` in the viewer, and project its graph in the wasm core. |
 
 Checkouts live in `tests/resources/repos/` (git-ignored), pinned by commit in `tests/integration/repos.json` and
 downloaded by `tools/repos/fetch.mjs`, their one owner.
 
+### Rules
+
+Signals follow Archify's evaluate step id for id: `COUP-` (coupling) or `COMP-` plus 12 hex of sha256 over the JSON of `[code, identity]`
+(a repeat appends `#2`, `#3`… before hashing), kind = the code, message = the Atlas title; output sorted by code, then
+subject. Thresholds live in `bank/rules.rs`.
+
+| Code | Id | Fires when | Default severity |
+| --- | --- | --- | --- |
+| `import-cycle` | `COUP` | A strongly connected set of files (size > 1) | Language policy below |
+| `cycle` | `COUP` | A strongly connected set of modules | Language policy below |
+| `hub` | `COUP` | A module with fan-in ≥ 5 and fan-out ≥ 5 | warning |
+| `concentration` | `COUP` | Reach share ≥ 0.5 or size share ≥ 0.4, with ≥ 6 modules; or a file ≥ 1500 lines | warning; info for a kernel (reached only, fan-out 0) |
+| `internal-leak` | `COUP` | An import into a module with ≥ 3 files that bypasses its entry file (`index.*`, `__init__.py`); vendored paths skipped | info |
+| `complexity` | `COMP` | A function with complexity ≥ 15 and nesting ≥ 5 | info; warning at 25 and 6 |
+
+Cycle grading by dialect: Python, Script and Go grade by eager edges (a cycle that survives the eager edges is an
+error, one broken by lazy, conditional or type-only imports a warning, eager sub-cycles inside it are emitted beside
+it); Java files warning, modules error; Rust and C/C++ warn or inform without grading; Java and C/C++ skip
+`internal-leak`. Import flags (lazy, conditional, type-only, kind, implicit) are typed fields of the facts.
+
+Gaps against Archify: self-loop cycles are not emitted (the model drops self edges); an internal-leak signal lists its
+edges as unique sorted pairs where Archify keeps one per import; optional-chain conditional requires and `tsconfig`
+`verbatimModuleSyntax` are not read; Python dynamic imports are detected syntactically (`__import__`,
+`import_module` with a literal); a scan mixing languages picks the cycle policy by the first file's dialect.
+
 ## Not built yet
 
-- Rules (`rules/`): Archify's six finding codes as signals; cycles and hubs as generic core rules.
+- Rules not ported: `architecture/boundary`, `duplicate-block`, and the partial-init candidate message for Python symbols.
 - Nested containers: the directory tree under each module, so the cut and the fold work on code.
 - Annotators: classifiers injected into the engine, run in parallel while it walks, using the core's algorithms.
 - Other domains (documents, ontologies, episodic memory) and drivers (`08-FUTURE-ENGINES.md`).

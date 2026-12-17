@@ -14,7 +14,7 @@ test('equal graphs agree fully, whatever ids they use', () => {
   const theirs = graph([['f', 1]]);
   const ours = structuredClone(theirs);
   ours.nodes.at(-1).id = 'function:other';
-  expect(parity(ours, theirs)).toEqual({ score: { modules: 1, files: 1, functions: 1, imports: 1 }, ok: true });
+  expect(parity(ours, theirs)).toEqual({ score: { modules: 1, files: 1, functions: 1, imports: 1, signals: 1, signalNodes: 1 }, ok: true });
 });
 
 test('a different measure is a different function, and a missing edge breaks its bar', () => {
@@ -22,4 +22,20 @@ test('a different measure is a different function, and a missing edge breaks its
   expect(got.score.functions).toBe(0);
   expect(got.score.imports).toBe(0);
   expect(got.ok).toBe(false);
+});
+
+const signed = (named) => ({
+  ...graph([['f', 1]]),
+  signals: [{ id: 'COMP-1', kind: 'complexity/function', severity: 'info', message: 'f()', nodes: [named], edges: [] }],
+});
+
+test('a signal is held to its id and to the nodes it names, by stable key', () => {
+  const same = parity(signed('function:0'), signed('function:0'));
+  expect(same.ok).toBe(true);
+  const other = signed('file:a.py');
+  expect(parity(other, signed('function:0')).score.signalNodes).toBe(0);
+  expect(parity(other, signed('function:0')).ok).toBe(false);
+  const lost = parity(graph([['f', 1]]), signed('function:0'));
+  expect(lost.score.signals).toBe(0);
+  expect(lost.ok).toBe(false);
 });
