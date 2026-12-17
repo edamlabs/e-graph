@@ -34,3 +34,6 @@ node_modules/
 /renderer/demo/data/
 /test-results/
 /playwright-report/
+
+# Pinned checkouts of the repository registry (make fetch)
+/tests/resources/repos/

@@ -9,7 +9,8 @@
     "type": "dependency-layers",
     "relations": [
       "imports"
-    ]
+    ],
+    "tiebreak": "label"
   },
   "metrics": {
     "unitSize": "loc",

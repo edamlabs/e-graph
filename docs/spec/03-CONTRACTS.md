@@ -69,6 +69,7 @@ Rules:
 - Containment constraints by role: a container's parent is another container or nothing; a unit's parent is a container; an element's parent is a unit.
 - `strategy.type` is `dependency-layers` or `containment`. The first requires `relations`: the edge labels that order.
 - `strategy.emitCycleSignals` (optional, false by default): if true, the core adds one signal per cycle it finds.
+- `strategy.tiebreak` (optional): the key in a container's `props` whose text breaks branch-growth ties by alphabet. Without it, or on a container lacking that prop, the container's `name` is used.
 - `metrics` names which node metric gives the unit size, the element size and the order of elements within their unit. If a node lacks a metric, it is 0.
 - `limits` is optional. Without limits there is no cut: everything is visible.
 - `theme` is copied by the core into the projection without interpretation.

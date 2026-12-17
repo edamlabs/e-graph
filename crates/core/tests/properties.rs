@@ -19,6 +19,7 @@ fn view() -> View {
         schema: "view/0.1".into(),
         roles: [("C".to_owned(), Role::Container), ("U".to_owned(), Role::Unit)].into(),
         strategy: view::Strategy::DependencyLayers {
+            tiebreak: None,
             relations: vec!["r".into()],
             emit_cycle_signals: false,
         },

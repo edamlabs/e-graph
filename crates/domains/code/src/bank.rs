@@ -55,6 +55,9 @@ pub const MODULE: &str = "Module";
 pub const FILE: &str = "File";
 pub const FUNCTION: &str = "Function";
 
+/// The module prop holding its short label: Archify breaks growth ties by it.
+pub const LABEL: &str = "label";
+
 /// The ordering relation.
 pub const IMPORTS: &str = "imports";
 

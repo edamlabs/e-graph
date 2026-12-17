@@ -63,6 +63,9 @@ check: lint test deny law ## the full gate, as CI runs it
 synth: ## a deep synthetic code base for the demo and the integration tests (renderer/demo/data/synth, git-ignored)
 	@node tools/synth/synth.mjs renderer/demo/data/synth --containers=3000 --units=60000 --elements=120000 --edges=120000 --signals=200 --levels=7 --roots=5 --back=0.0005
 
+fetch: ## download the pinned repositories of the registry into tests/resources/repos (git-ignored)
+	@node tools/repos/fetch.mjs $(ARGS)
+
 repos: ## regression over the real repositories of tests/integration/repos.json: reanalyse, compare, time (report in .ergon/reports/repos)
 	@cargo build -q --release --locked -p egraph-cli
 	@node tools/repos/regress.mjs $(ARGS)

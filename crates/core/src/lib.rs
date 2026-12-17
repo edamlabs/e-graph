@@ -41,9 +41,11 @@ pub fn validate(graph: &Graph, view: &View) -> Result<(), Error> {
 pub fn project(graph: &Graph, view: &View, cut: &Cut) -> Result<Projection, Error> {
     let tree = Tree::build(graph, view)?;
     let fold = Fold::build(graph, view, &tree, cut)?;
-    let relations = match &view.strategy {
-        view::Strategy::DependencyLayers { relations, .. } => Some(relations.as_slice()),
-        view::Strategy::Containment => None,
+    let (relations, tiebreak) = match &view.strategy {
+        view::Strategy::DependencyLayers {
+            relations, tiebreak, ..
+        } => (Some(relations.as_slice()), tiebreak.as_deref()),
+        view::Strategy::Containment => (None, None),
     };
     let catalog = Catalog::build(graph, view, &tree, &fold, relations.is_none());
     let lift = Lift::build(graph, &tree, &catalog, relations);
@@ -52,7 +54,12 @@ pub fn project(graph: &Graph, view: &View, cut: &Cut) -> Result<Projection, Erro
         names: catalog
             .containers
             .iter()
-            .map(|&c| graph.nodes[c].name.as_str())
+            .map(|&c| {
+                let node = &graph.nodes[c];
+                tiebreak
+                    .and_then(|key| node.props.as_ref()?.get(key)?.as_str())
+                    .unwrap_or(node.name.as_str())
+            })
             .collect(),
         sizes: catalog.containers.iter().map(|&c| census.size(c)).collect(),
         edges: &lift.edges,

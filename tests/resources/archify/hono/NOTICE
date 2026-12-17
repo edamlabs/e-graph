@@ -1,0 +1,4 @@
+Test data: Archify's analysis (https://github.com/tt-a1i/archify @ 694919b8b402137380e97b4f65f0f9ae244cf622,
+code-analysis prepare --language ts, experiments/atlas-3d/build-data.mjs) of honojs/hono at
+aa9467bcdbb4fc82e2b94c12d6d7cf2692c432d6 (MIT). Names, sizes, imports and findings only, no source text.
+See THIRD_PARTY_NOTICES.md.

@@ -41,6 +41,9 @@ pub enum Strategy {
         relations: Vec<String>,
         #[serde(default)]
         emit_cycle_signals: bool,
+        /// The prop whose text breaks growth ties by alphabet; the node's name when absent.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tiebreak: Option<String>,
     },
     Containment,
 }

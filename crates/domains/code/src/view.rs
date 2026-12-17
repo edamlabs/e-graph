@@ -21,6 +21,7 @@ pub fn of() -> View {
         strategy: Strategy::DependencyLayers {
             relations: vec![bank::IMPORTS.to_owned()],
             emit_cycle_signals: false,
+            tiebreak: Some(bank::LABEL.to_owned()),
         },
         metrics: Metrics {
             unit_size: Some(bank::LOC.to_owned()),

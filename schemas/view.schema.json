@@ -46,6 +46,10 @@
             },
             "emitCycleSignals": {
               "type": "boolean"
+            },
+            "tiebreak": {
+              "type": "string",
+              "minLength": 1
             }
           }
         },

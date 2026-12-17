@@ -184,7 +184,7 @@ impl<'h> Model<'h> {
                 name: name.to_owned(),
                 parent: None,
                 metrics: BTreeMap::new(),
-                props: Some(json!({ "label": label })),
+                props: Some(json!({ bank::LABEL: label })),
                 source: None,
             }
         })

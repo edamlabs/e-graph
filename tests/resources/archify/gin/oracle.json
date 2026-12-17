@@ -1,0 +1,158 @@
+{
+  "dataset": "gin",
+  "counts": {
+    "modules": 7,
+    "files": 53,
+    "edges": 112,
+    "functions": 528,
+    "findings": 16
+  },
+  "modules": [
+    {
+      "id": "github-com-gin-gonic-gin",
+      "label": "gin",
+      "path": "github.com/gin-gonic/gin"
+    },
+    {
+      "id": "github-com-gin-gonic-gin-binding",
+      "label": "binding",
+      "path": "github.com/gin-gonic/gin/binding"
+    },
+    {
+      "id": "github-com-gin-gonic-gin-codec-json",
+      "label": "json",
+      "path": "github.com/gin-gonic/gin/codec/json"
+    },
+    {
+      "id": "github-com-gin-gonic-gin-gins",
+      "label": "ginS",
+      "path": "github.com/gin-gonic/gin/ginS"
+    },
+    {
+      "id": "github-com-gin-gonic-gin-internal-bytesconv",
+      "label": "bytesconv",
+      "path": "github.com/gin-gonic/gin/internal/bytesconv"
+    },
+    {
+      "id": "github-com-gin-gonic-gin-internal-fs",
+      "label": "fs",
+      "path": "github.com/gin-gonic/gin/internal/fs"
+    },
+    {
+      "id": "github-com-gin-gonic-gin-render",
+      "label": "render",
+      "path": "github.com/gin-gonic/gin/render"
+    }
+  ],
+  "trunk": 2,
+  "parent": [
+    1,
+    2,
+    -1,
+    0,
+    -1,
+    -1,
+    2
+  ],
+  "rootOf": [
+    2,
+    2,
+    2,
+    2,
+    4,
+    5,
+    2
+  ],
+  "rank": [
+    2,
+    1,
+    0,
+    3,
+    0,
+    0,
+    1
+  ],
+  "layer": [
+    2,
+    1,
+    0,
+    3,
+    0,
+    0,
+    1
+  ],
+  "comp": [
+    5,
+    2,
+    1,
+    6,
+    0,
+    3,
+    4
+  ],
+  "inCycle": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+  ],
+  "reach": [
+    1,
+    2,
+    4,
+    0,
+    4,
+    3,
+    2
+  ],
+  "order": [
+    2,
+    1,
+    0,
+    3,
+    6,
+    4,
+    5
+  ],
+  "insideDeps": 0,
+  "threads": [
+    {
+      "from": 0,
+      "to": 4,
+      "weight": 4
+    },
+    {
+      "from": 0,
+      "to": 6,
+      "weight": 28
+    },
+    {
+      "from": 0,
+      "to": 2,
+      "weight": 2
+    },
+    {
+      "from": 0,
+      "to": 5,
+      "weight": 1
+    },
+    {
+      "from": 1,
+      "to": 4,
+      "weight": 2
+    },
+    {
+      "from": 6,
+      "to": 5,
+      "weight": 1
+    },
+    {
+      "from": 6,
+      "to": 4,
+      "weight": 2
+    }
+  ]
+}

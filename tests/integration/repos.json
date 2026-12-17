@@ -1,5 +1,9 @@
 {
-  "analyser": { "name": "archify", "url": "https://github.com/tt-a1i/archify", "commit": "694919b8b402137380e97b4f65f0f9ae244cf622" },
+  "analyser": {
+    "name": "archify",
+    "url": "https://github.com/tt-a1i/archify",
+    "commit": "694919b8b402137380e97b4f65f0f9ae244cf622"
+  },
   "repos": [
     {
       "name": "django",
@@ -17,7 +21,7 @@
       "commit": "a7edd81252e616ee69b358e2e9252fec97c0e3c4",
       "language": "rust",
       "licence": "MIT",
-      "label": "e-law · Rust",
+      "label": "e-law \u00b7 Rust",
       "regenerate": true
     },
     {
@@ -47,6 +51,56 @@
       "licence": "private",
       "regenerate": false,
       "note": "findr/aivo-agents feat/mcp, private: the dataset is the record"
+    },
+    {
+      "name": "gin",
+      "url": "https://github.com/gin-gonic/gin",
+      "commit": "c46982bef4e631cd6e8af239a581325625c73dcc",
+      "language": "go",
+      "licence": "MIT",
+      "label": "gin \u00b7 Go",
+      "regenerate": true
+    },
+    {
+      "name": "gson",
+      "url": "https://github.com/google/gson",
+      "commit": "e44a74aa314719656369f5f6773fe0d358f8a8cd",
+      "language": "java",
+      "licence": "Apache-2.0",
+      "label": "gson \u00b7 Java",
+      "regenerate": true
+    },
+    {
+      "name": "hono",
+      "url": "https://github.com/honojs/hono",
+      "commit": "aa9467bcdbb4fc82e2b94c12d6d7cf2692c432d6",
+      "language": "ts",
+      "licence": "MIT",
+      "label": "hono \u00b7 TypeScript",
+      "regenerate": true
+    },
+    {
+      "name": "redis",
+      "url": "https://github.com/redis/redis",
+      "commit": "73407d8d862f3b2f62b545df558e9c13abf05523",
+      "scope": "src",
+      "language": "c",
+      "licence": "RSALv2 / SSPLv1 / AGPL-3.0",
+      "label": "redis \u00b7 C",
+      "regenerate": false,
+      "dataset": false,
+      "note": "no Archify dataset: its C/C++ extractor needs a compilation database; scanned by our engine only"
+    },
+    {
+      "name": "json",
+      "url": "https://github.com/nlohmann/json",
+      "commit": "46e8cf9927399d9c6d3c17b2cc8eccf490fe29c4",
+      "language": "cpp",
+      "licence": "MIT",
+      "label": "nlohmann/json \u00b7 C++",
+      "regenerate": false,
+      "dataset": false,
+      "note": "no Archify dataset: its C/C++ extractor needs a compilation database; scanned by our engine only"
     }
   ]
 }

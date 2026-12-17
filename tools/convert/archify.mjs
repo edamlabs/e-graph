@@ -67,7 +67,7 @@ export const graph = (key, A) => ({
 export const VIEW = Object.freeze({
   schema: 'view/0.1',
   roles: { Module: 'container', File: 'unit', Function: 'element' },
-  strategy: { type: 'dependency-layers', relations: ['imports'] },
+  strategy: { type: 'dependency-layers', relations: ['imports'], tiebreak: 'label' },
   metrics: { unitSize: 'loc', elementSize: 'complexity', elementOrder: 'order' },
   theme: { name: 'blossom' },
 });
