@@ -68,9 +68,10 @@ fn sets(graph: &Graph) -> [BTreeSet<String>; 4] {
     ]
 }
 
-/// Scan `repo` (under `scope`) reading `language`, validate, and hold each set to its bar against Archify's graph.
+/// Scan `repo` (under `scope`) reading `language` (its extensions, comma-separated), validate, and hold each set to its bar against Archify's graph.
 fn parity(repo: &str, scope: &str, language: &str) {
-    let emit = egraph_engine::run(&Code::of(&[language.to_owned()]), &checkout(repo).join(scope)).unwrap();
+    let extensions: Vec<String> = language.split(',').map(str::to_owned).collect();
+    let emit = egraph_engine::run(&Code::of(&extensions), &checkout(repo).join(scope)).unwrap();
     egraph_core::validate(&emit.graph, &emit.view).unwrap();
     let theirs: Graph = serde_json::from_str(
         &fs::read_to_string(home().join("tests/resources/archify").join(repo).join("graph.json")).unwrap(),
@@ -114,4 +115,10 @@ fn go_gin() {
 #[ignore = "needs the pinned checkout: make fetch, then make parity"]
 fn rust_e_law() {
     parity("e-law", "", "rs");
+}
+
+#[test]
+#[ignore = "needs the pinned checkout: make fetch, then make parity"]
+fn typescript_hono() {
+    parity("hono", "", "js,mjs,cjs,jsx,ts,mts,cts,tsx");
 }

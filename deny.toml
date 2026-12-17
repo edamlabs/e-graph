@@ -19,6 +19,7 @@ deny = [
     { crate = "ruff_python_parser", wrappers = ["egraph-code"] },
     { crate = "tree-sitter", wrappers = ["egraph-code"] },
     { crate = "tree-sitter-go", wrappers = ["egraph-code"] },
+    { crate = "oxc_parser", wrappers = ["egraph-code"] },
 ]
 
 ##### SOURCES #####

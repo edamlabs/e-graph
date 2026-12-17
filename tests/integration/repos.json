@@ -80,7 +80,9 @@
       "language": "ts",
       "licence": "MIT",
       "label": "hono \u00b7 TypeScript",
-      "regenerate": true
+      "regenerate": true,
+      "engine": true,
+      "extensions": "js,mjs,cjs,jsx,ts,mts,cts,tsx"
     },
     {
       "name": "redis",
