@@ -242,18 +242,6 @@ impl<'a> Constraint<'a> {
 }
 
 impl Go {
-    /// Lines as Archify counts them: `\n`, `\r\n` or `\r` ends one; a trailing terminator adds none.
-    fn parse_loc(text: &str) -> u32 {
-        let bytes = text.as_bytes();
-        let breaks = bytes
-            .iter()
-            .enumerate()
-            .filter(|&(i, &b)| b == b'\n' || (b == b'\r' && bytes.get(i + 1) != Some(&b'\n')))
-            .count();
-        let trailing = usize::from(matches!(bytes.last(), Some(b'\n' | b'\r')));
-        u32::try_from((breaks + 1 - trailing) * usize::from(!bytes.is_empty())).unwrap_or(u32::MAX)
-    }
-
     /// The `module` directive of a `go.mod`.
     fn scope_module(manifest: &str) -> Option<String> {
         manifest.lines().find_map(|line| {
@@ -333,7 +321,7 @@ impl Language for Go {
 
     fn parse(&self, source: &Source) -> Facts {
         let facts = Facts {
-            loc: Self::parse_loc(&source.text),
+            loc: Facts::loc_of(&source.text),
             ..Facts::default()
         };
         let mut parser = Parser::new();

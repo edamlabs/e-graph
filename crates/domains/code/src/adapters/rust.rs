@@ -502,18 +502,6 @@ impl Walk {
 }
 
 impl Rust {
-    /// Lines as Archify counts them: split on `\r\n`, `\n` or `\r`, a closing terminator adds none.
-    fn parse_loc(text: &str) -> u32 {
-        let bytes = text.as_bytes();
-        let breaks = bytes
-            .iter()
-            .enumerate()
-            .filter(|&(at, &byte)| byte == b'\n' || (byte == b'\r' && bytes.get(at + 1) != Some(&b'\n')))
-            .count();
-        let open = usize::from(!text.is_empty() && !text.ends_with(['\n', '\r']));
-        u32::try_from(breaks + open).unwrap_or(u32::MAX)
-    }
-
     /// The module path a file has in its crate, by where it lies: `src/a/mod.rs` and `src/a.rs` are `a`.
     /// Exact for the layouts Cargo discovers; a `#[path]` module is named as if it were found by its place.
     fn parse_modpath(path: &str) -> Vec<String> {
@@ -551,7 +539,7 @@ impl Language for Rust {
             modpath: Self::parse_modpath(&source.path),
             chain: Vec::new(),
             facts: Facts {
-                loc: Self::parse_loc(&source.text),
+                loc: Facts::loc_of(&source.text),
                 ..Facts::default()
             },
         };

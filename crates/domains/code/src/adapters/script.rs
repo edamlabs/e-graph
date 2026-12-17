@@ -587,18 +587,6 @@ struct Project<'a> {
 }
 
 impl Script {
-    /// Lines as Archify counts them: terminators split, a final one adds none, the empty text has none.
-    fn parse_loc(text: &str) -> u32 {
-        let bytes = text.as_bytes();
-        let breaks = bytes
-            .iter()
-            .enumerate()
-            .filter(|&(i, &b)| b == b'\n' || (b == b'\r' && bytes.get(i + 1) != Some(&b'\n')))
-            .count();
-        let trailing = usize::from(text.ends_with(['\n', '\r']));
-        u32::try_from((breaks + 1 - trailing) * usize::from(!text.is_empty())).unwrap_or(u32::MAX)
-    }
-
     /// A number as JavaScript prints it, as far as a literal key needs.
     fn parse_number(value: f64) -> String {
         value.to_string()
@@ -797,7 +785,7 @@ impl Language for Script {
             text: &source.text,
             lines: &lines,
             facts: Facts {
-                loc: Self::parse_loc(&source.text),
+                loc: Facts::loc_of(&source.text),
                 ..Facts::default()
             },
             prefix: String::new(),

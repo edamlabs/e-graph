@@ -37,3 +37,18 @@ pub struct Facts {
     /// (a package, a type, an item path); empty where the path alone locates it.
     pub declares: Vec<String>,
 }
+
+impl Facts {
+    /// Lines as Archify counts them: `\n`, `\r\n` or `\r` ends one; a trailing terminator adds none; empty is 0.
+    #[must_use]
+    pub fn loc_of(text: &str) -> u32 {
+        let bytes = text.as_bytes();
+        let breaks = bytes
+            .iter()
+            .enumerate()
+            .filter(|&(at, &byte)| byte == b'\n' || (byte == b'\r' && bytes.get(at + 1) != Some(&b'\n')))
+            .count();
+        let trailing = usize::from(text.ends_with(['\n', '\r']));
+        u32::try_from((breaks + 1 - trailing) * usize::from(!text.is_empty())).unwrap_or(u32::MAX)
+    }
+}
