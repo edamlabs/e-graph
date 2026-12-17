@@ -12,7 +12,7 @@ SHELL := bash
 MAKEFLAGS += --no-print-directory
 
 ##### TARGETS #####
-.PHONY: help install wasm synth fmt lint test integration fetch parity repos acceptance oracle convert project bench deny law check build run clean
+.PHONY: help install wasm synth fmt lint test integration fetch parity repos boundaries acceptance oracle convert project bench deny law check build run clean
 
 help:
 	@printf "$(BOLD)$(CYAN)e-graph$(RESET) $(GRAY)· cargo · clippy · cargo-deny · e-law · node · vitest · prek$(RESET)\n\n"
@@ -73,9 +73,14 @@ repos: ## regression over the real repositories of tests/integration/repos.json:
 	@cargo build -q --release --locked -p egraph-cli
 	@node tools/repos/regress.mjs $(ARGS)
 
+boundaries: ## the boundary rule against Archify's on every repository with a config in tools/repos/boundaries (make fetch first)
+	@cargo build -q --release --locked -p egraph-cli
+	@node tools/repos/boundaries.mjs $(ARGS)
+
 acceptance: fetch ## end to end on every registry repository: adapters at parity (signals included), Archify rerun beside our scan (≥10× faster), the viewer drawing our documents, the annotator door (probes, jobs, overhead)
 	@$(MAKE) --no-print-directory parity
 	@$(MAKE) --no-print-directory repos
+	@$(MAKE) --no-print-directory boundaries
 	@$(MAKE) --no-print-directory integration ARGS="engine.spec.mjs annotators.spec.mjs"
 	@cargo test -q --release --locked -p egraph-code --test annotators -- --ignored --nocapture --test-threads=1
 

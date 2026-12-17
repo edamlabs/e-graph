@@ -45,17 +45,30 @@ Function traits: `kind`, `owner`, `visibility`, `async`, `test`, `entry`, `decor
 
 | Trait | Python | TypeScript · JavaScript | Rust | Go | Java | C | C++ |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `kind` | `method` in a class body, `nested` in a function, else `function` | `method` in a class body; `nested` in a function; else `function` | `method` in an `impl` or `trait`; `nested` in a fn body; else `function` | `method` with a receiver; else `function` | `method` (constructors included) | `function` | `method` in a class body or defined `A::f`; else `function` |
+| `kind` | `method` in a class body, `nested` in a function, else `function` | `method` in a class body; `nested` in a function; else `function` | `method` in an `impl` or `trait`; else `function` (nested fns are not emitted) | `method` with a receiver; else `function` | `method` (constructors included) | `function` | `method` in a class body or defined `A::f`; else `function` |
 | `owner` | the class | the class | the `impl` self type or the trait | the receiver type, `*` dropped | the innermost type | — | the class |
 | `visibility` | `__x__` public, `_x` private, else public | class member: `private`/`#x` private, `protected` internal, else public; file level: exported public, else private | `pub` public; `pub(crate\|super\|in …)` internal; none private; trait items and trait impls public | upper-case first letter public, else internal | `public` public; `protected` and package-private internal; `private` private; interface members public | `static` private, else public | free: `static` or anonymous namespace private, else public; in-class: the access in effect (`class` private, `struct` public), `protected` internal; `A::f` out of class: absent |
 | `async` | `async def` | `async` | `async fn` | — | — | — | — |
 | `test` | name `test*` at module level or in a class named `Test*` | — | an attribute whose last segment is `test` | `Test*`, `Benchmark*`, `Fuzz*`, `Example*` in a `_test.go` file | an annotation `Test`, `ParameterizedTest`, `RepeatedTest`, `TestFactory` | — | — |
-| `entry` | — (the file: `if __name__ == "__main__"`) | — | a file-level `fn main` | `func main` in `package main` | `public static void main(String[])` | `main` | free `main` |
+| `entry` | — (the file: `if __name__ == "__main__"`) | — | a file-level `fn main` | `func main` in `package main` | `public static main(String[] \| String...)` | `main` | free `main` |
 | `decorators` | `@x.y(…)` → `x.y` | `@X(…)` → `X` | outer attributes by path, `doc` left out | — | annotations as written, `@` dropped | — | — |
 | `language` | `python` | `typescript` (`ts`, `tsx`, `mts`, `cts`), else `javascript` | `rust` | `go` | `java` | `c` | `cpp` |
 
-Test and generated files stay out of the graph (Archify's selection), so `test` mostly marks tests that live beside
-the code: Rust's `#[cfg(test)]` modules, Java tests under a source root.
+Test and generated files stay out of the graph (Archify's selection), so `test` marks only tests that live beside
+the code and that selection keeps: Java tests under a source root, Python `test*` in a library module, a Rust
+`#[tokio::test]` outside `cfg(test)`. Rust's plain `#[test]` functions and `#[cfg(test)]` modules never reach the
+graph.
+
+Edges, as the adapters settle them:
+
+- TypeScript · JavaScript: object-literal methods are `function`, `private`, even when the object is exported;
+  CommonJS exports are `private`; class decorators are not carried down to the methods.
+- Rust: a decorator is the attribute's path joined by `::` (`tokio::test`).
+- Java: instance initializers and field lambdas are `method` with no `visibility`; `main`'s return type is not
+  checked, and `java.lang.String[]` is not read as `String[]`.
+- Go: interface methods are `function`.
+- C++: `n::f` reads as a `method` owned by `n` even when `n` is a namespace; `main` inside a named namespace is no
+  entry; `friend` definitions are free functions.
 
 Gate: the core's `intrinsics` tests (`crates/core/tests/intrinsics.rs`); each adapter's fixture asserting every
 function's traits.
