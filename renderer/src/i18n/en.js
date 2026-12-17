@@ -56,5 +56,9 @@ export const en = Object.freeze({
   filterAnnotation: 'Annotation',
   annotationAny: 'Any annotation',
   annotationValue: 'value, or blank',
+  content: 'Content',
+  contentCut: '{n} of {all} characters',
+  contentStale: 'The file changed since it was scanned: its text is not shown.',
+  contentMissing: 'The file cannot be read from the door.',
   moreHits: '… and {n} more',
 });

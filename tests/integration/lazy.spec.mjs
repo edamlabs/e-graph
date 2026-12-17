@@ -2,7 +2,7 @@
 // time under a configured parent. Two doors: our own core crate scanned (traits, no annotations), and the annotated
 // contract seen through the plain view (annotations, none preloaded).
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdirSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,12 +12,13 @@ import { state } from './support.mjs';
 const HOME = fileURLToPath(new URL('../../', import.meta.url));
 const CLI = join(HOME, 'target/release/egraph');
 const CONTRACTS = join(HOME, 'tests/resources/contracts');
-const WORK = join(HOME, 'renderer/demo/data/lazy');
+// One directory per worker: each worker runs the describe's hooks, and two of them must not scan into one place.
+const WORK = join(HOME, 'renderer/demo/data/lazy', String(process.pid));
 const doors = [];
 
-/** A live door over `graph` through `view`: its URL once it prints where it listens. Killed by its own handle after all. */
-const serve = async (graph, view) => {
-  const child = spawn(CLI, ['serve', '--graph', graph, '--view', view, '--port', '0'], { stdio: ['ignore', 'pipe', 'inherit'] });
+/** A live door over `graph` through `view` (and reading content from `root`, when given): its URL once it prints where it listens. Killed by its own handle after all. */
+const serve = async (graph, view, root = []) => {
+  const child = spawn(CLI, ['serve', '--graph', graph, '--view', view, '--port', '0', ...(root.length ? ['--root', ...root] : [])], { stdio: ['ignore', 'pipe', 'inherit'] });
   doors.push(child);
   const [line] = await createInterface({ input: child.stdout })[Symbol.asyncIterator]().next().then(({ value }) => [value]);
   return line.replace('listening ', '');
@@ -36,7 +37,9 @@ const projection = (page) => page.evaluate(async () => (await fetch(new URLSearc
 const cell = (page, ns, key, col = 'own') => page.locator(`.egraph-side table[data-ns="${ns}"] tr[data-key="${key}"] td[data-col="${col}"]`);
 const lazy = (page) => page.locator('[data-egraph-lazy]');
 
+const CORE = join(HOME, 'crates/core');
 let coreDoor;
+let rootedDoor;
 let annotatedDoor;
 let deadDoor;
 
@@ -46,8 +49,9 @@ test.describe('intrinsics at once, extrinsics on demand', { tag: '@interaction' 
     mkdirSync(WORK, { recursive: true });
     const scanned = spawnSync(CLI, ['scan', join(HOME, 'crates/core'), '--language', 'rs', '--out', join(WORK, 'core')], { encoding: 'utf8' });
     expect(scanned.status, scanned.stderr).toBe(0);
-    [coreDoor, annotatedDoor, deadDoor] = await Promise.all([
+    [coreDoor, rootedDoor, annotatedDoor, deadDoor] = await Promise.all([
       serve(join(WORK, 'core/graph.json'), join(WORK, 'core/view.json')),
+      serve(join(WORK, 'core/graph.json'), join(WORK, 'core/view.json'), [CORE]),
       serve(join(CONTRACTS, 'annotated/graph.json'), join(CONTRACTS, 'view.json')),
       serve(join(CONTRACTS, 'annotated/graph.json'), join(CONTRACTS, 'view.json')),
     ]);
@@ -124,6 +128,39 @@ test.describe('intrinsics at once, extrinsics on demand', { tag: '@interaction' 
     await page.evaluate((i) => window.egraph.select({ type: 'unit', index: i }), index);
     await expect(cell(page, 'acme.tags', 'labels')).toHaveText('db, core');
     expect(asked).toEqual([expect.stringContaining('node=m-core&depth=subtree')]);
+  });
+
+  test('a selected function shows the text its range names, asked once', async ({ page }) => {
+    const asked = [];
+    page.on('request', (r) => r.url().includes('/content?') && asked.push(r.url()));
+    const { errors } = await through(page, rootedDoor);
+    const p = await projection(page);
+    const index = p.elements.findIndex((e) => e.source?.range?.start !== undefined && e.name === 'validate');
+    expect(index).toBeGreaterThanOrEqual(0);
+    const { uri, range } = p.elements[index].source;
+    const want = readFileSync(join(CORE, uri)).subarray(range.start, range.end).toString('utf8');
+    await page.evaluate((i) => window.egraph.select({ type: 'element', index: i }), index);
+    await expect(page.locator('[data-egraph-content]')).toHaveAttribute('data-egraph-content', 'ready');
+    const block = page.locator('.egraph-side pre.egraph-code');
+    await expect(block).toHaveCount(1);
+    expect(await block.textContent()).toBe(want);
+    await page.evaluate(() => window.egraph.select(null));
+    await page.evaluate((i) => window.egraph.select({ type: 'element', index: i }), index);
+    await expect(block).toHaveText(want);
+    expect(asked).toHaveLength(1);
+    await block.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: join(HOME, '.ergon/reports/acceptance/lazy-content.png') });
+    expect(errors).toEqual([]);
+  });
+
+  test('a door without a root says it has no content and the panel stays whole', async ({ page }) => {
+    await through(page, coreDoor);
+    const p = await projection(page);
+    const index = p.elements.findIndex((e) => e.source?.range?.start !== undefined);
+    await page.evaluate((i) => window.egraph.select({ type: 'element', index: i }), index);
+    await expect(page.locator('[data-egraph-content]')).toHaveAttribute('data-egraph-content', 'failed');
+    await expect(page.locator('.egraph-side pre.egraph-code')).toHaveCount(0);
+    await expect(cell(page, 'code', 'kind')).toHaveCount(1);
   });
 
   test('a door that does not answer leaves the drawing whole and says so', async ({ page }) => {

@@ -92,3 +92,50 @@ test('ids with reserved characters are escaped in the query', async () => {
   await createLazy({ door: DOOR, projection: projection(), fetch }).load('file:a b&c.py').catch(() => {});
   expect(asked[0]).toBe(`${DOOR}/annotations?node=file%3Aa%20b%26c.py&depth=node`);
 });
+
+const TEXT = { uri: 'a.py', start: 0, end: 9, text: 'def g(): 0' };
+
+/** A door that answers `/content` for `g` with its text and for `h` with nothing (no locator), and counts the asks. */
+const texts = () => {
+  const asked = [];
+  const fetch = async (url) => {
+    const node = new URL(url).searchParams.get('node');
+    asked.push(url);
+    return node === 'x'
+      ? { ok: false, status: 404, json: async () => ({ code: 'unknown-node' }) }
+      : { ok: true, status: 200, json: async () => ({ node, content: node === 'g' ? { g: TEXT } : {} }) };
+  };
+  return { asked, fetch };
+};
+
+test('the content of a node is asked once and lands on the item', async () => {
+  const p = projection();
+  const { asked, fetch } = texts();
+  const lazy = createLazy({ door: DOOR, projection: p, fetch });
+  await Promise.all([lazy.content('g'), lazy.content('g')]);
+  await lazy.content('g');
+  expect(asked).toEqual([`${DOOR}/content?node=g&depth=node`]);
+  expect(p.elements[0].content).toEqual(TEXT);
+  expect(lazy.contentLoaded('g')).toBe(true);
+});
+
+test('a node the door has no content for is not asked again', async () => {
+  const p = projection();
+  const { asked, fetch } = texts();
+  const lazy = createLazy({ door: DOOR, projection: p, fetch });
+  await lazy.content('h');
+  await lazy.content('h');
+  expect(asked).toHaveLength(1);
+  expect(p.elements[1].content).toBeUndefined();
+  expect(lazy.contentLoaded('h')).toBe(true);
+});
+
+test('a content refusal rejects and may be asked again, and content is no annotation layer', async () => {
+  const { asked, fetch } = texts();
+  const lazy = createLazy({ door: DOOR, projection: projection(), fetch });
+  await expect(lazy.content('x')).rejects.toThrow('404');
+  await expect(lazy.content('x')).rejects.toThrow('404');
+  expect(asked).toHaveLength(2);
+  expect(lazy.contentLoaded('x')).toBe(false);
+  expect(lazy.loaded('x')).toBe(false);
+});
