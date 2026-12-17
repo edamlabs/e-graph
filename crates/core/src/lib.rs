@@ -4,6 +4,7 @@
 
 pub mod algo;
 pub mod error;
+pub mod hash;
 pub mod lookup;
 pub mod model;
 

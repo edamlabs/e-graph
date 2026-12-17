@@ -8,10 +8,7 @@ use egraph_code::facts::{Callable, Facts, Traits, Visibility};
 use egraph_engine::Source;
 
 fn source(path: &str, text: &str) -> Source {
-    Source {
-        path: path.to_owned(),
-        text: text.to_owned(),
-    }
+    Source::new(path, text)
 }
 
 fn parse(text: &str) -> Facts {

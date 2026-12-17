@@ -6,6 +6,8 @@ pub mod cpp;
 pub mod java;
 pub mod rust;
 
+use std::ops::Range;
+
 /// Where a function is defined: at file level, in a type's body, or inside another function.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Callable {
@@ -55,11 +57,22 @@ pub struct Function {
     pub line: u32,
     /// 1-based line its body ends on.
     pub end: u32,
+    /// Bytes of the file it spans, half-open: what its locator slices out.
+    pub span: Range<u32>,
     /// Cyclomatic complexity.
     pub complexity: u32,
     /// Deepest block nesting.
     pub nesting: u32,
     pub traits: Traits,
+}
+
+impl Function {
+    /// A byte range as a function keeps it; a file past 4 GiB saturates.
+    #[must_use]
+    pub fn span_of(range: Range<usize>) -> Range<u32> {
+        let at = |offset| u32::try_from(offset).unwrap_or(u32::MAX);
+        at(range.start)..at(range.end)
+    }
 }
 
 /// How an import statement reaches its target.

@@ -14,9 +14,11 @@ use crate::adapters::{self, Entry, Kind, Language, Scope, Tree};
 use crate::bank;
 use crate::facts::{Dialect, Facts, Flags, Function};
 use crate::model::directories::Directories;
+use crate::model::locator::Locator;
 use crate::model::traits::Intrinsics;
 
 pub mod directories;
+pub mod locator;
 pub mod traits;
 
 /// The domain's globs, compiled once.
@@ -439,7 +441,7 @@ impl<'h> Model<'h> {
                     ),
                     metrics: model_metrics(&[(bank::LOC, facts.loc)]),
                     props: None,
-                    source: Some(json!({ "uri": source.path })),
+                    source: Some(Locator::file(source)),
                     traits: Intrinsics::file(&source.path, facts),
                 })
             })
@@ -462,7 +464,7 @@ impl<'h> Model<'h> {
                     (bank::LENGTH, function.end.saturating_sub(function.line) + 1),
                 ]),
                 props: None,
-                source: Some(json!({ "uri": source.path, "range": { "line": function.line } })),
+                source: Some(Locator::function(source, function)),
                 traits: Intrinsics::function(function),
             })
     }

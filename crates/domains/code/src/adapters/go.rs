@@ -96,6 +96,7 @@ impl<'t> Collect<'t> {
                     name: owner.map_or_else(|| name.to_owned(), |owner| format!("{owner}.{name}")),
                     line: Self::line(method.start_position()),
                     end: Self::line(method.end_position()),
+                    span: Function::span_of(method.byte_range()),
                     complexity: 1,
                     nesting: 0,
                     traits: Traits {
@@ -202,6 +203,7 @@ impl<'t> Collect<'t> {
             name,
             line: Self::line(node.start_position()),
             end: Self::line(body.end_position()),
+            span: Function::span_of(node.byte_range()),
             complexity: self.measure.complexity,
             nesting: self.measure.nesting,
             traits: self.walk_traits(node),

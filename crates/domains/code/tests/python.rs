@@ -8,10 +8,7 @@ use egraph_code::facts::{Callable, Facts, Flags, Import, Kind, Run, Traits, Visi
 use egraph_engine::Source;
 
 fn parse(text: &str) -> Facts {
-    Python.parse(&Source {
-        path: "m.py".to_owned(),
-        text: text.to_owned(),
-    })
+    Python.parse(&Source::new("m.py", text))
 }
 
 fn measure(text: &str) -> (u32, u32) {
