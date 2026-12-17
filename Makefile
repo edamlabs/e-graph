@@ -12,7 +12,7 @@ SHELL := bash
 MAKEFLAGS += --no-print-directory
 
 ##### TARGETS #####
-.PHONY: help install wasm synth fmt lint test integration repos oracle convert project bench deny law check build run clean
+.PHONY: help install wasm synth fmt lint test integration fetch parity repos oracle convert project bench deny law check build run clean
 
 help:
 	@printf "$(BOLD)$(CYAN)e-graph$(RESET) $(GRAY)· cargo · clippy · cargo-deny · e-law · node · vitest · prek$(RESET)\n\n"
@@ -65,6 +65,9 @@ synth: ## a deep synthetic code base for the demo and the integration tests (ren
 
 fetch: ## download the pinned repositories of the registry into tests/resources/repos (git-ignored)
 	@node tools/repos/fetch.mjs $(ARGS)
+
+parity: ## each language adapter against its downloaded repository and Archify's graph of it (make fetch first)
+	@cargo test -q --release --locked -p egraph-code --test repos -- --ignored $(ARGS)
 
 repos: ## regression over the real repositories of tests/integration/repos.json: reanalyse, compare, time (report in .ergon/reports/repos)
 	@cargo build -q --release --locked -p egraph-cli
