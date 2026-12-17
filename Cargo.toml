@@ -1,7 +1,7 @@
 ##### WORKSPACE #####
 [workspace]
 resolver = "3"
-members = ["crates/cli", "crates/core", "crates/domains/*", "crates/engine", "crates/jobs", "crates/wasm"]
+members = ["crates/cli", "crates/core", "crates/domains/*", "crates/engine", "crates/jobs", "crates/sdk", "crates/wasm"]
 ### Downloaded repositories carry their own manifests; cargo must never take them for members.
 exclude = ["tests/resources/repos"]
 
@@ -22,6 +22,7 @@ axum = { version = "0.8.9", default-features = false, features = ["http1", "json
 clap = { version = "4.6.10", features = ["derive"] }
 fixedbitset = "0.5.9"
 foldhash = "0.2.0"
+futures-util = { version = "0.3.34", default-features = false, features = ["alloc"] }
 globset = "0.4"
 oxc_allocator = "=0.163.0"
 oxc_ast = "=0.163.0"

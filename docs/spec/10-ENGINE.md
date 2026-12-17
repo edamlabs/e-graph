@@ -222,6 +222,29 @@ sixteen, and a shuffled `annotators.toml` give the same bytes; the crash and the
 outlives the scan; a job answers at once, ends `done`, merges, and a cancelled sleeping one leaves nothing alive; the
 viewer's panel shows a probe's roll-up. On django, the empty registry is timed against the plain scan.
 
+### The Rust SDK (`egraph-sdk`)
+
+A typed layer over the trait above. An annotator implements `Declare` (its `Identity`, its `Values` type, and the
+manifest's defaults: mode, stage, reads, languages) and the one scope trait it serves — `SourceAnnotator`,
+`NodeAnnotator`, `PartitionAnnotator`, `GraphAnnotator` — whose `async fn run` takes the scope's view and answers its
+`Values` (one target) or `Targets<Values>` (many). `values!` declares a `Values` type: each field a key, `=> Sum`
+(any `Aggregation`) its roll-up. `Typed::node(annotator)` (and `source`, `partition`, `graph`) is the engine
+`Annotator`: the manifest derived, never written; each call driven on a runtime of its own (`Typed::on(handle, …)`
+for the caller's); every input of a batch in flight at once; a `None` field writes nothing.
+
+```rust
+egraph_sdk::values! { pub struct Size { lines: u64 => Sum, long: bool => Any } }
+impl Declare for Sizer { type Values = Size; fn identity(&self) -> Identity { Identity::new("acme.size", "1", "acme:size@1") } }
+impl NodeAnnotator for Sizer {
+    async fn run(&self, view: NodeView<'_>) -> Result<Option<Size>, Failure> { /* … */ }
+}
+registry.add(Arc::new(Typed::node(Sizer)?))?;
+```
+
+Gate: `crates/sdk/tests/sdk.rs` — a typed annotator writes the same graph bytes as its hand-written twin; every scope
+writes where it targets; a failed run is a record; an input of another scope is refused; sixteen 100 ms calls of one
+batch finish under 300 ms.
+
 ## Tests
 
 | Tier | Command | What it proves |
