@@ -12,7 +12,7 @@ SHELL := bash
 MAKEFLAGS += --no-print-directory
 
 ##### TARGETS #####
-.PHONY: help install wasm synth fmt lint test integration fetch parity repos boundaries acceptance oracle convert project bench deny law check build run clean
+.PHONY: help install wasm synth fmt lint test integration fetch parity repos boundaries acceptance oracle convert project bench deny law check build run clean sdk
 
 help:
 	@printf "$(BOLD)$(CYAN)e-graph$(RESET) $(GRAY)· cargo · clippy · cargo-deny · e-law · node · vitest · prek$(RESET)\n\n"
@@ -51,6 +51,9 @@ bench: ## time `egraph project` in release on a synthetic 10k containers / 200k 
 	@cargo build -q --release --locked -p egraph-cli
 	@echo "egraph project, 10k containers / 200k units: read + parse + core (target < 1 s) + write"
 	@TIMEFORMAT='total, I/O included: %Rs'; time ./target/release/egraph project --graph target/bench/graph.json --view target/bench/view.json --out target/bench/projection.json --timing
+
+sdk: ## the Python SDK: ruff, ty, then its unit and integration tests (builds the release CLI)
+	@cd sdk/python && uv run ruff check src tests && uv run ty check src tests && uv run pytest tests/unit tests/integration $(ARGS)
 
 deny: ## advisories, licenses, bans, sources
 	@cargo deny check
