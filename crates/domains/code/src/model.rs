@@ -159,6 +159,49 @@ impl<'h> Model<'h> {
         })
     }
 
+    /// Every module's label: the fewest trailing `/` segments of its name (a root file's: its file name) that no
+    /// other module shares — Archify's `moduleLabels` (`overlay/atlas.mjs` @ 694919b8), whose labels break the core's
+    /// growth ties.
+    fn of_labels(modules: &mut BTreeMap<String, Module<'h>>) {
+        let paths = modules
+            .values()
+            .map(|module| match module.name.as_str() {
+                "" => module.label.clone(),
+                name => name.to_owned(),
+            })
+            .collect::<Vec<_>>();
+        let tail = |path: &str, cut: Option<usize>| cut.map_or(path, |at| &path[at + 1..]).to_owned();
+        let mut labels: Vec<Option<String>> = vec![None; paths.len()];
+        let mut open = paths
+            .iter()
+            .enumerate()
+            .map(|(i, path)| (i, path.rfind('/')))
+            .collect::<Vec<_>>();
+        while !open.is_empty() {
+            let mut counts: HashMap<String, usize> = HashMap::default();
+            for &(i, cut) in &open {
+                *counts.entry(tail(&paths[i], cut)).or_default() += 1;
+            }
+            open.retain(|&(i, cut)| {
+                let at = tail(&paths[i], cut);
+                let settled = match (counts[&at], cut) {
+                    (1, _) => Some(at),
+                    (_, None) => Some(paths[i].clone()),
+                    _ => None,
+                };
+                labels[i] = settled;
+                labels[i].is_none()
+            });
+            for (i, cut) in &mut open {
+                *cut = cut.filter(|&at| at > 0).and_then(|at| paths[*i][..at].rfind('/'));
+            }
+        }
+        modules
+            .values_mut()
+            .zip(labels)
+            .for_each(|(module, label)| module.label = label.unwrap_or_default());
+    }
+
     /// The model of a harvest under a selection.
     #[must_use]
     pub fn of(harvest: &'h Harvest<Facts>, select: &Select) -> Self {
@@ -201,6 +244,7 @@ impl<'h> Model<'h> {
             });
             module.files.push(entry);
         }
+        Self::of_labels(&mut modules);
         let ordered = modules
             .values()
             .flat_map(|module| module.files.iter().copied())

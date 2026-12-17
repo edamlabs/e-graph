@@ -69,6 +69,21 @@ fn files_group_by_directory_depth_package_boundary_and_root() {
 }
 
 #[test]
+fn module_labels_keep_the_fewest_trailing_segments_no_other_module_shares() {
+    let graph = scan(
+        "labels",
+        &[("a/x/m.py", ""), ("b/x/m.py", ""), ("a/y/m.py", ""), ("top.py", "")],
+    );
+    let labels = graph
+        .nodes
+        .iter()
+        .filter(|n| n.label == "Module")
+        .map(|n| format!("{}={}", n.name, n.props.as_ref().unwrap()["label"].as_str().unwrap()))
+        .collect::<Vec<_>>();
+    assert_eq!(labels, ["a/x=a/x", "a/y=y", "b/x=b/x", "=top.py"]);
+}
+
+#[test]
 fn tests_and_excluded_trees_stay_out_of_the_graph_but_tests_still_resolve() {
     let graph = scan(
         "kinds",

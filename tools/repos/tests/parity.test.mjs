@@ -3,7 +3,7 @@ import { parity } from '../parity.mjs';
 
 const graph = (functions, edges = [['a.py', 'b.py']]) => ({
   nodes: [
-    { id: 'module:m', label: 'Module', name: 'm' },
+    { id: 'module:m', label: 'Module', name: 'm', props: { label: 'm' } },
     ...['a.py', 'b.py'].map((f) => ({ id: `file:${f}`, label: 'File', name: f, parent: 'module:m', metrics: { loc: 3 } })),
     ...functions.map(([name, complexity], i) => ({ id: `function:${i}`, label: 'Function', name, parent: 'file:a.py', metrics: { order: i, complexity, nesting: 0, length: 1 } })),
   ],

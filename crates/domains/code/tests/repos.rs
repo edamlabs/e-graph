@@ -35,7 +35,8 @@ fn metric(node: &Node, key: &str) -> f64 {
     node.metrics.get(key).copied().unwrap_or(0.0)
 }
 
-/// The comparable sets of a graph: modules, files with module and size, functions with measures, import pairs.
+/// The comparable sets of a graph: modules with their label, files with module and size, functions with measures,
+/// import pairs.
 fn sets(graph: &Graph) -> [BTreeSet<String>; 4] {
     let by: HashMap<&str, &Node> = graph.nodes.iter().map(|n| (n.id.as_str(), n)).collect();
     let parent = |n: &Node| by[n.parent.as_deref().unwrap()].name.clone();
@@ -43,9 +44,8 @@ fn sets(graph: &Graph) -> [BTreeSet<String>; 4] {
         graph.nodes.iter().filter(|n| n.label == label).map(key).collect()
     };
     [
-        of("Module", &|n| match n.name.as_str() {
-            "" => n.props.as_ref().unwrap()["label"].as_str().unwrap().to_owned(),
-            name => name.to_owned(),
+        of("Module", &|n| {
+            format!("{}|{}", n.name, n.props.as_ref().unwrap()["label"].as_str().unwrap())
         }),
         of("File", &|n| format!("{}|{}|{}", n.name, parent(n), metric(n, "loc"))),
         of("Function", &|n| {

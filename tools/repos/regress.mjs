@@ -57,7 +57,7 @@ const scan = (repo) => {
   const src = checkout(repo.name, repo.url, repo.commit);
   const out = mkdtempSync(join(tmpdir(), `egraph-scan-${repo.name}-`));
   try {
-    const args = ['scan', repo.scope ? join(src, repo.scope) : src, '--language', repo.language, '--out', out, '--timing'];
+    const args = ['scan', repo.scope ? join(src, repo.scope) : src, '--language', repo.extensions ?? repo.language, '--out', out, '--timing'];
     const ms = Math.min(...Array.from({ length: 3 }, () => Number(spawnSync(CLI, args).stderr.toString().match(/scan\s+([\d.]+)/)[1])));
     return { ms, ...parity(JSON.parse(readFileSync(join(out, 'graph.json'), 'utf8')), JSON.parse(readFileSync(join(ROOT, repo.name, 'graph.json'), 'utf8'))) };
   } finally {

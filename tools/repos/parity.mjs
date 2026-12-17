@@ -5,13 +5,13 @@ const jaccard = (a, b) => {
   return all === 0 ? 1 : both / all;
 };
 
-/** The comparable sets of a graph document: modules, files with their module and size, functions with their measures, import pairs. */
+/** The comparable sets of a graph document: modules with their label, files with their module and size, functions with their measures, import pairs. */
 export const sets = (graph) => {
   const byId = new Map(graph.nodes.map((n) => [n.id, n]));
   const of = (label, key) => new Set(graph.nodes.filter((n) => n.label === label).map(key));
   const m = (n, k) => n.metrics[k];
   return {
-    modules: of('Module', (n) => n.name || n.props.label),
+    modules: of('Module', (n) => `${n.name}|${n.props.label}`),
     files: of('File', (n) => `${n.name}|${byId.get(n.parent).name}|${m(n, 'loc')}`),
     functions: of('Function', (n) => `${byId.get(n.parent).name}|${n.name}|${m(n, 'order')}|${m(n, 'complexity')}|${m(n, 'nesting')}|${m(n, 'length')}`),
     imports: new Set(graph.edges.map((e) => `${byId.get(e.from).name}|${byId.get(e.to).name}`)),
