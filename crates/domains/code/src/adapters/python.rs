@@ -7,6 +7,7 @@ use ruff_python_ast::{BoolOp, Comprehension, ExceptHandler, Expr, MatchCase, Pat
 use ruff_text_size::{Ranged, TextSize};
 
 use crate::adapters::{Entry, Language, Scope, Tree};
+use crate::bank::python as bank;
 use crate::facts::{Facts, Function, Import};
 
 /// The Python language adapter.
@@ -123,7 +124,7 @@ impl<'a> Visitor<'a> for Collect<'_> {
                     nesting: measure.nesting,
                     name: name.clone(),
                 });
-                let outer = std::mem::replace(&mut self.prefix, format!("{name}.<locals>."));
+                let outer = std::mem::replace(&mut self.prefix, format!("{name}.{}.", bank::LOCALS));
                 self.visit_body(&def.body);
                 self.prefix = outer;
             }
@@ -189,7 +190,7 @@ impl Python {
     }
 
     fn resolve_package(dir: &str, tree: &Tree) -> Option<String> {
-        Some(Self::resolve_join(dir, "__init__.py")).filter(|init| tree.files.contains(init))
+        Some(Self::resolve_join(dir, bank::INIT)).filter(|init| tree.files.contains(init))
     }
 
     /// Each part resolved before its children: a regular package confines the search, a module ends it.
@@ -203,7 +204,7 @@ impl Python {
                 let mut portions = Vec::new();
                 let hit = at.dirs.iter().find_map(|parent| {
                     let dir = Self::resolve_join(parent, part);
-                    let module = format!("{dir}.py");
+                    let module = format!("{dir}.{}", bank::EXTENSION);
                     match (Self::resolve_package(&dir, tree), tree.files.contains(&module)) {
                         (Some(init), _) => Some(Target {
                             file: Some(init),
@@ -232,8 +233,10 @@ impl Python {
     /// The directory a relative import starts from, or `None` when it leaves the tree.
     fn resolve_base(import: &Import, from: &str, tree: &Tree) -> Option<String> {
         let dirs = from.split('/').rev().skip(1).collect::<Vec<_>>();
-        let rooted = tree.files.contains("__init__.py");
-        let bare_src = !rooted && dirs.last() == Some(&"src") && !tree.files.contains("src/__init__.py");
+        let rooted = tree.files.contains(bank::INIT);
+        let bare_src = !rooted
+            && dirs.last() == Some(&bank::SRC)
+            && !tree.files.contains(&Self::resolve_join(bank::SRC, bank::INIT));
         let depth = dirs.len() + usize::from(rooted) - usize::from(bare_src);
         let up = import.level as usize - 1;
         (import.level as usize <= depth && up <= dirs.len())
@@ -243,15 +246,14 @@ impl Python {
     /// A namespace package may have portions under both search roots.
     fn resolve_search(base: &str, tree: &Tree) -> Vec<String> {
         let own = || vec![base.to_owned()];
-        let plain =
-            base.is_empty() || tree.files.contains("__init__.py") || Self::resolve_package(base, tree).is_some();
+        let plain = base.is_empty() || tree.files.contains(bank::INIT) || Self::resolve_package(base, tree).is_some();
         let parts = base
-            .strip_prefix("src/")
-            .filter(|_| !tree.files.contains("src/__init__.py"))
+            .strip_prefix(bank::SRC_DIR)
+            .filter(|_| !tree.files.contains(&Self::resolve_join(bank::SRC, bank::INIT)))
             .unwrap_or(base);
-        match (plain, parts.is_empty() || parts == "src") {
+        match (plain, parts.is_empty() || parts == bank::SRC) {
             (true, _) | (_, true) => own(),
-            _ => Self::resolve_dotted(&parts.replace('/', "."), &[String::new(), "src".to_owned()], tree)
+            _ => Self::resolve_dotted(&parts.replace('/', "."), &[String::new(), bank::SRC.to_owned()], tree)
                 .filter(|target| target.file.is_none() && target.dirs.iter().any(|d| d == base))
                 .map_or_else(own, |target| target.dirs),
         }
@@ -267,7 +269,7 @@ impl Python {
             },
         };
         let search = base.as_deref().map_or_else(
-            || vec![String::new(), "src".to_owned()],
+            || vec![String::new(), bank::SRC.to_owned()],
             |b| Self::resolve_search(b, tree),
         );
         let target = match (import.module.is_empty(), &base) {
@@ -289,7 +291,7 @@ impl Python {
         match &target.file {
             None if named => submodules().collect(),
             None => Vec::new(),
-            Some(file) if !file.ends_with("__init__.py") || !named => vec![file.clone()],
+            Some(file) if !file.ends_with(bank::INIT) || !named => vec![file.clone()],
             Some(file) => {
                 let found = submodules().collect::<Vec<_>>();
                 let whole = found.len() < import.names.len() || found.is_empty();
@@ -301,7 +303,7 @@ impl Python {
 
 impl Language for Python {
     fn extensions(&self) -> &'static [&'static str] {
-        &["py"]
+        &[bank::EXTENSION]
     }
 
     fn parse(&self, source: &Source) -> Facts {
@@ -338,7 +340,7 @@ impl Scope for Project<'_> {
         let mut seen = declared.clone();
         for to in &declared {
             for (at, _) in to.match_indices('/') {
-                let init = format!("{}/__init__.py", &to[..at]);
+                let init = format!("{}/{}", &to[..at], bank::INIT);
                 let fresh = !from.starts_with(&to[..=at]) && tree.files.contains(&init) && !seen.contains(&init);
                 fresh.then(|| seen.push(init));
             }
