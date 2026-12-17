@@ -1,0 +1,114 @@
+# Engine and domains (Rust)
+
+The layer `08-FUTURE-ENGINES.md` anticipated, as built. It reads a domain's sources and emits `graph.json` and
+`view.json` for the core. It is written in Rust, not Python: the parsers it relies on are Rust, it must stay at least
+ten times faster than Archify, and it must be able to run in WebAssembly. See `docs/decisions.md`, 2026-12-16.
+
+```
+sources -> adapter (one per entity kind) -> domain engine (model, rules, view) -> graph.json + view.json -> core
+```
+
+## Pieces
+
+| Piece | Where | What it is |
+| --- | --- | --- |
+| Engine | `crates/engine` (`egraph-engine`) | The generic mechanism every domain runs through: one sorted walk of the tree, parallel read and parse, one emit. |
+| Domain | `crates/domains/<domain>` | One crate per domain. Implements the trait `Domain` in its own `engine.rs`. |
+| Adapter | `crates/domains/<domain>/src/adapters/<entity>.rs` | Reads one kind of entity (for code, a language) into the domain's facts. |
+| Core | `crates/core` | Every graph algorithm: validation, cycles (Tarjan), layers, trunk, branches, totals, projection. A domain never runs its own copy. |
+
+Placement rule: an algorithm that needs only nodes and edges belongs to the core; a rule that needs a word of the
+domain belongs to the domain.
+
+## The engine contract
+
+```rust
+pub trait Domain: Sync {
+    type Facts: Send;
+    fn enters(&self, dir: &str) -> bool;          // walk into this directory?
+    fn wants(&self, path: &str) -> Want;          // Parse, Note (keep its text: a manifest) or Skip
+    fn parse(&self, source: &Source) -> Self::Facts;   // pure; runs in parallel
+    fn emit(&self, harvest: Harvest<Self::Facts>) -> Emit;  // the model, then graph + view
+}
+pub fn run<D: Domain>(domain: &D, root: &Path) -> Result<Emit, Error>;
+```
+
+Dispatch is static (`run` is generic over the domain). `.gitignore` is never read; a domain selects by its own globs.
+
+## Domain taxonomy
+
+Every domain has the same modules, by the same names:
+
+| Module | Holds |
+| --- | --- |
+| `facts` | What one adapter returns for one source: the only thing the model reads. |
+| `adapters/` | One file per entity kind, all behind one trait, all returning the same facts. |
+| `model` | Facts grouped into the domain's containers, units and elements; relations resolved. |
+| `rules/` | The domain's signals (not built yet for code). |
+| `view` | The domain's view: roles, ordering relation, metrics, theme. |
+| `bank` | Every literal that means something: globs, markers, labels, metric keys, grammar node kinds. |
+| `engine` | The domain's `impl Domain`. |
+
+## The code domain
+
+Containers are modules, units are files, elements are functions; `imports` orders. Ids: `module:<slug>`,
+`file:<path>`, `function:<index>`.
+
+### The language contract
+
+```rust
+pub trait Language: Sync {
+    fn extensions(&self) -> &'static [&'static str];
+    fn manifests(&self) -> &'static [&'static str];        // files whose text it needs: go.mod, Cargo.toml…
+    fn parse(&self, source: &Source) -> Facts;              // one file, pure
+    fn scope<'a>(&'a self, tree: &'a Tree, files: &'a [&'a Entry]) -> Box<dyn Scope + 'a>;  // once per scan
+}
+pub trait Scope {
+    fn keeps(&self, path: &str) -> bool;                    // the language's own selection (Go build constraints)
+    fn module(&self, path: &str) -> Option<(String, String)>; // its own grouping (crate, package); None = directory rule
+    fn resolve(&self, import: &Import, from: &str) -> Vec<String>;  // files an import lands on
+}
+```
+
+`parse` sees one file. Everything that needs the whole project — a package index, a crate's module tree, a suffix
+index of headers — is built once in `scope`, over the scan's `Tree` (every path, every directory, the text of every
+noted manifest), and never touches the disk.
+
+The model groups files into modules by the language's rule, or else by Archify's directory rule (depth 2, lifted to the
+nearest package marker, a root file as its own module), drops test and generated files, and keeps one edge per pair of
+distinct files joined by at least one resolved import.
+
+### Languages
+
+The parser of each language was chosen by a fenced bench (`.ergon/reports/bench/parsers.md`): a native Rust parser
+where one wins by a notable margin and passes `cargo deny`, tree-sitter otherwise.
+
+| Language | Parser | Parity repository | Against Archify |
+| --- | --- | --- | --- |
+| Python | `ruff_python_parser` 0.0.24 | Django @ 7045038 | 1.000 on modules, files, functions and imports |
+| Go | `tree-sitter-go` 0.25.0 | gin @ c46982b | 1.000 on modules, files, functions and imports |
+
+### Adding a language
+
+One adapter file, one row in `LANGUAGES`, its dependency lines (the parser is banned outside `egraph-code` in
+`deny.toml`), its literals in `bank.rs`, its unit tests, one row in `tests/repos.rs` and one in
+`tests/integration/repos.json`. A language that needs more than that says why, in its commit.
+
+## Tests
+
+| Tier | Command | What it proves |
+| --- | --- | --- |
+| Unit | `cargo test -p egraph-code` | Each rule of each adapter on inline sources and small trees. |
+| Real repositories | `make fetch`, then `make parity` | Each adapter on its downloaded repository against Archify's graph of it (modules = 1, files = 1, functions ≥ 0.99, imports ≥ 0.98, Jaccard); C and C++, which have no Archify graph, by integrity floors. A missing checkout fails. |
+| Regression | `make repos` | Archify rerun at its pin, our scan beside it: parity and the tenfold time bar. |
+| Integration | `make integration` | Scan, project and draw each repository marked `engine` in the viewer, and project its graph in the wasm core. |
+
+Checkouts live in `tests/resources/repos/` (git-ignored), pinned by commit in `tests/integration/repos.json` and
+downloaded by `tools/repos/fetch.mjs`, their one owner.
+
+## Not built yet
+
+- Rules (`rules/`): Archify's six finding codes as signals; cycles and hubs as generic core rules.
+- Nested containers: the directory tree under each module, so the cut and the fold work on code.
+- Annotators: classifiers injected into the engine, run in parallel while it walks, using the core's algorithms.
+- Other domains (documents, ontologies, episodic memory) and drivers (`08-FUTURE-ENGINES.md`).

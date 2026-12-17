@@ -45,6 +45,15 @@ SOFTWARE.
 module, file and function names, sizes, imports and findings, no source text. Django is BSD-3-Clause, Copyright (c)
 Django Software Foundation and individual contributors. Test data only.
 
+## gin, gson, hono
+
+`tests/resources/archify/{gin,gson,hono}/` are Archify's analyses, made the same way, of
+[gin-gonic/gin](https://github.com/gin-gonic/gin) at `c46982bef4e631cd6e8af239a581325625c73dcc` (MIT),
+[google/gson](https://github.com/google/gson) at `e44a74aa314719656369f5f6773fe0d358f8a8cd` (Apache-2.0) and
+[honojs/hono](https://github.com/honojs/hono) at `aa9467bcdbb4fc82e2b94c12d6d7cf2692c432d6` (MIT): names, sizes,
+imports and findings, no source text. Test data only. The source checkouts of every registry repository, including
+redis and nlohmann/json, are downloaded by `make fetch` into a git-ignored directory and never committed.
+
 ## Archify repository notice (Apache-2.0)
 
 The datasets under `tests/resources/archify/archify/` and `tests/resources/archify/langchain-core/` come from

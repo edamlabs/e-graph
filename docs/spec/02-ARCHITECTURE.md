@@ -15,12 +15,12 @@
         +-----------------------^-----------------------+
                                 | graph.json + view.json
         +-----------------------+-----------------------+
-        |  FRAMEWORK (Python, future)                   |   one or more engines per domain
-        |  domains, models, adapters, drivers, rules    |
+        |  ENGINE (Rust)                                |   one crate per domain
+        |  domains, adapters, models, views; rules next |
         +-----------------------------------------------+
 ```
 
-The core and the renderer are built now. The framework does not exist yet: in its place, the test phases use two small converters that produce `graph.json` from fixed data.
+The core and the renderer were built first, against `graph.json` converted from Archify's data. The engine layer now exists for one domain, code (`10-ENGINE.md`); the converters remain as the parity reference.
 
 ## What each piece does
 
@@ -49,7 +49,7 @@ Does not: detect cycles, compute layers, pick the trunk, decide which branch han
 
 | Boundary | Format | Producer | Consumer |
 | --- | --- | --- | --- |
-| Core input | `graph.json` + `view.json` | Test converters now; engines later | Core |
+| Core input | `graph.json` + `view.json` | A domain engine (`egraph scan`); the Archify converter for parity | Core |
 | Core output | `projection.json` | Core | Renderer |
 
 Boundary rules:
@@ -80,11 +80,11 @@ egraph/
   Cargo.toml                 workspace
   crates/
     core/                    egraph-core: model, validation, strategies, projection
-    cli/                     egraph-cli (binary egraph): validate, project
+    cli/                     egraph-cli (binary egraph): validate, project, scan
     wasm/                    egraph-wasm: WebAssembly wrapper
     engine/                  egraph-engine: the generic mechanism a domain runs through (walk, parse, emit)
     domains/<domain>/        one crate per domain: facts, adapters/, model, rules/, view, bank, engine
-      code/                  egraph-code: source code; adapters/python.rs
+      code/                  egraph-code: source code; one adapter per language under adapters/
   renderer/                  JavaScript package @edamlabs/egraph-renderer
     src/
       layout/                3D positions from the projection
@@ -101,6 +101,7 @@ egraph/
     resources/
       contracts/             minimal example of each contract
       archify/<dataset>/     Archify sample data converted to graph.json
+      repos/                 pinned checkouts of the registry repositories (git-ignored; make fetch)
     integration/             Playwright cases; repos.json, the registry of real repositories
   tools/
     oracle/                  Archify's original computation, for comparison
@@ -108,12 +109,13 @@ egraph/
       archify.mjs            converter from Archify data to graph.json
     synth/                   generator of large synthetic graphs
     acceptance/              indicators, bars and the Playwright reporter
-    repos/                   regression over the registry of real repositories
+    repos/                   the registry's checkouts (fetch.mjs), regression and parity against Archify
   docs/
     spec/                    this specification
     decisions.md             decision record, one dated entry each
     archify-reference.md     the pinned Archify commit
+  assets/                    the e-graph wordmark
   THIRD_PARTY_NOTICES.md
 ```
 
-The converters in `tools/` are test utilities. They contain domain knowledge and therefore live outside `crates/` and `renderer/`. When the framework exists, engines will replace them.
+The converters in `tools/` are test utilities. They contain domain knowledge and therefore live outside `crates/` and `renderer/`. Where an engine exists, they stay only as the reference it is measured against.

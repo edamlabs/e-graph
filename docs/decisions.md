@@ -104,3 +104,31 @@ modules, files, function measures and import edges all equal.
 wasm ask for it; bindings come later. One engine type per domain with its own mechanics: the walk and the parallel parse
 would be written once per domain. tree-sitter everywhere for one adapter shape: 9× and 22× slower where a native parser
 exists. `syn` is kept at 1.34× for parity — Archify uses it — not for speed.
+
+## 2026-12-17 — Go, Java, C and C++ parse with tree-sitter; C and C++ have no Archify parity
+
+**Decision.** tree-sitter (0.27.3 with each language's grammar) parses Go, Java, C and C++. C and C++ are measured by
+integrity floors on redis and nlohmann/json, not against Archify.
+
+**Evidence.** Bench, 10 interleaved rounds (`.ergon/reports/bench/parsers.md`), tree-sitter / rival: gosyn 3.62, Go's
+own `go/parser` 5.70 (a second runtime: a helper binary, no wasm), javac 0.90 at 1.4 GB, libclang 0.37 (C) and 0.02
+(C++). gosyn was built and reached exact parity on gin, about 17 ms against 40 ms, but `cargo deny` refuses it: its
+`unic-*` dependencies are unmaintained (RUSTSEC-2025-0075, -0080, -0081, -0098). Archify's C/C++ extractor drives
+libclang from a compilation database; a source-only scan has none, so no reference graph exists — without the build's
+include paths libclang reported errors on 188/227 redis and 630/637 nlohmann/json files.
+
+**Rejected.** gosyn with the advisories ignored: an unmaintained dependency in the parser of every Go scan. `go/parser`
+and javac: a second runtime per language for 1.55× (Go) or nothing (Java). libclang: slower, and its facts depend on a
+compilation database a scan does not have.
+
+## 2026-12-17 — A view may name the prop that breaks branch-growth ties
+
+**Decision.** `strategy.tiebreak` (optional) names a container prop whose text breaks branch-growth ties by alphabet;
+without it the container's name is used, as before. The code view and the Archify converter set it to `label`.
+
+**Evidence.** Archify compares module labels (`M[m].label`) where the core compared names (paths). hono is the first
+dataset where they order differently: four containers took another parent. With the prop, structural parity with the
+oracle holds on all nine datasets.
+
+**Rejected.** Making the label the container's name: the name is the path the cut and the fold address. Hard-coding
+`label` in the core: the core knows no domain's props.
