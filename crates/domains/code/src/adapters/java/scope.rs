@@ -5,7 +5,7 @@ use std::cell::RefCell;
 use foldhash::{HashMap, HashMapExt, HashSet};
 
 use crate::adapters::java::Java;
-use crate::adapters::{Entry, Scope, Tree};
+use crate::adapters::{Entry, Link, Scope, Tree};
 use crate::bank::java as bank;
 use crate::facts::java::{Decl, Form, JavaFacts, Shape, Site, Statement};
 use crate::facts::{Extra, Facts};
@@ -340,7 +340,7 @@ impl Scope for Project {
         self.modules.get(path).cloned()
     }
 
-    fn resolve(&self, facts: &Facts, from: &str) -> Vec<String> {
+    fn resolve(&self, facts: &Facts, from: &str) -> Vec<Link> {
         let (Some(&unit), Extra::Java(java)) = (self.by_path.get(from), &facts.extra) else {
             return Vec::new();
         };
@@ -361,7 +361,7 @@ impl Scope for Project {
         statements
             .chain(references)
             .filter_map(|candidates| match candidates.as_slice() {
-                [only] if only.0 != unit => Some(self.units[only.0].path.clone()),
+                [only] if only.0 != unit => Some(Link::of(self.units[only.0].path.clone())),
                 _ => None,
             })
             .collect()

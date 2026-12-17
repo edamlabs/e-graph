@@ -11,7 +11,7 @@ use oxc_span::{GetSpan, SourceType, Span};
 use crate::adapters::script::Script;
 
 use crate::bank::script as bank;
-use crate::facts::{Facts, Function as Fact, Import};
+use crate::facts::{Facts, Flags, Function as Fact, Import, Kind, Run};
 
 /// Line starts of a text, breaking on `\r\n`, `\r`, `\n` and the Unicode line and paragraph separators.
 pub(crate) struct Lines(Vec<usize>);
@@ -72,6 +72,10 @@ pub(crate) struct Collect<'s> {
     pub(crate) exported: Option<u32>,
     /// The `if` about to be visited is the `else` of another.
     pub(crate) chained: bool,
+    /// When the code being walked runs.
+    run: Run,
+    /// The file only declares types: everything it imports is for the type checker.
+    declaration: bool,
 }
 
 impl Collect<'_> {
@@ -102,6 +106,8 @@ impl Collect<'_> {
             call: None,
             exported: None,
             chained: false,
+            run: Run::default(),
+            declaration: bank::DECLARATIONS.iter().any(|suffix| source.path.ends_with(suffix)),
         };
         collect.visit_program(&parsed.program);
         collect.facts
@@ -293,16 +299,47 @@ impl Collect<'_> {
         })
     }
 
-    pub(crate) fn parse_import(&mut self, specifier: &str) {
+    /// A class field initializer runs at construction, unless it is static.
+    pub(crate) fn parse_field(is_static: bool) -> fn(Run) -> Run {
+        let by_static: [fn(Run) -> Run; 2] = [Run::lazily, std::convert::identity];
+        by_static[usize::from(is_static)]
+    }
+
+    /// Code that is behind a branch when `guarded`, as written otherwise.
+    pub(crate) fn parse_guard(guarded: bool) -> fn(Run) -> Run {
+        let by_guard: [fn(Run) -> Run; 2] = [std::convert::identity, Run::conditionally];
+        by_guard[usize::from(guarded)]
+    }
+
+    /// Walk `walk` as `apply` says it runs: later, or behind a branch.
+    pub(crate) fn parse_run(&mut self, apply: fn(Run) -> Run, walk: impl FnOnce(&mut Self)) {
+        let outer = self.run;
+        self.run = apply(outer);
+        walk(self);
+        self.run = outer;
+    }
+
+    /// An import of `kind`; only a `require` is ever conditional: the other forms sit at the top of a module or are
+    /// awaited.
+    pub(crate) fn parse_import(&mut self, specifier: &str, kind: Kind, type_only: bool) {
         self.facts.imports.push(Import {
             level: 0,
             module: specifier.to_owned(),
             names: Vec::new(),
+            flags: Flags {
+                kind,
+                run: Run {
+                    lazy: self.run.lazy,
+                    conditional: self.run.conditional && kind == Kind::Require,
+                },
+                type_only: type_only || self.declaration,
+                implicit: false,
+            },
         });
     }
 
     /// A string, or a template without substitutions: the only specifiers that name a module.
-    pub(crate) fn parse_specifier(&mut self, expression: &Expression<'_>) {
+    pub(crate) fn parse_specifier(&mut self, expression: &Expression<'_>, kind: Kind) {
         let specifier = match expression {
             Expression::StringLiteral(found) => Some(found.value.display().to_string()),
             Expression::TemplateLiteral(found) if found.expressions.is_empty() => found
@@ -313,7 +350,7 @@ impl Collect<'_> {
             _ => None,
         };
         if let Some(specifier) = specifier {
-            self.parse_import(&specifier);
+            self.parse_import(&specifier, kind, false);
         }
     }
 

@@ -1,164 +1,22 @@
 //! Python, parsed by `ruff_python_parser`. Functions, measures and import resolution follow Archify's Python
 //! adapter (`extract/py/{facts,collect}.ts`, `extract/py/index.mjs` @ 694919b8) so the two graphs compare.
 
-use egraph_engine::Source;
-use ruff_python_ast::visitor::{self, Visitor};
-use ruff_python_ast::{BoolOp, Comprehension, ExceptHandler, Expr, MatchCase, Pattern, PySourceType, Stmt};
-use ruff_text_size::{Ranged, TextSize};
+pub mod collect;
+pub mod measure;
 
-use crate::adapters::{Entry, Language, Scope, Tree};
+use egraph_engine::Source;
+use ruff_python_ast::PySourceType;
+use ruff_python_ast::visitor::Visitor;
+
+use crate::adapters::python::collect::Collect;
+use crate::adapters::python::measure::Lines;
+use crate::adapters::{Entry, Language, Link, Scope, Tree};
 use crate::bank::python as bank;
-use crate::facts::{Facts, Function, Import};
+use crate::facts::{Dialect, Facts, Flags, Import};
 
 /// The Python language adapter.
 #[derive(Debug, Clone, Copy)]
 pub struct Python;
-
-/// Line starts of a text, breaking on `\r\n`, `\r` and `\n`.
-struct Lines(Vec<usize>);
-
-impl Lines {
-    fn of(text: &str) -> Self {
-        let bytes = text.as_bytes();
-        let starts = bytes.iter().enumerate().filter_map(|(i, &b)| match b {
-            b'\n' => Some(i + 1),
-            b'\r' if bytes.get(i + 1) != Some(&b'\n') => Some(i + 1),
-            _ => None,
-        });
-        Self(std::iter::once(0).chain(starts).collect())
-    }
-
-    /// 1-based line holding a byte offset.
-    fn line(&self, at: TextSize) -> u32 {
-        u32::try_from(self.0.partition_point(|&start| start <= at.to_usize())).unwrap_or(u32::MAX)
-    }
-}
-
-/// Complexity and nesting of one function body; nested functions and classes are not its own.
-#[derive(Default)]
-struct Measure {
-    complexity: u32,
-    nesting: u32,
-    depth: u32,
-}
-
-impl Measure {
-    fn of(body: &[Stmt]) -> Self {
-        let mut measure = Self {
-            complexity: 1,
-            ..Self::default()
-        };
-        measure.visit_body(body);
-        measure
-    }
-
-    /// A capture or a bare wildcard matches anything: such a case adds no path.
-    fn of_irrefutable(pattern: &Pattern) -> bool {
-        matches!(pattern, Pattern::MatchAs(found) if found.pattern.is_none())
-    }
-}
-
-impl<'a> Visitor<'a> for Measure {
-    fn visit_stmt(&mut self, stmt: &'a Stmt) {
-        let (paths, block) = match stmt {
-            Stmt::FunctionDef(_) | Stmt::ClassDef(_) => return,
-            Stmt::If(found) => (
-                1 + found.elif_else_clauses.iter().filter(|c| c.test.is_some()).count(),
-                true,
-            ),
-            Stmt::For(_) | Stmt::While(_) => (1, true),
-            Stmt::With(_) | Stmt::Try(_) | Stmt::Match(_) => (0, true),
-            _ => (0, false),
-        };
-        self.complexity += u32::try_from(paths).unwrap_or(u32::MAX);
-        self.depth += u32::from(block);
-        self.nesting = self.nesting.max(self.depth);
-        visitor::walk_stmt(self, stmt);
-        self.depth -= u32::from(block);
-    }
-
-    fn visit_expr(&mut self, expr: &'a Expr) {
-        self.complexity += match expr {
-            Expr::If(_) => 1,
-            Expr::BoolOp(found) if matches!(found.op, BoolOp::And | BoolOp::Or) => {
-                u32::try_from(found.values.len().saturating_sub(1)).unwrap_or(u32::MAX)
-            }
-            _ => 0,
-        };
-        visitor::walk_expr(self, expr);
-    }
-
-    fn visit_comprehension(&mut self, comprehension: &'a Comprehension) {
-        self.complexity += 1 + u32::try_from(comprehension.ifs.len()).unwrap_or(u32::MAX);
-        visitor::walk_comprehension(self, comprehension);
-    }
-
-    fn visit_except_handler(&mut self, handler: &'a ExceptHandler) {
-        self.complexity += 1;
-        visitor::walk_except_handler(self, handler);
-    }
-
-    fn visit_match_case(&mut self, case: &'a MatchCase) {
-        self.complexity += u32::from(case.guard.is_some() || !Self::of_irrefutable(&case.pattern));
-        visitor::walk_match_case(self, case);
-    }
-}
-
-/// Every function and import of a module, wherever it is nested.
-struct Collect<'s> {
-    lines: &'s Lines,
-    prefix: String,
-    facts: Facts,
-}
-
-impl<'a> Visitor<'a> for Collect<'_> {
-    fn visit_stmt(&mut self, stmt: &'a Stmt) {
-        match stmt {
-            Stmt::FunctionDef(def) => {
-                let name = format!("{}{}", self.prefix, def.name.as_str());
-                let measure = Measure::of(&def.body);
-                self.facts.functions.push(Function {
-                    line: self.lines.line(def.name.start()),
-                    end: self.lines.line(def.end()),
-                    complexity: measure.complexity,
-                    nesting: measure.nesting,
-                    name: name.clone(),
-                });
-                let outer = std::mem::replace(&mut self.prefix, format!("{name}.{}.", bank::LOCALS));
-                self.visit_body(&def.body);
-                self.prefix = outer;
-            }
-            Stmt::ClassDef(class) => {
-                let inner = format!("{}{}.", self.prefix, class.name.as_str());
-                let outer = std::mem::replace(&mut self.prefix, inner);
-                visitor::walk_stmt(self, stmt);
-                self.prefix = outer;
-            }
-            Stmt::Import(found) => self.facts.imports.extend(found.names.iter().map(|alias| Import {
-                level: 0,
-                module: alias.name.as_str().to_owned(),
-                names: vec!["*".to_owned()],
-            })),
-            Stmt::ImportFrom(found) => {
-                let mut names = found
-                    .names
-                    .iter()
-                    .map(|alias| alias.name.as_str().to_owned())
-                    .collect::<Vec<_>>();
-                names.sort();
-                self.facts.imports.push(Import {
-                    level: found.level,
-                    module: found
-                        .module
-                        .as_ref()
-                        .map_or_else(String::new, |m| m.as_str().to_owned()),
-                    names,
-                });
-            }
-            _ => visitor::walk_stmt(self, stmt),
-        }
-    }
-}
 
 /// Where a dotted name lands: a file, or the directories of a namespace package.
 struct Target {
@@ -306,20 +164,17 @@ impl Language for Python {
         &[bank::EXTENSION]
     }
 
+    fn dialect(&self) -> Dialect {
+        Dialect::Python
+    }
+
     fn parse(&self, source: &Source) -> Facts {
         let parsed = ruff_python_parser::parse_unchecked_source(&source.text, PySourceType::Python);
+        let body = &parsed.syntax().body;
         let lines = Lines::of(&source.text);
-        let facts = Facts {
-            loc: Self::parse_loc(&source.text),
-            ..Facts::default()
-        };
-        let mut collect = Collect {
-            lines: &lines,
-            prefix: String::new(),
-            facts,
-        };
-        collect.visit_body(&parsed.syntax().body);
-        collect.facts
+        let mut collect = Collect::of(&lines, Self::parse_loc(&source.text), body);
+        collect.visit_body(body);
+        collect.into_facts()
     }
 
     fn scope<'a>(&'a self, tree: &'a Tree, _files: &'a [&'a Entry]) -> Box<dyn Scope + 'a> {
@@ -333,8 +188,9 @@ struct Project<'a> {
 }
 
 impl Project<'_> {
-    /// The named files, plus the `__init__.py` of every package above them that the importer is not inside.
-    fn resolve_import(&self, import: &Import, from: &str) -> Vec<String> {
+    /// The named files, plus the `__init__.py` of every package above them that the importer is not inside: those
+    /// are implicit, and run as the import does.
+    fn resolve_import(&self, import: &Import, from: &str) -> Vec<Link> {
         let tree = self.tree;
         let declared = Python::resolve_declared(import, from, tree);
         let mut seen = declared.clone();
@@ -345,12 +201,21 @@ impl Project<'_> {
                 fresh.then(|| seen.push(init));
             }
         }
-        seen
+        let implicit = Flags {
+            implicit: true,
+            ..import.flags
+        };
+        seen.into_iter()
+            .map(|to| {
+                let flags = if declared.contains(&to) { import.flags } else { implicit };
+                Link { to, flags }
+            })
+            .collect()
     }
 }
 
 impl Scope for Project<'_> {
-    fn resolve(&self, facts: &Facts, from: &str) -> Vec<String> {
+    fn resolve(&self, facts: &Facts, from: &str) -> Vec<Link> {
         facts
             .imports
             .iter()

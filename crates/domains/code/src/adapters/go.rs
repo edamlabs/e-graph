@@ -5,9 +5,9 @@ use egraph_engine::Source;
 use foldhash::{HashMap, HashMapExt, HashSet};
 use tree_sitter::{Node, Parser, Point};
 
-use crate::adapters::{Entry, Language, Scope, Tree};
+use crate::adapters::{Entry, Language, Link, Scope, Tree};
 use crate::bank::go::{self as bank, field, kind};
-use crate::facts::{Facts, Function, Import};
+use crate::facts::{Dialect, Facts, Flags, Function, Import};
 
 /// The Go language adapter.
 #[derive(Debug, Clone, Copy)]
@@ -105,6 +105,7 @@ impl<'t> Collect<'t> {
             level: 0,
             module: path.trim_matches(['"', '`']).to_owned(),
             names: vec!["*".to_owned()],
+            flags: Flags::default(),
         }));
     }
 
@@ -319,6 +320,10 @@ impl Language for Go {
         &[bank::MANIFEST]
     }
 
+    fn dialect(&self) -> Dialect {
+        Dialect::Go
+    }
+
     fn parse(&self, source: &Source) -> Facts {
         let facts = Facts {
             loc: Facts::loc_of(&source.text),
@@ -399,11 +404,12 @@ impl Scope for Project {
         self.kept.contains(path)
     }
 
-    fn resolve(&self, facts: &Facts, _from: &str) -> Vec<String> {
+    fn resolve(&self, facts: &Facts, _from: &str) -> Vec<Link> {
         facts
             .imports
             .iter()
             .flat_map(|import| self.packages.get(&import.module).cloned().unwrap_or_default())
+            .map(Link::of)
             .collect()
     }
 }

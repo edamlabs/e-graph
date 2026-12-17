@@ -4,7 +4,7 @@
 
 use egraph_code::adapters::script::Script;
 use egraph_code::adapters::{Language, Tree};
-use egraph_code::facts::{Facts, Import};
+use egraph_code::facts::{Facts, Flags, Import, Kind, Run};
 use egraph_engine::Source;
 
 fn source(path: &str, text: &str) -> Source {
@@ -216,15 +216,19 @@ fn tree(files: &[&str], notes: &[(&str, &str)]) -> Tree {
 
 fn resolve(specifier: &str, from: &str, files: &[&str], notes: &[(&str, &str)]) -> Vec<String> {
     let import = Import {
-        level: 0,
         module: specifier.to_owned(),
-        names: vec![],
+        ..Import::default()
     };
     let facts = Facts {
         imports: vec![import],
         ..Facts::default()
     };
-    Script.scope(&tree(files, notes), &[]).resolve(&facts, from)
+    Script
+        .scope(&tree(files, notes), &[])
+        .resolve(&facts, from)
+        .into_iter()
+        .map(|link| link.to)
+        .collect()
 }
 
 #[test]
@@ -326,4 +330,138 @@ fn a_file_is_its_own_module_only_under_a_source_root() {
     assert_eq!(module("adapters/ant/index.ts"), None);
     assert_eq!(module("src/helper/d.ts"), None);
     assert_eq!(module("e.ts"), None);
+}
+
+const fn flags(kind: Kind, lazy: bool, conditional: bool, type_only: bool) -> Flags {
+    Flags {
+        kind,
+        run: Run { lazy, conditional },
+        type_only,
+        implicit: false,
+    }
+}
+
+fn written(path: &str, text: &str) -> Vec<(String, Flags)> {
+    Script
+        .parse(&source(path, text))
+        .imports
+        .into_iter()
+        .map(|import| (import.module, import.flags))
+        .collect()
+}
+
+#[test]
+fn a_static_import_export_and_require_say_how_they_load() {
+    assert_eq!(
+        written(
+            "m.ts",
+            "import a from './a';\nexport * from './b';\nexport { c } from './c';\nimport d = require('./d');\nconst e = require('./e');\nimport('./f');\n"
+        ),
+        [
+            ("./a".into(), flags(Kind::Static, false, false, false)),
+            ("./b".into(), flags(Kind::Export, false, false, false)),
+            ("./c".into(), flags(Kind::Export, false, false, false)),
+            ("./d".into(), flags(Kind::Require, false, false, false)),
+            ("./e".into(), flags(Kind::Require, false, false, false)),
+            ("./f".into(), flags(Kind::Dynamic, false, false, false)),
+        ]
+    );
+}
+
+#[test]
+fn an_import_of_types_only_loads_nothing() {
+    assert_eq!(
+        written(
+            "m.ts",
+            "import type { A } from './a';\nimport { type B, type C } from './b';\nimport { type D, E } from './c';\nimport F, { type G } from './d';\nexport type { H } from './e';\nexport type * from './f';\nexport { type I } from './g';\nimport type J = require('./h');\nimport {} from './i';\n"
+        )
+        .into_iter()
+        .map(|(module, flags)| (module, flags.type_only))
+        .collect::<Vec<_>>(),
+        [
+            ("./a".into(), true),
+            ("./b".into(), true),
+            ("./c".into(), false),
+            ("./d".into(), false),
+            ("./e".into(), true),
+            ("./f".into(), true),
+            ("./g".into(), true),
+            ("./h".into(), true),
+            ("./i".into(), false),
+        ]
+    );
+}
+
+#[test]
+fn a_declaration_file_holds_only_types() {
+    assert_eq!(
+        written("m.d.ts", "import { a } from './a';\n"),
+        [("./a".into(), flags(Kind::Static, false, false, true))]
+    );
+}
+
+#[test]
+fn a_call_inside_a_function_or_an_instance_field_runs_later() {
+    let loaded = written(
+        "m.ts",
+        "function f() { require('./a'); }\nconst g = (x = require('./b')) => import('./c');\nclass K { m() { import('./d'); } x = import('./e'); static y = import('./f'); static { import('./g'); } constructor() { require('./h'); } }\nconst o = { m() { require('./i'); } };\nrequire('./j');\n",
+    );
+    assert_eq!(
+        loaded
+            .into_iter()
+            .map(|(module, flags)| (module, flags.run.lazy))
+            .collect::<Vec<_>>(),
+        [
+            ("./a".into(), true),
+            ("./b".into(), true),
+            ("./c".into(), true),
+            ("./d".into(), true),
+            ("./e".into(), true),
+            ("./f".into(), false),
+            ("./g".into(), false),
+            ("./h".into(), true),
+            ("./i".into(), true),
+            ("./j".into(), false),
+        ]
+    );
+}
+
+#[test]
+fn a_require_behind_a_branch_a_guard_a_loop_or_a_handler_may_not_run() {
+    let loaded = written(
+        "m.ts",
+        "if (x) require('./a'); else require('./b');\nif (require('./c')) {}\nx ? require('./d') : require('./e');\nx && require('./f');\nrequire('./g') || x;\nwhile (x) require('./h');\ndo require('./i'); while (x);\nfor (;x;) require('./j');\nfor (;;) require('./k');\nfor (const y of require('./l')) require('./m');\ntry { require('./n'); } catch (e) { require('./o'); } finally { require('./p'); }\nswitch (require('./q')) { case require('./r'): require('./s'); case x: require('./t'); default: require('./u'); }\nswitch (x) { default: require('./v'); }\nimport('./w');\nif (x) import('./y');\n",
+    );
+    assert_eq!(
+        loaded
+            .into_iter()
+            .map(|(module, flags)| (module, flags.run.conditional))
+            .collect::<Vec<_>>(),
+        [
+            ("./a".into(), true),
+            ("./b".into(), true),
+            ("./c".into(), false),
+            ("./d".into(), true),
+            ("./e".into(), true),
+            ("./f".into(), true),
+            ("./g".into(), false),
+            ("./h".into(), true),
+            ("./i".into(), false),
+            ("./j".into(), true),
+            ("./k".into(), false),
+            ("./l".into(), false),
+            ("./m".into(), true),
+            ("./n".into(), false),
+            ("./o".into(), true),
+            ("./p".into(), false),
+            ("./q".into(), false),
+            ("./r".into(), false),
+            ("./s".into(), true),
+            ("./t".into(), true),
+            ("./u".into(), true),
+            ("./v".into(), false),
+            ("./w".into(), false),
+            ("./y".into(), false),
+        ]
+    );
 }

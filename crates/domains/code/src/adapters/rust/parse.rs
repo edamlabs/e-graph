@@ -143,6 +143,7 @@ impl<'ast> Visit<'ast> for Body<'_> {
                     origin: Origin::Body,
                     module: name.written(),
                     chain: self.chain.to_vec(),
+                    conditional: false,
                 }),
         );
     }
@@ -223,6 +224,7 @@ impl Walk {
                         origin: Origin::Use,
                         module: name.written(),
                         chain: self.chain.clone(),
+                        conditional: false,
                     });
                 }
                 (Some(alias), false) => self.items_declare(Tag::Other, false, alias, None),
@@ -257,6 +259,7 @@ impl Walk {
                         origin: Origin::Mod,
                         module: name,
                         chain: self.chain.clone(),
+                        conditional: !known,
                     });
                 }
                 Err(Opaque) => self.items_declare(Tag::Other, known, &name, None),

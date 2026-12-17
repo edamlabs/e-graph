@@ -13,7 +13,7 @@ use crate::adapters::script::parse::Collect;
 use crate::adapters::script::scope::Project;
 use crate::adapters::{Entry, Language, Scope, Tree};
 use crate::bank::script as bank;
-use crate::facts::Facts;
+use crate::facts::{Dialect, Facts};
 
 /// The JavaScript and TypeScript language adapter.
 #[derive(Debug, Clone, Copy)]
@@ -26,6 +26,10 @@ impl Language for Script {
 
     fn manifests(&self) -> &'static [&'static str] {
         bank::MANIFESTS
+    }
+
+    fn dialect(&self) -> Dialect {
+        Dialect::Script
     }
 
     fn parse(&self, source: &Source) -> Facts {

@@ -1,14 +1,15 @@
 //! The walk over a file's syntax tree: what each node adds to the functions and imports collected.
 
+use oxc_ast::ast::ImportDeclarationSpecifier;
 use oxc_ast::ast::{
     AccessorProperty, ArrowFunctionExpression, AssignmentExpression, BindingPattern, CallExpression, CatchClause,
     Class, ConditionalExpression, Declaration, DoWhileStatement, ExportAllDeclaration, ExportDeclaration,
     ExportDefaultDeclaration, ExportDefaultDeclarationKind, ExportFromDeclaration, Expression, ForInStatement,
     ForOfStatement, ForStatement, Function, FunctionType, IfStatement, ImportDeclaration, ImportExpression,
     LogicalExpression, MethodDefinition, MethodDefinitionKind, ObjectExpression, ObjectMethodKind,
-    ObjectMethodProperty, ObjectProperty, PropertyDefinition, Statement, SwitchCase, SwitchStatement,
-    TSExportAssignment, TSImportEqualsDeclaration, TSModuleReference, TSType, TryStatement, VariableDeclarator,
-    WhileStatement, WithStatement,
+    ObjectMethodProperty, ObjectProperty, PropertyDefinition, Statement, SwitchStatement, TSExportAssignment,
+    TSImportEqualsDeclaration, TSModuleReference, TSType, TryStatement, VariableDeclarator, WhileStatement,
+    WithStatement,
 };
 use oxc_ast_visit::{Visit, walk};
 use oxc_span::Span;
@@ -16,6 +17,7 @@ use oxc_syntax::scope::ScopeFlags;
 
 use crate::adapters::script::parse::{Binding, Collect};
 use crate::bank::script as bank;
+use crate::facts::{Kind, Run};
 
 impl<'a> Visit<'a> for Collect<'_> {
     fn visit_ts_type(&mut self, _: &TSType<'a>) {}
@@ -48,13 +50,15 @@ impl<'a> Visit<'a> for Collect<'_> {
             (None, _) => bound,
         };
         let span = Span::new(exported.unwrap_or(it.span.start), it.span.end);
-        self.parse_scope(named, call, span, |this| walk::walk_function(this, it, flags));
+        self.parse_scope(named, call, span, |this| {
+            this.parse_run(Run::lazily, |this| walk::walk_function(this, it, flags));
+        });
     }
 
     fn visit_arrow_function_expression(&mut self, it: &ArrowFunctionExpression<'a>) {
         let (bound, call) = (self.bound.take(), self.call.take());
         self.parse_scope(bound, call, it.span, |this| {
-            walk::walk_arrow_function_expression(this, it);
+            this.parse_run(Run::lazily, |this| walk::walk_arrow_function_expression(this, it));
         });
     }
 
@@ -71,7 +75,9 @@ impl<'a> Visit<'a> for Collect<'_> {
         self.parse_scope(Some(named), None, it.span, |this| {
             this.visit_decorators(&it.decorators);
             this.visit_property_key(&it.key);
-            walk::walk_function(this, &it.value, ScopeFlags::Function);
+            this.parse_run(Run::lazily, |this| {
+                walk::walk_function(this, &it.value, ScopeFlags::Function);
+            });
         });
     }
 
@@ -83,7 +89,9 @@ impl<'a> Visit<'a> for Collect<'_> {
         };
         self.parse_scope(Some(named), None, it.span, |this| {
             this.visit_property_key(&it.key);
-            walk::walk_function(this, &it.value, ScopeFlags::Function);
+            this.parse_run(Run::lazily, |this| {
+                walk::walk_function(this, &it.value, ScopeFlags::Function);
+            });
         });
     }
 
@@ -98,7 +106,7 @@ impl<'a> Visit<'a> for Collect<'_> {
         self.visit_property_key(&it.key);
         if let Some(value) = &it.value {
             self.bound = Some(Binding::of(&self.parse_key(&it.key)));
-            self.visit_expression(value);
+            self.parse_run(Self::parse_field(it.r#static), |this| this.visit_expression(value));
         }
     }
 
@@ -107,7 +115,7 @@ impl<'a> Visit<'a> for Collect<'_> {
         self.visit_property_key(&it.key);
         if let Some(value) = &it.value {
             self.bound = Some(Binding::of(&self.parse_key(&it.key)));
-            self.visit_expression(value);
+            self.parse_run(Self::parse_field(it.r#static), |this| this.visit_expression(value));
         }
     }
 
@@ -169,31 +177,45 @@ impl<'a> Visit<'a> for Collect<'_> {
             self.call = None;
         }
         if let (Expression::Identifier(callee), Some(first)) = (&it.callee, it.arguments.first()) {
-            (callee.name == bank::REQUIRE)
-                .then(|| first.as_expression().map(|expression| self.parse_specifier(expression)));
+            (callee.name == bank::REQUIRE).then(|| {
+                first
+                    .as_expression()
+                    .map(|expression| self.parse_specifier(expression, Kind::Require))
+            });
         }
     }
 
     fn visit_import_expression(&mut self, it: &ImportExpression<'a>) {
-        self.parse_specifier(&it.source);
+        self.parse_specifier(&it.source, Kind::Dynamic);
         walk::walk_import_expression(self, it);
     }
 
     fn visit_import_declaration(&mut self, it: &ImportDeclaration<'a>) {
-        self.parse_import(&it.source.value.display().to_string());
+        let named = it.specifiers.as_ref().is_some_and(|specifiers| {
+            !specifiers.is_empty()
+                && specifiers.iter().all(|specifier| {
+                    matches!(specifier, ImportDeclarationSpecifier::ImportSpecifier(found) if found.import_kind.is_type())
+                })
+        });
+        let typed = it.import_kind.is_type() || named;
+        self.parse_import(&it.source.value.display().to_string(), Kind::Static, typed);
     }
 
     fn visit_export_all_declaration(&mut self, it: &ExportAllDeclaration<'a>) {
-        self.parse_import(&it.source.value.display().to_string());
+        let typed = it.export_kind.is_type();
+        self.parse_import(&it.source.value.display().to_string(), Kind::Export, typed);
     }
 
     fn visit_export_from_declaration(&mut self, it: &ExportFromDeclaration<'a>) {
-        self.parse_import(&it.source.value.display().to_string());
+        let named = !it.specifiers.is_empty() && it.specifiers.iter().all(|specifier| specifier.export_kind.is_type());
+        let typed = it.export_kind.is_type() || named;
+        self.parse_import(&it.source.value.display().to_string(), Kind::Export, typed);
     }
 
     fn visit_ts_import_equals_declaration(&mut self, it: &TSImportEqualsDeclaration<'a>) {
         if let TSModuleReference::ExternalModuleReference(found) = &it.module_reference {
-            self.parse_import(&found.expression.value.display().to_string());
+            let typed = it.import_kind.is_type();
+            self.parse_import(&found.expression.value.display().to_string(), Kind::Require, typed);
         }
     }
 
@@ -202,32 +224,53 @@ impl<'a> Visit<'a> for Collect<'_> {
         self.parse_count(1);
         self.parse_block(!chained, |this| {
             this.visit_expression(&it.test);
-            this.visit_statement(&it.consequent);
-            if let Some(alternate) = &it.alternate {
-                this.chained = matches!(alternate, Statement::IfStatement(_));
-                this.visit_statement(alternate);
-            }
+            this.parse_run(Run::conditionally, |this| {
+                this.visit_statement(&it.consequent);
+                if let Some(alternate) = &it.alternate {
+                    this.chained = matches!(alternate, Statement::IfStatement(_));
+                    this.visit_statement(alternate);
+                }
+            });
         });
     }
 
     fn visit_for_statement(&mut self, it: &ForStatement<'a>) {
         self.parse_count(1);
-        self.parse_block(true, |this| walk::walk_for_statement(this, it));
+        self.parse_block(true, |this| {
+            it.init.iter().for_each(|init| this.visit_for_statement_init(init));
+            it.test.iter().for_each(|test| this.visit_expression(test));
+            this.parse_run(Run::conditionally, |this| {
+                it.update.iter().for_each(|update| this.visit_expression(update));
+            });
+            let guarded = it.test.is_some();
+            this.parse_run(Self::parse_guard(guarded), |this| this.visit_statement(&it.body));
+        });
     }
 
     fn visit_for_in_statement(&mut self, it: &ForInStatement<'a>) {
         self.parse_count(1);
-        self.parse_block(true, |this| walk::walk_for_in_statement(this, it));
+        self.parse_block(true, |this| {
+            this.parse_run(Run::conditionally, |this| this.visit_for_statement_left(&it.left));
+            this.visit_expression(&it.right);
+            this.parse_run(Run::conditionally, |this| this.visit_statement(&it.body));
+        });
     }
 
     fn visit_for_of_statement(&mut self, it: &ForOfStatement<'a>) {
         self.parse_count(1);
-        self.parse_block(true, |this| walk::walk_for_of_statement(this, it));
+        self.parse_block(true, |this| {
+            this.parse_run(Run::conditionally, |this| this.visit_for_statement_left(&it.left));
+            this.visit_expression(&it.right);
+            this.parse_run(Run::conditionally, |this| this.visit_statement(&it.body));
+        });
     }
 
     fn visit_while_statement(&mut self, it: &WhileStatement<'a>) {
         self.parse_count(1);
-        self.parse_block(true, |this| walk::walk_while_statement(this, it));
+        self.parse_block(true, |this| {
+            this.visit_expression(&it.test);
+            this.parse_run(Run::conditionally, |this| this.visit_statement(&it.body));
+        });
     }
 
     fn visit_do_while_statement(&mut self, it: &DoWhileStatement<'a>) {
@@ -235,8 +278,23 @@ impl<'a> Visit<'a> for Collect<'_> {
         self.parse_block(true, |this| walk::walk_do_while_statement(this, it));
     }
 
+    /// Everything after the first test runs only when a case is selected; the first test always runs.
     fn visit_switch_statement(&mut self, it: &SwitchStatement<'a>) {
-        self.parse_block(true, |this| walk::walk_switch_statement(this, it));
+        let first = it.cases.iter().position(|case| case.test.is_some());
+        self.parse_block(true, |this| {
+            this.visit_expression(&it.discriminant);
+            for (at, case) in it.cases.iter().enumerate() {
+                this.parse_count(u32::from(case.test.is_some()));
+                case.test.iter().for_each(|test| {
+                    this.parse_run(Self::parse_guard(first != Some(at)), |this| this.visit_expression(test));
+                });
+                this.parse_run(Self::parse_guard(first.is_some()), |this| {
+                    case.consequent
+                        .iter()
+                        .for_each(|statement| this.visit_statement(statement));
+                });
+            }
+        });
     }
 
     fn visit_try_statement(&mut self, it: &TryStatement<'a>) {
@@ -247,23 +305,23 @@ impl<'a> Visit<'a> for Collect<'_> {
         self.parse_block(true, |this| walk::walk_with_statement(this, it));
     }
 
-    fn visit_switch_case(&mut self, it: &SwitchCase<'a>) {
-        self.parse_count(u32::from(it.test.is_some()));
-        walk::walk_switch_case(self, it);
-    }
-
     fn visit_catch_clause(&mut self, it: &CatchClause<'a>) {
         self.parse_count(1);
-        walk::walk_catch_clause(self, it);
+        self.parse_run(Run::conditionally, |this| walk::walk_catch_clause(this, it));
     }
 
     fn visit_conditional_expression(&mut self, it: &ConditionalExpression<'a>) {
         self.parse_count(1);
-        walk::walk_conditional_expression(self, it);
+        self.visit_expression(&it.test);
+        self.parse_run(Run::conditionally, |this| {
+            this.visit_expression(&it.consequent);
+            this.visit_expression(&it.alternate);
+        });
     }
 
     fn visit_logical_expression(&mut self, it: &LogicalExpression<'a>) {
         self.parse_count(1);
-        walk::walk_logical_expression(self, it);
+        self.visit_expression(&it.left);
+        self.parse_run(Run::conditionally, |this| this.visit_expression(&it.right));
     }
 }

@@ -19,10 +19,10 @@ use egraph_engine::Source;
 use foldhash::{HashMap, HashMapExt, HashSet};
 use tree_sitter::{Node, Parser};
 
-use crate::adapters::{Entry, Language, Scope, Tree};
+use crate::adapters::{Entry, Language, Link, Scope, Tree};
 use crate::bank::cpp::{self as bank, Table, field, kind};
 use crate::facts::cpp::{CppFacts, Include};
-use crate::facts::{Extra, Facts, Function};
+use crate::facts::{Dialect, Extra, Facts, Function};
 
 /// The C++ language adapter.
 #[derive(Debug, Clone, Copy)]
@@ -311,12 +311,13 @@ impl Includes<'_> {
 }
 
 impl Scope for Includes<'_> {
-    fn resolve(&self, facts: &Facts, from: &str) -> Vec<String> {
+    fn resolve(&self, facts: &Facts, from: &str) -> Vec<Link> {
         match &facts.extra {
             Extra::Cpp(cpp) => cpp
                 .includes
                 .iter()
                 .filter_map(|include| self.resolve_include(include, from))
+                .map(Link::of)
                 .collect(),
             _ => Vec::new(),
         }
@@ -326,6 +327,10 @@ impl Scope for Includes<'_> {
 impl Language for Cpp {
     fn extensions(&self) -> &'static [&'static str] {
         bank::CPP.extensions
+    }
+
+    fn dialect(&self) -> Dialect {
+        Dialect::Include
     }
 
     fn parse(&self, source: &Source) -> Facts {

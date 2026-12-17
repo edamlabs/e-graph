@@ -11,7 +11,7 @@ pub mod script;
 use egraph_engine::Source;
 use foldhash::{HashMap, HashMapExt, HashSet, HashSetExt};
 
-use crate::facts::Facts;
+use crate::facts::{Dialect, Facts, Flags};
 
 /// One parsed file: its source and what its language found in it.
 pub type Entry = (Source, Facts);
@@ -62,6 +62,24 @@ impl Tree {
     }
 }
 
+/// A file an import lands on, and how that import runs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Link {
+    pub to: String,
+    pub flags: Flags,
+}
+
+impl Link {
+    /// A plain link: a static import with no flag.
+    #[must_use]
+    pub fn of(to: String) -> Self {
+        Self {
+            to,
+            flags: Flags::default(),
+        }
+    }
+}
+
 /// A language: how one of its files is parsed, and how a whole project of it is read.
 pub trait Language: Sync {
     /// File extensions it reads, without the dot.
@@ -70,6 +88,8 @@ pub trait Language: Sync {
     fn manifests(&self) -> &'static [&'static str] {
         &[]
     }
+    /// The way its imports bind.
+    fn dialect(&self) -> Dialect;
     /// Facts of one file.
     fn parse(&self, source: &Source) -> Facts;
     /// The project as this language sees it, built once per scan over the tree and this language's files.
@@ -87,8 +107,8 @@ pub trait Scope {
     fn keeps(&self, _path: &str) -> bool {
         true
     }
-    /// Files the imports of `from`, whose facts these are, land on, inside the tree.
-    fn resolve(&self, facts: &Facts, from: &str) -> Vec<String>;
+    /// Files the imports of `from`, whose facts these are, land on, inside the tree, each with its import's flags.
+    fn resolve(&self, facts: &Facts, from: &str) -> Vec<Link>;
 }
 
 /// Every language the domain reads: the registry, one row each.

@@ -3,8 +3,8 @@
 #![allow(clippy::unwrap_used, clippy::panic, reason = "a failed lookup is the test failing")]
 
 use egraph_code::adapters::python::Python;
-use egraph_code::adapters::{Language, Tree};
-use egraph_code::facts::{Facts, Import};
+use egraph_code::adapters::{Language, Link, Tree};
+use egraph_code::facts::{Facts, Flags, Import, Kind, Run};
 use egraph_engine::Source;
 
 fn parse(text: &str) -> Facts {
@@ -108,10 +108,18 @@ fn imports_keep_their_level_module_and_sorted_names() {
 }
 
 fn resolve(level: u32, module: &str, names: &[&str], from: &str, files: &[&str]) -> Vec<String> {
+    link(level, module, names, from, files)
+        .into_iter()
+        .map(|link| link.to)
+        .collect()
+}
+
+fn link(level: u32, module: &str, names: &[&str], from: &str, files: &[&str]) -> Vec<Link> {
     let import = Import {
         level,
         module: module.to_owned(),
         names: names.iter().map(|&n| n.to_owned()).collect(),
+        ..Import::default()
     };
     let facts = Facts {
         imports: vec![import],
@@ -160,4 +168,167 @@ fn a_relative_import_starts_at_its_package_and_never_reenters_its_own() {
     assert_eq!(resolve(1, "", &["a"], "pkg/sub/b.py", TREE), ["pkg/sub/__init__.py"]);
     assert_eq!(resolve(2, "a", &["*"], "pkg/sub/b.py", TREE), ["pkg/a.py"]);
     assert_eq!(resolve(3, "a", &["*"], "pkg/a.py", TREE), [] as [String; 0]);
+}
+
+const LAZY: Flags = Flags {
+    kind: Kind::Static,
+    run: Run {
+        lazy: true,
+        conditional: false,
+    },
+    type_only: false,
+    implicit: false,
+};
+const BRANCH: Flags = Flags {
+    run: Run {
+        lazy: false,
+        conditional: true,
+    },
+    ..LAZY
+};
+const TYPING: Flags = Flags {
+    run: Run {
+        lazy: false,
+        conditional: false,
+    },
+    type_only: true,
+    ..LAZY
+};
+const PLAIN: Flags = Flags {
+    run: Run {
+        lazy: false,
+        conditional: false,
+    },
+    ..LAZY
+};
+
+fn flags(text: &str) -> Vec<(String, Flags)> {
+    parse(text)
+        .imports
+        .into_iter()
+        .map(|import| (import.module, import.flags))
+        .collect()
+}
+
+#[test]
+fn an_import_at_module_level_carries_no_flag() {
+    assert_eq!(
+        flags("import a\nfrom b import c\nclass K:\n    import d\n"),
+        [("a".into(), PLAIN), ("b".into(), PLAIN), ("d".into(), PLAIN),]
+    );
+}
+
+#[test]
+fn a_function_body_runs_later_and_a_branch_may_not_run() {
+    assert_eq!(
+        flags(
+            "def f():\n    import a\n    class K:\n        import b\nif x:\n    import c\nelif y:\n    import d\nelse:\n    import e\n"
+        ),
+        [
+            ("a".into(), LAZY),
+            ("b".into(), LAZY),
+            ("c".into(), BRANCH),
+            ("d".into(), BRANCH),
+            ("e".into(), BRANCH)
+        ]
+    );
+}
+
+#[test]
+fn a_handler_a_loop_and_a_case_are_conditional_and_a_finally_is_not() {
+    assert_eq!(
+        flags(
+            "try:\n    import a\nexcept E:\n    import b\nelse:\n    import c\nfinally:\n    import d\nfor i in x:\n    import e\nwhile y:\n    import f\nmatch z:\n    case 1:\n        import g\nwith h:\n    import i\n"
+        ),
+        [
+            ("a".into(), BRANCH),
+            ("b".into(), BRANCH),
+            ("c".into(), BRANCH),
+            ("d".into(), PLAIN),
+            ("e".into(), BRANCH),
+            ("f".into(), BRANCH),
+            ("g".into(), BRANCH),
+            ("i".into(), PLAIN)
+        ]
+    );
+}
+
+#[test]
+fn a_type_checking_branch_loads_nothing_and_its_else_runs_as_written() {
+    assert_eq!(
+        flags(
+            "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    import a\nelse:\n    import b\nif not TYPE_CHECKING:\n    import c\nelse:\n    import d\n"
+        ),
+        [
+            ("typing".into(), PLAIN),
+            ("a".into(), TYPING),
+            ("b".into(), PLAIN),
+            ("c".into(), PLAIN),
+            ("d".into(), TYPING)
+        ]
+    );
+    assert_eq!(
+        flags("import typing as t\nif t.TYPE_CHECKING:\n    import a\n"),
+        [("typing".into(), PLAIN), ("a".into(), TYPING)]
+    );
+    assert_eq!(flags("if TYPE_CHECKING:\n    import a\n"), [("a".into(), BRANCH)]);
+}
+
+#[test]
+fn a_literal_dynamic_import_is_an_import_of_kind_dynamic() {
+    let facts = parse(
+        "import importlib\nfrom importlib import import_module\nimportlib.import_module('a.b')\nimport_module('c')\n__import__('d')\nimport_module(name)\ndef f():\n    return importlib.import_module('e')\nx = lambda: import_module('g')\ny = [import_module('h') for _ in z]\n",
+    );
+    let seen = facts
+        .imports
+        .iter()
+        .skip(2)
+        .map(|i| {
+            (
+                i.module.as_str(),
+                i.flags.kind,
+                i.flags.run.lazy,
+                i.flags.run.conditional,
+            )
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        seen,
+        [
+            ("a.b", Kind::Dynamic, false, false),
+            ("c", Kind::Dynamic, false, false),
+            ("d", Kind::Dynamic, false, false),
+            ("e", Kind::Dynamic, true, false),
+            ("g", Kind::Dynamic, true, false),
+            ("h", Kind::Dynamic, false, true)
+        ]
+    );
+}
+
+#[test]
+fn an_implicit_package_initializer_carries_the_flags_of_the_import_that_passes_through() {
+    let tree = ["pkg/__init__.py", "pkg/sub/__init__.py", "pkg/sub/b.py", "main.py"];
+    let facts = Facts {
+        imports: vec![Import {
+            module: "pkg.sub.b".to_owned(),
+            names: vec!["*".to_owned()],
+            flags: BRANCH,
+            ..Import::default()
+        }],
+        ..Facts::default()
+    };
+    let links = Python
+        .scope(&Tree::of(tree.iter().copied(), &[]), &[])
+        .resolve(&facts, "main.py");
+    assert_eq!(
+        links
+            .iter()
+            .map(|l| (l.to.as_str(), l.flags.implicit, l.flags.run.conditional))
+            .collect::<Vec<_>>(),
+        [
+            ("pkg/sub/b.py", false, true),
+            ("pkg/__init__.py", true, true),
+            ("pkg/sub/__init__.py", true, true)
+        ]
+    );
 }

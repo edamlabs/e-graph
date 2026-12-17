@@ -34,6 +34,9 @@ pub const CALLEE: usize = 20;
 /// The call that loads a module by name.
 pub const REQUIRE: &str = "require";
 
+/// A file ending so declares types only.
+pub const DECLARATIONS: &[&str] = &[".d.ts", ".d.mts", ".d.cts"];
+
 /// Per original extension: the extensions tried for it, typed files first, plain scripts after. `""` is a
 /// specifier without any.
 pub const SUBSTITUTES: &[(&[&str], &[&str], &[&str])] = &[

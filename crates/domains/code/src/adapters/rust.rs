@@ -17,7 +17,7 @@ use crate::adapters::rust::parse::Walk;
 use crate::adapters::rust::scope::Project;
 use crate::adapters::{Entry, Language, Scope, Tree};
 use crate::bank::rust as bank;
-use crate::facts::Facts;
+use crate::facts::{Dialect, Facts};
 
 /// The Rust language adapter.
 #[derive(Debug, Clone, Copy)]
@@ -30,6 +30,10 @@ impl Language for Rust {
 
     fn manifests(&self) -> &'static [&'static str] {
         &[bank::MANIFEST]
+    }
+
+    fn dialect(&self) -> Dialect {
+        Dialect::Rust
     }
 
     fn parse(&self, source: &Source) -> Facts {

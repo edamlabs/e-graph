@@ -123,7 +123,11 @@ fn an_include_resolves_to_a_header_of_any_c_or_c_plus_plus_extension() {
         ..Facts::default()
     };
     let tree = Tree::of(["a/x.hpp", "a/m.cpp"].into_iter(), &[]);
-    assert_eq!(Cpp.scope(&tree, &[]).resolve(&facts, "a/m.cpp"), ["a/x.hpp"]);
+    let landed = Cpp.scope(&tree, &[]).resolve(&facts, "a/m.cpp");
+    assert_eq!(
+        landed.iter().map(|link| link.to.as_str()).collect::<Vec<_>>(),
+        ["a/x.hpp"]
+    );
     assert_eq!(Cpp.scope(&tree, &[]).module("a/m.cpp"), None);
 }
 

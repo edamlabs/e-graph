@@ -1,7 +1,7 @@
 //! The code model: files grouped into modules, imports resolved to file edges — Archify's grouping
 //! (`graphs/module.mjs` @ 694919b8): directory depth, refined by package boundaries, root files alone.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use egraph_core::model::graph::{self, Edge, Graph, Node};
 use egraph_engine::Harvest;
@@ -11,7 +11,7 @@ use serde_json::json;
 
 use crate::adapters::{self, Entry, Kind, Language, Scope, Tree};
 use crate::bank;
-use crate::facts::Facts;
+use crate::facts::{Dialect, Facts, Flags, Function};
 
 /// The domain's globs, compiled once.
 #[derive(Debug)]
@@ -107,12 +107,35 @@ fn model_metrics(pairs: &[(&str, u32)]) -> BTreeMap<String, f64> {
 }
 
 /// A module: the key its files share, and those files in path order.
-struct Module<'h> {
+pub struct Module<'h> {
     /// Its name in the graph: a path, a crate, a package; empty for the module of a root file.
-    name: String,
+    pub name: String,
     /// Its short label.
-    label: String,
-    files: Vec<&'h Entry>,
+    pub label: String,
+    pub files: Vec<&'h Entry>,
+}
+
+/// What the imports between two files say together: some of them load, some of them run whenever the file loads.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Tie {
+    pub loads: bool,
+    pub eager: bool,
+}
+
+impl Tie {
+    fn of(flags: Flags, dialect: Dialect) -> Self {
+        Self {
+            loads: flags.loads(),
+            eager: flags.eager(dialect),
+        }
+    }
+
+    fn join(self, other: Self) -> Self {
+        Self {
+            loads: self.loads || other.loads,
+            eager: self.eager || other.eager,
+        }
+    }
 }
 
 /// The code model of a harvest: source files grouped into modules, by module id, and their import pairs.
@@ -121,7 +144,11 @@ pub struct Model<'h> {
     /// Every source file, module by module: the order file and function indices follow.
     ordered: Vec<&'h Entry>,
     /// Pairs of distinct source files, as indices into `ordered`, joined by at least one resolved import.
-    pairs: BTreeSet<(usize, usize)>,
+    pairs: BTreeMap<(usize, usize), Tie>,
+    /// The module of each file, as its position among the modules.
+    homes: Vec<usize>,
+    /// Every function with the file it is in, in the order of their ids.
+    functions: Vec<(usize, &'h Function)>,
 }
 
 impl<'h> Model<'h> {
@@ -252,32 +279,96 @@ impl<'h> Model<'h> {
         let pairs = ordered
             .iter()
             .enumerate()
-            .filter_map(|(from, (source, facts))| scope(&source.path).map(|scope| (from, source, facts, scope)))
-            .flat_map(|(from, source, facts, scope)| {
+            .filter_map(|(from, (source, facts))| {
+                let dialect = adapters::of(&source.path)?.dialect();
+                scope(&source.path).map(|scope| (from, source, facts, scope, dialect))
+            })
+            .flat_map(|(from, source, facts, scope, dialect)| {
                 let index = &index;
-                scope.resolve(facts, &source.path).into_iter().filter_map(move |to| {
+                scope.resolve(facts, &source.path).into_iter().filter_map(move |link| {
                     index
-                        .get(to.as_str())
+                        .get(link.to.as_str())
                         .copied()
                         .filter(|&to| to != from)
-                        .map(|to| (from, to))
+                        .map(|to| ((from, to), Tie::of(link.flags, dialect)))
                 })
             })
-            .collect::<BTreeSet<_>>();
+            .fold(BTreeMap::new(), |mut ties: BTreeMap<_, Tie>, (pair, tie)| {
+                ties.entry(pair)
+                    .and_modify(|known| *known = known.join(tie))
+                    .or_insert(tie);
+                ties
+            });
+        let homes = modules
+            .values()
+            .enumerate()
+            .flat_map(|(at, module)| std::iter::repeat_n(at, module.files.len()))
+            .collect();
+        let mut functions = ordered
+            .iter()
+            .enumerate()
+            .flat_map(|(i, (_, facts))| facts.functions.iter().map(move |function| (i, function)))
+            .collect::<Vec<_>>();
+        functions.sort_by(|a, b| (a.0, a.1.line, &a.1.name).cmp(&(b.0, b.1.line, &b.1.name)));
         Self {
             modules,
             ordered,
             pairs,
+            homes,
+            functions,
         }
     }
 
-    fn graph_file(path: &str) -> String {
+    /// The modules in the order of their ids.
+    pub fn modules(&self) -> impl ExactSizeIterator<Item = (&str, &Module<'h>)> {
+        self.modules.iter().map(|(slug, module)| (slug.as_str(), module))
+    }
+
+    /// Every source file, module by module.
+    #[must_use]
+    pub fn files(&self) -> &[&'h Entry] {
+        &self.ordered
+    }
+
+    /// The position of each file's module among [`Model::modules`].
+    #[must_use]
+    pub fn homes(&self) -> &[usize] {
+        &self.homes
+    }
+
+    /// What the imports of each pair of files, as positions in [`Model::files`], say together.
+    #[must_use]
+    pub fn ties(&self) -> &BTreeMap<(usize, usize), Tie> {
+        &self.pairs
+    }
+
+    /// Every function with the position of its file, in the order of their ids.
+    #[must_use]
+    pub fn functions(&self) -> &[(usize, &'h Function)] {
+        &self.functions
+    }
+
+    /// The id of a module.
+    #[must_use]
+    pub fn module_id(slug: &str) -> String {
+        format!("module:{slug}")
+    }
+
+    /// The id of a function, by its position in [`Model::functions`].
+    #[must_use]
+    pub fn function_id(at: usize) -> String {
+        format!("function:{at:06}")
+    }
+
+    /// The id of a file.
+    #[must_use]
+    pub fn file_id(path: &str) -> String {
         format!("file:{path}")
     }
 
     fn graph_modules(&self) -> impl Iterator<Item = Node> + '_ {
         self.modules.iter().map(|(slug, module)| Node {
-            id: format!("module:{slug}"),
+            id: Self::module_id(slug),
             label: bank::MODULE.to_owned(),
             name: module.name.clone(),
             parent: None,
@@ -290,10 +381,10 @@ impl<'h> Model<'h> {
     fn graph_files(&self) -> impl Iterator<Item = Node> + '_ {
         self.modules.iter().flat_map(|(slug, module)| {
             module.files.iter().map(move |(source, facts)| Node {
-                id: Self::graph_file(&source.path),
+                id: Self::file_id(&source.path),
                 label: bank::FILE.to_owned(),
                 name: source.path.clone(),
-                parent: Some(format!("module:{slug}")),
+                parent: Some(Self::module_id(slug)),
                 metrics: model_metrics(&[(bank::LOC, facts.loc)]),
                 props: None,
                 source: Some(json!({ "uri": source.path })),
@@ -302,21 +393,15 @@ impl<'h> Model<'h> {
     }
 
     fn graph_functions(&self) -> impl Iterator<Item = Node> + '_ {
-        let mut functions = self
-            .ordered
+        self.functions
             .iter()
             .enumerate()
-            .flat_map(|(i, (source, facts))| facts.functions.iter().map(move |function| (i, source, function)))
-            .collect::<Vec<_>>();
-        functions.sort_by(|a, b| (a.0, a.2.line, &a.2.name).cmp(&(b.0, b.2.line, &b.2.name)));
-        functions
-            .into_iter()
-            .enumerate()
-            .map(|(i, (_, source, function))| Node {
-                id: format!("function:{i:06}"),
+            .map(|(i, &(file, function))| (i, &self.ordered[file].0, function))
+            .map(|(i, source, function)| Node {
+                id: Self::function_id(i),
                 label: bank::FUNCTION.to_owned(),
                 name: function.name.clone(),
-                parent: Some(Self::graph_file(&source.path)),
+                parent: Some(Self::file_id(&source.path)),
                 metrics: model_metrics(&[
                     (bank::COMPLEXITY, function.complexity),
                     (bank::ORDER, function.line),
@@ -331,10 +416,10 @@ impl<'h> Model<'h> {
     /// One edge per pair of distinct source files joined by at least one resolved import.
     fn graph_edges(&self) -> Vec<Edge> {
         self.pairs
-            .iter()
+            .keys()
             .map(|&(from, to)| Edge {
-                from: Self::graph_file(&self.ordered[from].0.path),
-                to: Self::graph_file(&self.ordered[to].0.path),
+                from: Self::file_id(&self.ordered[from].0.path),
+                to: Self::file_id(&self.ordered[to].0.path),
                 label: bank::IMPORTS.to_owned(),
                 weight: 1.0,
                 props: None,

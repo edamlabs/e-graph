@@ -51,6 +51,8 @@ pub struct Use {
     pub module: String,
     /// The inline modules it sits in, outermost first.
     pub chain: Vec<String>,
+    /// Whether the source profile cannot say it is there: a `mod x;` under a `cfg` it does not settle.
+    pub conditional: bool,
 }
 
 /// What a Rust file carries besides its functions.

@@ -190,10 +190,15 @@ fn resolve(path: &str, from: &str, files: &[&str]) -> Vec<String> {
             level: 0,
             module: path.to_owned(),
             names: vec!["*".to_owned()],
+            ..Import::default()
         }],
         ..Facts::default()
     };
-    Go.scope(&tree, &refs).resolve(&facts, from)
+    Go.scope(&tree, &refs)
+        .resolve(&facts, from)
+        .into_iter()
+        .map(|link| link.to)
+        .collect()
 }
 
 #[test]

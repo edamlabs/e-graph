@@ -173,7 +173,11 @@ fn scoped<R>(files: Files, notes: Files, then: impl FnOnce(&dyn egraph_code::ada
 fn lands(files: Files, notes: Files, from: &str) -> Vec<String> {
     scoped(files, notes, |scope, entries| {
         let facts = &entries.iter().find(|(s, _)| s.path == from).unwrap().1;
-        let mut found = scope.resolve(facts, from);
+        let mut found = scope
+            .resolve(facts, from)
+            .into_iter()
+            .map(|link| link.to)
+            .collect::<Vec<_>>();
         found.sort();
         found.dedup();
         found

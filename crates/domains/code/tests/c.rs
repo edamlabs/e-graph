@@ -32,6 +32,9 @@ fn resolve(module: &str, quoted: bool, from: &str, files: &[&str]) -> Vec<String
     };
     C.scope(&Tree::of(files.iter().copied(), &[]), &[])
         .resolve(&facts, from)
+        .into_iter()
+        .map(|link| link.to)
+        .collect()
 }
 
 #[test]

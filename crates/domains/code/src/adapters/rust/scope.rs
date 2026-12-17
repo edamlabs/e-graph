@@ -3,10 +3,10 @@
 use foldhash::HashMap;
 
 use crate::adapters::rust::modules::Build;
-use crate::adapters::{Entry, Scope, Tree};
+use crate::adapters::{Entry, Link, Scope, Tree};
 use crate::bank::rust as bank;
 use crate::facts::rust::{Origin, Use};
-use crate::facts::{Extra, Facts};
+use crate::facts::{Extra, Facts, Flags, Run};
 
 /// What a name stands for inside a module.
 #[derive(Debug, Clone)]
@@ -200,7 +200,7 @@ impl Scope for Project {
         self.crates.is_empty() || self.owners.contains_key(path)
     }
 
-    fn resolve(&self, facts: &Facts, from: &str) -> Vec<String> {
+    fn resolve(&self, facts: &Facts, from: &str) -> Vec<Link> {
         let Extra::Rust(rust) = &facts.extra else {
             return Vec::new();
         };
@@ -213,6 +213,16 @@ impl Scope for Project {
                     .flatten()
                     .filter_map(|&krate| self.index.get(&Build::key(krate, from, &import.chain)))
                     .filter_map(|&module| self.resolve_import(import, module, from))
+                    .map(|to| Link {
+                        to,
+                        flags: Flags {
+                            run: Run {
+                                conditional: import.conditional,
+                                ..Run::default()
+                            },
+                            ..Flags::default()
+                        },
+                    })
             })
             .collect()
     }

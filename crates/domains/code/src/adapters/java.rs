@@ -18,7 +18,7 @@ use crate::adapters::java::parse::Declare;
 use crate::adapters::java::scope::Project;
 use crate::adapters::{Entry, Language, Scope, Tree};
 use crate::bank::java as bank;
-use crate::facts::{Extra, Facts};
+use crate::facts::{Dialect, Extra, Facts};
 
 /// The Java language adapter.
 #[derive(Debug, Clone, Copy)]
@@ -31,6 +31,10 @@ impl Language for Java {
 
     fn manifests(&self) -> &'static [&'static str] {
         bank::MANIFESTS
+    }
+
+    fn dialect(&self) -> Dialect {
+        Dialect::Java
     }
 
     fn parse(&self, source: &Source) -> Facts {

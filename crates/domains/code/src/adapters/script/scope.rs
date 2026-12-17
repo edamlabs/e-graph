@@ -5,7 +5,7 @@ use foldhash::{HashMap, HashMapExt};
 use crate::adapters::script::Script;
 
 use crate::adapters::script::config::Options;
-use crate::adapters::{Scope, Tree};
+use crate::adapters::{Link, Scope, Tree};
 use crate::bank::script as bank;
 use crate::facts::Facts;
 
@@ -184,7 +184,7 @@ impl Scope for Project<'_> {
     }
 
     /// The one file each specifier names, trying TypeScript sources before plain scripts.
-    fn resolve(&self, facts: &Facts, from: &str) -> Vec<String> {
+    fn resolve(&self, facts: &Facts, from: &str) -> Vec<Link> {
         facts
             .imports
             .iter()
@@ -192,6 +192,10 @@ impl Scope for Project<'_> {
                 [Pass::Typed, Pass::Plain]
                     .into_iter()
                     .find_map(|pass| self.resolve_pass(&import.module, from, pass))
+                    .map(|to| Link {
+                        to,
+                        flags: import.flags,
+                    })
             })
             .collect()
     }
