@@ -2,6 +2,7 @@
 //!
 //! The `dependency-layers` method derives from the Atlas 3D view of Archify (<https://github.com/tt-a1i/archify>).
 
+pub mod algo;
 pub mod error;
 pub mod model;
 

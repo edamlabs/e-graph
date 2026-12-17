@@ -4,10 +4,7 @@
 use std::cmp::{Ordering, Reverse};
 use std::collections::BinaryHeap;
 
-use fixedbitset::FixedBitSet;
-use petgraph::algo::tarjan_scc;
-use petgraph::graph::{DiGraph, NodeIndex};
-
+use crate::algo::{Components, Digraph};
 use crate::strategy::{Ground, Shape, Strategy};
 
 /// Grows the tree from the most relied-upon container along the strongest relations.
@@ -37,39 +34,7 @@ impl Adjacency {
     }
 }
 
-/// Cycle groups in Tarjan's reverse topological order: a group's dependencies come before it.
-struct Groups {
-    of: Vec<usize>,
-    members: Vec<Vec<usize>>,
-}
-
-impl Groups {
-    fn new(n: usize, adjacency: &Adjacency) -> Self {
-        let mut graph: DiGraph<(), ()> = DiGraph::with_capacity(n, 0);
-        (0..n).for_each(|_| {
-            graph.add_node(());
-        });
-        for (a, targets) in adjacency.out.iter().enumerate() {
-            for &(b, _) in targets {
-                graph.add_edge(NodeIndex::new(a), NodeIndex::new(b), ());
-            }
-        }
-        let members: Vec<Vec<usize>> = tarjan_scc(&graph)
-            .into_iter()
-            .map(|group| {
-                let mut ids: Vec<usize> = group.into_iter().map(NodeIndex::index).collect();
-                ids.sort_unstable();
-                ids
-            })
-            .collect();
-        let mut of = vec![0; n];
-        members
-            .iter()
-            .enumerate()
-            .for_each(|(g, ids)| ids.iter().for_each(|&v| of[v] = g));
-        Self { of, members }
-    }
-
+impl Components {
     /// Longest chain down to a group with no outgoing relation, one pass in Tarjan order.
     fn layers(&self, adjacency: &Adjacency) -> Vec<usize> {
         let mut layer = vec![0; self.members.len()];
@@ -83,27 +48,6 @@ impl Groups {
                 .unwrap_or(0);
         });
         layer
-    }
-
-    /// Containers that reach each container, itself excluded: ancestor sets over the condensation, as bitsets.
-    fn reach(&self, n: usize, adjacency: &Adjacency) -> Vec<usize> {
-        let mut ancestors: Vec<FixedBitSet> = vec![FixedBitSet::with_capacity(n); self.members.len()];
-        (0..self.members.len()).rev().for_each(|g| {
-            let mut set = FixedBitSet::with_capacity(n);
-            self.members[g]
-                .iter()
-                .flat_map(|&v| adjacency.inn[v].iter())
-                .map(|&(a, _)| self.of[a])
-                .filter(|&h| h != g)
-                .for_each(|h| {
-                    set.union_with(&ancestors[h]);
-                    self.members[h].iter().for_each(|&m| set.insert(m));
-                });
-            ancestors[g] = set;
-        });
-        (0..n)
-            .map(|v| ancestors[self.of[v]].count_ones(..) + self.members[self.of[v]].len() - 1)
-            .collect()
     }
 }
 
@@ -242,7 +186,7 @@ impl Layers {
     fn next_root(
         growth: &Growth,
         adjacency: &Adjacency,
-        groups: &Groups,
+        groups: &Components,
         reach: &[usize],
         sizes: &[f64],
     ) -> Option<usize> {
@@ -272,9 +216,10 @@ impl Layers {
     fn shape(ground: &Ground<'_>, heap: bool) -> Shape {
         let n = ground.names.len();
         let adjacency = Adjacency::new(ground);
-        let groups = Groups::new(n, &adjacency);
+        let graph = Digraph::new(n, ground.edges.keys().copied());
+        let groups = graph.components();
         let group_layer = groups.layers(&adjacency);
-        let reach = groups.reach(n, &adjacency);
+        let reach = groups.reach(&graph);
         let fan_in: Vec<usize> = adjacency.inn.iter().map(Vec::len).collect();
         let fan_out: Vec<usize> = adjacency.out.iter().map(Vec::len).collect();
         let trunk = Self::trunk(&reach, &fan_in, &ground.sizes);
