@@ -9,17 +9,9 @@ use foldhash::{HashMap, HashSet};
 use globset::{Glob, GlobSet, GlobSetBuilder};
 use serde_json::json;
 
-use crate::adapters::{self, Entry, Language, Scope, Tree};
+use crate::adapters::{self, Entry, Kind, Language, Scope, Tree};
 use crate::bank;
 use crate::facts::Facts;
-
-/// What a file is to the graph.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Kind {
-    Source,
-    Test,
-    Generated,
-}
 
 /// The domain's globs, compiled once.
 #[derive(Debug)]
@@ -205,8 +197,11 @@ impl<'h> Model<'h> {
     /// The model of a harvest under a selection.
     #[must_use]
     pub fn of(harvest: &'h Harvest<Facts>, select: &Select) -> Self {
-        let tree = Tree::of(
-            harvest.parsed.iter().map(|(source, _)| source.path.as_str()),
+        let tree = Tree::of_kinds(
+            harvest
+                .parsed
+                .iter()
+                .map(|(source, _)| (source.path.as_str(), select.kind(&source.path))),
             &harvest.notes,
         );
         let mut spoken: Vec<(&'static dyn Language, Vec<&'h Entry>)> = Vec::new();

@@ -13,10 +13,9 @@ use foldhash::{HashMap, HashMapExt, HashSet, HashSetExt};
 use serde::{Deserialize, Serialize};
 use tree_sitter::{Node, Parser, Point};
 
-use crate::adapters::{Entry, Language, Scope, Tree};
+use crate::adapters::{Entry, Kind, Language, Scope, Tree};
 use crate::bank::java::{self as bank, field, kind};
 use crate::facts::{Facts, Function, Import};
-use crate::model::{Kind, Select};
 
 /// The Java language adapter.
 #[derive(Debug, Clone, Copy)]
@@ -819,11 +818,10 @@ impl Java {
     /// The module of every file that has one: the Maven or Gradle module owning it when there are several, else
     /// its package split below the shared prefix of its source root.
     fn scope_modules(tree: &Tree, files: &[&Entry]) -> HashMap<String, (String, String)> {
-        let select = Select::of();
         let paths = files
             .iter()
             .map(|(source, _)| source.path.as_str())
-            .filter(|path| path.contains('/') && select.kind(path) == Kind::Source)
+            .filter(|path| path.contains('/') && tree.kinds.get(*path) == Some(&Kind::Source))
             .collect::<Vec<_>>();
         let builds = tree
             .notes

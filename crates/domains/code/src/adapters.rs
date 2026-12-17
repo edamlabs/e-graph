@@ -16,25 +16,42 @@ use crate::facts::{Facts, Import};
 /// One parsed file: its source and what its language found in it.
 pub type Entry = (Source, Facts);
 
+/// What a file is to the graph.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    Source,
+    Test,
+    Generated,
+}
+
 /// The tree a scan read: every parsed path, the directories above them, and the manifests noted on the way.
 #[derive(Debug, Default)]
 pub struct Tree {
     pub files: HashSet<String>,
     pub dirs: HashSet<String>,
+    /// What each parsed path is to the graph, by the selection the model applies.
+    pub kinds: HashMap<String, Kind>,
     /// Text of every noted file (a package marker, a language's manifest), by path.
     pub notes: HashMap<String, String>,
 }
 
 impl Tree {
-    /// The tree of a set of paths, with every directory above them, and the noted files.
+    /// The tree of a set of source paths, with every directory above them, and the noted files.
     pub fn of<'p>(paths: impl Iterator<Item = &'p str>, notes: &[Source]) -> Self {
+        Self::of_kinds(paths.map(|path| (path, Kind::Source)), notes)
+    }
+
+    /// The tree of a set of paths with the kind of each, the directories above them, and the noted files.
+    pub fn of_kinds<'p>(paths: impl Iterator<Item = (&'p str, Kind)>, notes: &[Source]) -> Self {
         let mut tree = Self {
             files: HashSet::new(),
             dirs: HashSet::new(),
+            kinds: HashMap::new(),
             notes: HashMap::new(),
         };
-        paths.for_each(|path| {
+        paths.for_each(|(path, kind)| {
             tree.files.insert(path.to_owned());
+            tree.kinds.insert(path.to_owned(), kind);
             path.match_indices('/').for_each(|(at, _)| {
                 tree.dirs.insert(path[..at].to_owned());
             });
