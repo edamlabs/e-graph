@@ -7,8 +7,9 @@ Three JSON documents join the pieces. Their schemas are in `schemas/` and there 
 | Graph | `schemas/graph.schema.json` | Core input |
 | View | `schemas/view.schema.json` | Core input |
 | Projection | `schemas/projection.schema.json` | Core output, renderer input |
+| Annotation | `schemas/annotation.schema.json` | One annotator's contribution, merged into a graph |
 
-Each carries a `schema` field with name and version (`graph/0.1`, `view/0.1`, `projection/0.1`). An incompatible change bumps the number.
+Each carries a `schema` field with name and version (`graph/0.1`, `view/0.1`, `projection/0.1`, `annotation/0.1`). An incompatible change bumps the number.
 
 ## 1. Graph (`graph.json`)
 
@@ -47,6 +48,50 @@ Rules:
 - `weight` is 1 when omitted; otherwise it lies in (0, 2^53].
 - The metrics the view names as sizes (`unitSize`, `elementSize`) lie in [0, 2^53]; any other metric is free.
 - A signal names the affected nodes in `nodes` and, if it refers to specific relations, the pairs in `edges`.
+
+### Annotations
+
+A graph may carry what annotators say about it. The fields are additive and omitted when empty: a graph without them is byte-identical to one written before they existed.
+
+```json
+{
+  "namespaces": [
+    { "name": "acme.risk", "version": "1.0.0", "provenance": "probe:risk@1.0.0",
+      "rollup": { "score": "max", "findings": "sum" } }
+  ],
+  "annotations": {
+    "graph": { "acme.risk": { "model": "probe-v1" } },
+    "nodes": { "fn-connect": { "acme.risk": { "score": 9, "findings": 2 } } }
+  },
+  "annotationErrors": [
+    { "namespace": "acme.tags", "kind": "timeout", "message": "tag pass timed out", "target": "f-main" }
+  ]
+}
+```
+
+- A **namespace** is declared once and has one writer. `name` is unique in the document; `version` and `provenance` (`<tool>:<name>@<version>`) say who wrote the values and with what. `rollup` maps each key that aggregates up the containment to `count`, `sum`, `min`, `max`, `any`, `all` or `set`. `schema` (optional) is a JSON Schema for the values: the core copies it and never evaluates it.
+- `annotations.graph` holds values about the graph itself, and `annotations.nodes` values about nodes by id, both as `{ <namespace>: { <key>: <value> } }`. Values are any JSON. Keys are sorted.
+- A value under a namespace that is not declared (`undeclared-namespace`), a node id that is not in `nodes` (`unknown-annotation-node`), two declarations of one name (`duplicate-namespace`) and a node value that its key's aggregation cannot take (`invalid-rollup`) are validation errors. `count` takes any value; `sum`, `min` and `max` numbers; `any` and `all` booleans; `set` a scalar or an array of scalars.
+- `annotationErrors` records an annotator that produced nothing for a target (`kind`: `panic`, `timeout`, `error` or `refused`). `target` is a node id, or `source:<uri>` when the annotator could not resolve it to a node; absent when the failure concerns the graph. The scan finished anyway.
+
+#### Annotation document (`annotation/0.1`)
+
+What one annotator, in or out of process, hands back; `egraph annotate` and `egraph_core::merge` place it in a graph.
+
+```json
+{
+  "schema": "annotation/0.1",
+  "namespace": { "name": "acme.risk", "version": "1.0.0", "provenance": "probe:risk@1.0.0", "rollup": { "score": "max" } },
+  "graph": { "model": "probe-v1" },
+  "nodes": { "fn-connect": { "score": 9 } },
+  "errors": [],
+  "digest": "84f5c27b…"
+}
+```
+
+- The document has one namespace, so it cannot write under another: `graph` and `nodes` are `{ <key>: <value> }`.
+- `digest` (optional) is the hex SHA-256 of the graph it read: the canonical JSON of the graph (object keys sorted, no whitespace) without `namespaces`, `annotations` and `annotationErrors`. Merging refuses a graph whose digest differs (`digest-mismatch`), so a stale annotation is detectable. Because annotations are stripped, the digest does not change as documents are merged.
+- Merging refuses a namespace the graph or another document already holds (`duplicate-namespace`): one writer per namespace.
 
 ## 2. View (`view.json`)
 
@@ -108,6 +153,8 @@ The structure already computed. Internal references are indices into the arrays 
 }
 ```
 
+When the graph carries annotations the projection adds, all omitted when empty: `namespaces` (the declarations, sorted by name), `annotations` (the graph's own values), `annotationErrors` (sorted by namespace, kind, message, target), and on each container, unit and element its own `annotations`, and on containers and units a `rollup`. Both have the shape `{ <namespace>: { <key>: <value> } }`. The renderer shows them without knowing any namespace or key.
+
 Container fields:
 
 | Field | Meaning |
@@ -134,6 +181,7 @@ Other fields:
 - `elements[].signal`: index of the most severe signal naming that element, or -1.
 - `links`: relations between units, already lifted (an edge between elements is lifted to their units). Used for highlighting on selection.
 - `threads`: aggregated relations between containers that are not branches.
+- `containers[].rollup` and `units[].rollup`: each key a namespace declares an aggregation for, over the node itself and everything below it in the containment, folded content included. A key with no value anywhere below is absent. `count` is the number of nodes carrying the key, `sum`, `min` and `max` the number, `any` and `all` the boolean, `set` the distinct scalars sorted (null, booleans, numbers, text; an array contributes its members). Elements have no rollup, and an aggregated unit has neither `annotations` nor `rollup`: it stands for many, and the container's rollup carries the real figures.
 - `stats.insideLinks`, `branchLinks`, `threadLinks`: how many `links` fall inside a container, on a branch or on a thread. They must add up to the total weight of `links`.
 
 ## Order within the projection
@@ -144,6 +192,7 @@ So that the output is deterministic:
 - Units: by container index, then by `name`, then by `id`.
 - Elements: by unit index, then by the `elementOrder` metric, then by `name`, then by `id`.
 - `links` and `threads`: by `from`, then by `to`, then by `label`.
+- Namespaces by `name`; the keys of every annotation and rollup object sorted.
 
 ## The cut
 

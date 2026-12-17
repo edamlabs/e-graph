@@ -1,0 +1,203 @@
+{
+  "schema": "graph/0.1",
+  "domain": "code",
+  "title": "Minimal example",
+  "nodes": [
+    {
+      "id": "m-app",
+      "label": "Module",
+      "name": "app",
+      "parent": null,
+      "metrics": {}
+    },
+    {
+      "id": "m-services",
+      "label": "Module",
+      "name": "services",
+      "parent": null,
+      "metrics": {}
+    },
+    {
+      "id": "m-core",
+      "label": "Module",
+      "name": "core",
+      "parent": null,
+      "metrics": {}
+    },
+    {
+      "id": "f-main",
+      "label": "File",
+      "name": "app/main.ts",
+      "parent": "m-app",
+      "metrics": {
+        "loc": 40.0
+      },
+      "source": {
+        "uri": "app/main.ts"
+      }
+    },
+    {
+      "id": "f-user",
+      "label": "File",
+      "name": "services/user.ts",
+      "parent": "m-services",
+      "metrics": {
+        "loc": 120.0
+      },
+      "source": {
+        "uri": "services/user.ts"
+      }
+    },
+    {
+      "id": "f-db",
+      "label": "File",
+      "name": "core/db.ts",
+      "parent": "m-core",
+      "metrics": {
+        "loc": 200.0
+      },
+      "source": {
+        "uri": "core/db.ts"
+      }
+    },
+    {
+      "id": "fn-getUser",
+      "label": "Function",
+      "name": "getUser",
+      "parent": "f-user",
+      "metrics": {
+        "complexity": 3.0,
+        "order": 8.0
+      }
+    },
+    {
+      "id": "fn-connect",
+      "label": "Function",
+      "name": "connect",
+      "parent": "f-db",
+      "metrics": {
+        "complexity": 14.0,
+        "order": 12.0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "f-main",
+      "to": "f-user",
+      "label": "imports",
+      "weight": 1.0
+    },
+    {
+      "from": "f-main",
+      "to": "f-db",
+      "label": "imports",
+      "weight": 1.0
+    },
+    {
+      "from": "f-user",
+      "to": "f-db",
+      "label": "imports",
+      "weight": 1.0
+    }
+  ],
+  "signals": [
+    {
+      "id": "s1",
+      "kind": "complexity/function",
+      "severity": "warning",
+      "message": "Function too complex",
+      "nodes": [
+        "fn-connect"
+      ],
+      "edges": []
+    }
+  ],
+  "namespaces": [
+    {
+      "name": "acme.risk",
+      "version": "1.0.0",
+      "provenance": "probe:risk@1.0.0",
+      "rollup": {
+        "findings": "sum",
+        "flagged": "any",
+        "score": "max"
+      }
+    },
+    {
+      "name": "acme.tags",
+      "version": "0.2.0",
+      "provenance": "probe:tags@0.2.0",
+      "rollup": {
+        "labels": "set",
+        "reviewed": "all"
+      }
+    }
+  ],
+  "annotations": {
+    "graph": {
+      "acme.risk": {
+        "model": "probe-v1"
+      },
+      "acme.tags": {
+        "owner": "team-core"
+      }
+    },
+    "nodes": {
+      "f-db": {
+        "acme.risk": {
+          "score": 4
+        },
+        "acme.tags": {
+          "labels": [
+            "db",
+            "core"
+          ],
+          "reviewed": true
+        }
+      },
+      "f-user": {
+        "acme.tags": {
+          "labels": [
+            "api"
+          ],
+          "reviewed": false
+        }
+      },
+      "fn-connect": {
+        "acme.risk": {
+          "findings": 2,
+          "flagged": true,
+          "score": 9
+        },
+        "acme.tags": {
+          "labels": [
+            "hot"
+          ]
+        }
+      },
+      "fn-getUser": {
+        "acme.risk": {
+          "findings": 0,
+          "flagged": false,
+          "score": 3
+        }
+      },
+      "m-core": {
+        "acme.tags": {
+          "labels": [
+            "core"
+          ]
+        }
+      }
+    }
+  },
+  "annotationErrors": [
+    {
+      "namespace": "acme.tags",
+      "kind": "timeout",
+      "message": "tag pass timed out on app/main.ts",
+      "target": "f-main"
+    }
+  ]
+}

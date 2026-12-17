@@ -37,3 +37,4 @@ node_modules/
 
 # Pinned checkouts of the repository registry (make fetch)
 /tests/resources/repos/
+__pycache__/

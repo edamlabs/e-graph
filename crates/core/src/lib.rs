@@ -7,9 +7,12 @@ pub mod error;
 pub mod model;
 
 mod catalog;
+mod check;
 mod emit;
 mod fold;
 mod lift;
+mod merge;
+mod rollup;
 mod strategy;
 mod totals;
 mod tree;
@@ -19,9 +22,12 @@ use crate::emit::Emit;
 use crate::error::Error;
 use crate::fold::Fold;
 use crate::lift::Lift;
+use crate::merge::Merge;
+use crate::model::annotation::Document;
 use crate::model::graph::Graph;
 use crate::model::projection::Projection;
 use crate::model::view::{self, Cut, View};
+use crate::rollup::Rollup;
 use crate::strategy::Ground;
 use crate::totals::Census;
 use crate::tree::Tree;
@@ -33,6 +39,22 @@ use crate::tree::Tree;
 /// violation, edge or signal naming an unknown node.
 pub fn validate(graph: &Graph, view: &View) -> Result<(), Error> {
     Tree::build(graph, view).map(|_| ())
+}
+
+/// Merge annotation documents into a graph: one writer per namespace, in whatever order the documents come.
+///
+/// # Errors
+/// A document of another schema, a namespace the graph or another document already holds, a digest that is not the
+/// graph's, and every violation [`validate`] reports about annotations.
+pub fn merge(graph: Graph, documents: &[Document]) -> Result<Graph, Error> {
+    Merge::run(graph, documents)
+}
+
+/// The hex SHA-256 of the graph's canonical JSON without its namespaces, annotations and annotation errors: what an
+/// annotation document names as the graph it read.
+#[must_use]
+pub fn digest(graph: &Graph) -> String {
+    Merge::digest(graph)
 }
 
 /// Project a graph through its view and cut.
@@ -51,6 +73,7 @@ pub fn project(graph: &Graph, view: &View, cut: &Cut) -> Result<Projection, Erro
     let catalog = Catalog::build(graph, view, &tree, &fold, relations.is_none());
     let lift = Lift::build(graph, &tree, &catalog, relations);
     let census = Census::build(graph, view, &tree);
+    let rollup = Rollup::build(graph, &tree);
     let ground = Ground {
         names: catalog
             .containers
@@ -83,6 +106,7 @@ pub fn project(graph: &Graph, view: &View, cut: &Cut) -> Result<Projection, Erro
         catalog: &catalog,
         fold: &fold,
         census: &census,
+        rollup: &rollup,
         shape: &shape,
     };
     let mut projection = emit.run(lift, signals, &strongest);

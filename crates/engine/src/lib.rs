@@ -2,12 +2,20 @@
 //!
 //! It knows no domain. A domain plugs in through [`Domain`]; the graph algorithms stay in `egraph-core`.
 
+pub mod annotator;
+pub mod config;
+pub mod schedule;
+pub mod stdio;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use egraph_core::model::graph::Graph;
 use egraph_core::model::view::View;
 use rayon::prelude::*;
+
+use crate::annotator::{Mode, Registry};
+use crate::schedule::{Schedule, SourceRun};
 
 /// What a domain does with a path of the tree.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -108,11 +116,11 @@ fn run_read(root: &Path, path: String) -> Result<Source, Error> {
     })
 }
 
-/// Run a domain over the tree at `root`: one sequential walk, parallel read and parse, one emit.
-///
-/// # Errors
-/// A directory or file of the tree that cannot be read.
-pub fn run<D: Domain>(domain: &D, root: &Path) -> Result<Emit, Error> {
+/// What the walk and the parse hand back: the harvest, and what each source's side-channel said about it.
+type Parsed<D, X> = Result<(Harvest<<D as Domain>::Facts>, Vec<X>), Error>;
+
+/// One sequential walk, parallel read and parse (`beside` runs on each source in the same task), the notes read.
+fn run_harvest<D: Domain, X: Send>(domain: &D, root: &Path, beside: &(impl Fn(&Source) -> X + Sync)) -> Parsed<D, X> {
     let mut found = Vec::new();
     run_walk(domain, root, "", &mut found)?;
     let (wanted, marked): (Vec<_>, Vec<_>) = found.into_iter().partition(|(_, want)| *want == Want::Parse);
@@ -121,10 +129,12 @@ pub fn run<D: Domain>(domain: &D, root: &Path) -> Result<Emit, Error> {
         .map(|(path, _)| {
             let source = run_read(root, path)?;
             let facts = domain.parse(&source);
-            Ok((source, facts))
+            let side = beside(&source);
+            Ok((source, facts, side))
         })
         .collect::<Result<Vec<_>, Error>>()?;
     parsed.sort_by(|a, b| a.0.path.cmp(&b.0.path));
+    let (parsed, sides): (Vec<_>, Vec<_>) = parsed.into_iter().map(|(s, f, x)| ((s, f), x)).unzip();
     let notes = marked
         .into_iter()
         .map(|(path, _)| run_read(root, path))
@@ -134,5 +144,32 @@ pub fn run<D: Domain>(domain: &D, root: &Path) -> Result<Emit, Error> {
         .ok()
         .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
         .unwrap_or_default();
-    Ok(domain.emit(Harvest { title, parsed, notes }))
+    Ok((Harvest { title, parsed, notes }, sides))
+}
+
+/// Run a domain over the tree at `root`: one sequential walk, parallel read and parse, one emit.
+///
+/// # Errors
+/// A directory or file of the tree that cannot be read.
+pub fn run<D: Domain>(domain: &D, root: &Path) -> Result<Emit, Error> {
+    run_harvest(domain, root, &|_| ()).map(|(harvest, _)| domain.emit(harvest))
+}
+
+/// [`run`] with annotators: the source ones read each source beside its parse, the domain emits, then the others run
+/// stage by stage over the finished graph and their values are merged into it. Annotators in job mode are left to
+/// whoever submits them. An empty registry is [`run`].
+///
+/// # Errors
+/// As [`run`]; an annotator's own failure never is one, it becomes an `annotationErrors` record.
+pub fn run_with<D: Domain>(domain: &D, root: &Path, registry: &Registry) -> Result<Emit, Error> {
+    if registry.is_empty() {
+        return run(domain, root);
+    }
+    let schedule = Schedule::new(registry, Mode::Direct);
+    let (harvest, sides): (_, Vec<Vec<SourceRun>>) = run_harvest(domain, root, &|source| schedule.source(source))?;
+    let Emit { graph, view } = domain.emit(harvest);
+    let graph = schedule
+        .run(graph, sides.into_iter().flatten().collect(), &|_| ())?
+        .graph;
+    Ok(Emit { graph, view })
 }

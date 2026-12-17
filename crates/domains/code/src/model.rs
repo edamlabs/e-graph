@@ -3,6 +3,7 @@
 
 use std::collections::BTreeMap;
 
+use egraph_core::model::annotation::Annotations;
 use egraph_core::model::graph::{self, Edge, Graph, Node};
 use egraph_engine::Harvest;
 use foldhash::{HashMap, HashSet};
@@ -486,6 +487,9 @@ impl<'h> Model<'h> {
                 .collect(),
             edges: self.graph_edges(),
             signals: Vec::new(),
+            namespaces: Vec::new(),
+            annotations: Annotations::default(),
+            annotation_errors: Vec::new(),
         }
     }
 }

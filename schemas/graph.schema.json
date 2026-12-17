@@ -156,6 +156,114 @@
           }
         }
       }
+    },
+    "namespaces": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/namespace"
+      }
+    },
+    "annotations": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "graph": {
+          "$ref": "#/$defs/layers"
+        },
+        "nodes": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/layers"
+          }
+        }
+      }
+    },
+    "annotationErrors": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/annotationError"
+      }
+    }
+  },
+  "$defs": {
+    "namespace": {
+      "type": "object",
+      "required": [
+        "name",
+        "version",
+        "provenance"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provenance": {
+          "type": "string",
+          "minLength": 1
+        },
+        "rollup": {
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "count",
+              "sum",
+              "min",
+              "max",
+              "any",
+              "all",
+              "set"
+            ]
+          }
+        },
+        "schema": {
+          "type": [
+            "object",
+            "boolean"
+          ]
+        }
+      }
+    },
+    "layers": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object"
+      }
+    },
+    "annotationError": {
+      "type": "object",
+      "required": [
+        "namespace",
+        "kind",
+        "message"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "namespace": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "enum": [
+            "panic",
+            "timeout",
+            "error",
+            "refused"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
     }
   },
   "additionalProperties": false

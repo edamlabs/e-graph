@@ -33,6 +33,13 @@ describe('wasm core', () => {
     expect(`${JSON.stringify(projected, null, 2)}\n`).toBe(read(dir, 'projection.json'));
   });
 
+  test('an annotated graph projects, in wasm, to the CLI bytes: namespaces, own values and roll-ups', () => {
+    const annotated = join(RESOURCES, 'contracts/annotated');
+    const projected = core.project(JSON.parse(read(annotated, 'graph.json')), JSON.parse(read(join(RESOURCES, 'contracts'), 'view.json')), {});
+    expect(`${JSON.stringify(projected, null, 2)}\n`).toBe(read(annotated, 'projection.json'));
+    expect(projected.containers.find((c) => c.id === 'm-core').rollup['acme.risk'].score).toBe(9);
+  });
+
   test('empty cut spellings agree', () => {
     const [dir] = datasets;
     const [graph, view] = ['graph.json', 'view.json'].map((f) => JSON.parse(read(dir, f)));

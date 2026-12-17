@@ -14,13 +14,25 @@ export const severitiesOf = ({ signals }) => {
   return [...SEVERITY_ORDER.filter((s) => present.has(s)), ...[...present].filter((s) => !SEVERITY_ORDER.includes(s)).sort()];
 };
 
+/** Every `{ namespace, key }` some container, unit or element carries as its own annotation, sorted. */
+export const annotationKeysOf = ({ containers, units, elements }) => {
+  const seen = new Map();
+  [...containers, ...units, ...elements].forEach((item) =>
+    Object.entries(item.annotations ?? {}).forEach(([namespace, values]) => Object.keys(values).forEach((key) => seen.set(`${namespace}\0${key}`, { namespace, key }))),
+  );
+  return [...seen.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, pair]) => pair);
+};
+
 /**
- * Compile `{ labels, severities, query }` against a projection (`names`: the containers' short names). Criteria combine with AND;
+ * Compile `{ labels, severities, query, annotation }` against a projection (`names`: the containers' short names). Criteria combine with AND;
  * an empty list or blank query is no criterion. Returns `{ active, matches, containers, units, elements }` where the three
  * masks are Uint8Array (1 = stays lit) and `matches` is the container indices the query hit (null without a query).
  *
- * An element passes when its own label, its unit's or its container's is chosen (so a label can name any level), its
- * signal's severity is chosen, and its container matches the query. A unit or container passes when anything below it does,
+ * `annotation` is `{ namespace, key, value }`: an item holds it when its own annotation under that key is the value (as text;
+ * any member of a list), or, with no value, merely has the key.
+ *
+ * An element passes when its own label, its unit's or its container's is chosen (so a label can name any level; so can an
+ * annotation), its signal's severity is chosen, and its container matches the query. A unit or container passes when anything below it does,
  * or, with nothing below to speak for it (no elements, no units), when it passes on its own label, listed signals and query.
  */
 export const compileFilter = (projection, names, spec = {}) => {
@@ -29,12 +41,18 @@ export const compileFilter = (projection, names, spec = {}) => {
   const severities = set(spec.severities);
   const matches = matchContainers(containers, names, spec.query);
   const hits = matches && set(matches);
-  const active = labels.size > 0 || severities.size > 0 || matches !== null;
+  const wanted = spec.annotation?.namespace && spec.annotation?.key ? spec.annotation : null;
+  const active = labels.size > 0 || severities.size > 0 || matches !== null || wanted !== null;
   if (!active) {
     return { active, matches, containers: new Uint8Array(containers.length).fill(1), units: new Uint8Array(units.length).fill(1), elements: new Uint8Array(elements.length).fill(1) };
   }
   const queryOk = (c) => hits === null || hits.has(c);
   const labelOk = (...names_) => labels.size === 0 || names_.some((n) => labels.has(n));
+  const holds = (item) => {
+    const found = item.annotations?.[wanted.namespace]?.[wanted.key];
+    return found !== undefined && (!wanted.value || [found].flat().some((x) => String(x) === String(wanted.value)));
+  };
+  const annotationOk = (...items) => wanted === null || items.some(holds);
   const severityOk = (list) => severities.size === 0 || list.some((s) => severities.has(s));
   const severityBy = (pick) => {
     const by = new Map();
@@ -47,7 +65,7 @@ export const compileFilter = (projection, names, spec = {}) => {
   const element = Uint8Array.from(elements, (e) => {
     const u = units[e.unit];
     const severity = e.signal === -1 ? [] : [signals[e.signal]?.severity];
-    return Number(labelOk(e.label, u.label, containers[u.container].label) && severityOk(severity) && queryOk(u.container));
+    return Number(labelOk(e.label, u.label, containers[u.container].label) && severityOk(severity) && queryOk(u.container) && annotationOk(e, u, containers[u.container]));
   });
   const unit = new Uint8Array(units.length);
   const bare = units.map(() => true);
@@ -56,7 +74,7 @@ export const compileFilter = (projection, names, spec = {}) => {
     unit[e.unit] ||= element[i];
   });
   units.forEach((u, i) => {
-    unit[i] ||= Number(bare[i] && labelOk(u.label, containers[u.container].label) && severityOk(ofUnit.get(i) ?? []) && queryOk(u.container));
+    unit[i] ||= Number(bare[i] && labelOk(u.label, containers[u.container].label) && severityOk(ofUnit.get(i) ?? []) && queryOk(u.container) && annotationOk(u, containers[u.container]));
   });
   const container = new Uint8Array(containers.length);
   const empty = containers.map(() => true);
@@ -65,7 +83,7 @@ export const compileFilter = (projection, names, spec = {}) => {
     container[u.container] ||= unit[i];
   });
   containers.forEach((c, i) => {
-    container[i] ||= Number(empty[i] && labelOk(c.label) && severityOk(ofContainer.get(i) ?? []) && queryOk(i));
+    container[i] ||= Number(empty[i] && labelOk(c.label) && severityOk(ofContainer.get(i) ?? []) && queryOk(i) && annotationOk(c));
   });
   return { active, matches, containers: container, units: unit, elements: element };
 };

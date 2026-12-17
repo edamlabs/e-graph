@@ -4,6 +4,7 @@ use std::collections::HashMap;
 
 use foldhash::fast::RandomState;
 
+use crate::check::Check;
 use crate::error::{Code, Error};
 use crate::model::graph::{self, Graph};
 use crate::model::view::{self, Role, View};
@@ -29,7 +30,7 @@ pub(crate) struct Tree<'g> {
 }
 
 impl<'g> Tree<'g> {
-    fn build_index(graph: &'g Graph) -> Result<Ids<'g>, Error> {
+    pub fn build_index(graph: &'g Graph) -> Result<Ids<'g>, Error> {
         let mut index = HashMap::with_capacity_and_hasher(graph.nodes.len(), RandomState::default());
         graph.nodes.iter().enumerate().try_for_each(|(i, node)| {
             index.insert(node.id.as_str(), i).map_or(Ok(()), |_| {
@@ -214,6 +215,7 @@ impl<'g> Tree<'g> {
         let (depth, path) = Self::build_depths(graph, &parent, &role)?;
         let ends = Self::build_references(graph, &index)?;
         Self::build_numbers(graph, view)?;
+        Check::run(graph, &index)?;
         Ok(Self {
             index,
             role,

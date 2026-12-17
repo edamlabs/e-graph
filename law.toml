@@ -11,6 +11,10 @@ depends = []
 crates = "crates/engine"
 depends = ["egraph-core"]
 
+[layout.jobs]
+crates = "crates/jobs"
+depends = ["egraph-core", "egraph-engine"]
+
 [layout.wasm]
 crates = "crates/wasm"
 depends = ["egraph-core"]

@@ -1,0 +1,49 @@
+{
+  "schema": "annotation/0.1",
+  "namespace": {
+    "name": "acme.tags",
+    "version": "0.2.0",
+    "provenance": "probe:tags@0.2.0",
+    "rollup": {
+      "labels": "set",
+      "reviewed": "all"
+    }
+  },
+  "graph": {
+    "owner": "team-core"
+  },
+  "nodes": {
+    "f-db": {
+      "labels": [
+        "db",
+        "core"
+      ],
+      "reviewed": true
+    },
+    "f-user": {
+      "labels": [
+        "api"
+      ],
+      "reviewed": false
+    },
+    "fn-connect": {
+      "labels": [
+        "hot"
+      ]
+    },
+    "m-core": {
+      "labels": [
+        "core"
+      ]
+    }
+  },
+  "errors": [
+    {
+      "namespace": "acme.tags",
+      "kind": "timeout",
+      "message": "tag pass timed out on app/main.ts",
+      "target": "f-main"
+    }
+  ],
+  "digest": "84f5c27b52b35855b159e00fca4fa0652d44fa334c467bedfc76f89912757bea"
+}

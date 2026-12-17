@@ -154,3 +154,74 @@ fn scan_of_a_missing_tree_fails_with_the_io_code() {
         String::from_utf8_lossy(&out.stderr)
     );
 }
+
+fn annotate(graph: &Path, docs: &[&str], out: &Path) -> Output {
+    let docs: Vec<PathBuf> = docs.iter().map(|d| contracts(&format!("annotated/{d}"))).collect();
+    let mut args: Vec<&OsStr> = vec![OsStr::new("annotate"), OsStr::new("--graph"), graph.as_os_str()];
+    args.extend(docs.iter().flat_map(|d| [OsStr::new("--doc"), d.as_os_str()]));
+    args.extend([OsStr::new("--out"), out.as_os_str()]);
+    egraph(args)
+}
+
+fn committed(name: &str) -> String {
+    fs::read_to_string(contracts(&format!("annotated/{name}"))).unwrap()
+}
+
+#[test]
+fn annotate_merges_the_documents_into_the_committed_graph_in_either_order() {
+    for (i, docs) in [
+        ["risk.annotation.json", "tags.annotation.json"],
+        ["tags.annotation.json", "risk.annotation.json"],
+    ]
+    .iter()
+    .enumerate()
+    {
+        let written = scratch(&format!("annotated-{i}.json"));
+        let out = annotate(&contracts("graph.json"), docs, &written);
+        assert!(out.status.success(), "{}", stderr(&out));
+        assert_eq!(fs::read_to_string(&written).unwrap(), committed("graph.json"));
+    }
+}
+
+#[test]
+fn annotate_refuses_a_namespace_that_already_has_its_writer() {
+    let again = annotate(
+        &contracts("annotated/graph.json"),
+        &["risk.annotation.json"],
+        &scratch("never-annotated.json"),
+    );
+    assert_eq!(again.status.code(), Some(1));
+    assert!(
+        stderr(&again).starts_with("duplicate-namespace: "),
+        "{}",
+        stderr(&again)
+    );
+}
+
+#[test]
+fn annotate_refuses_a_graph_that_is_not_the_one_the_document_read() {
+    let other = scratch("other-graph.json");
+    let text = fs::read_to_string(contracts("graph.json")).unwrap();
+    fs::write(&other, text.replace("Minimal example", "Another")).unwrap();
+    let out = annotate(&other, &["risk.annotation.json"], &scratch("never-annotated.json"));
+    assert_eq!(out.status.code(), Some(1));
+    assert!(stderr(&out).starts_with("digest-mismatch: "), "{}", stderr(&out));
+}
+
+#[test]
+fn the_annotated_graph_validates_and_projects_to_the_committed_projection() {
+    let graph = contracts("annotated/graph.json");
+    assert!(validate(&graph).status.success());
+    let written = scratch("annotated-projection.json");
+    let out = egraph([
+        OsStr::new("project"),
+        OsStr::new("--graph"),
+        graph.as_os_str(),
+        OsStr::new("--view"),
+        contracts("view.json").as_os_str(),
+        OsStr::new("--out"),
+        written.as_os_str(),
+    ]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert_eq!(fs::read_to_string(&written).unwrap(), committed("projection.json"));
+}

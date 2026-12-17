@@ -49,5 +49,12 @@ export const en = Object.freeze({
   hits: '{n} matches',
   hits_one: '{n} match',
   noHits: 'No container matches',
+  own: 'own',
+  rollup: 'subtree',
+  namespaces: 'Annotation namespaces',
+  annotationErrors: 'Annotation errors',
+  filterAnnotation: 'Annotation',
+  annotationAny: 'Any annotation',
+  annotationValue: 'value, or blank',
   moreHits: '… and {n} more',
 });

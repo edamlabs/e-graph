@@ -131,6 +131,94 @@ One adapter file, one row in `LANGUAGES`, its dependency lines (the parser is ba
 `deny.toml`), its literals in `bank/<language>.rs`, its facts in `facts/<language>.rs` when the common ones do not suffice, its unit tests, one row in `tests/repos.rs` and one in
 `tests/integration/repos.json`. A language that needs more than that says why, in its commit.
 
+## Annotators
+
+The door, not a tool. The engine holds no analysis: an annotator is whatever a tool plugs in to write values onto the
+graph (its contract is `03-CONTRACTS.md`: namespaces, `annotations`, `annotationErrors`, the `annotation/0.1` document).
+Annotators exist in this repository only as test probes, in Rust and in Python (`tests/resources/annotators/`).
+
+```rust
+pub trait Annotator: Send + Sync {
+    fn manifest(&self) -> &Manifest;
+    fn run(&self, input: &Input<'_>) -> Result<Patch, Failure>;
+    fn run_batch(&self, inputs: &[Input<'_>]) -> Result<Patch, Failure>;   // default: run each, in turn
+    fn stop(&self) {}                                                      // cut short what it holds open
+}
+pub fn run_with<D: Domain>(domain: &D, root: &Path, registry: &Registry) -> Result<Emit, Error>;
+```
+
+**Manifest**: `namespace` (the core's declaration: name, version, provenance, roll-up per key), `scope`, `mode`
+(`direct`, the default, or `job`), `stage` (0), `reads` (namespaces of earlier stages), `languages` (file extensions;
+every source when empty) and `api_version` (1). A registry refuses a second writer of a namespace, an `api_version`
+this engine does not speak, and a `source` annotator in job mode (a job reads a finished graph). Registration order
+never matters: entries are kept in namespace order.
+
+**Scopes** — what `Input` carries:
+
+| Scope | Input | Runs |
+| --- | --- | --- |
+| `source` | `{path, text}` of one source | inside the rayon parse, beside the domain's own `parse`; one call per matching source |
+| `node` | the node, its ancestors (nearest first), incoming and outgoing edges, and the `reads` layers | in chunks of 256 nodes, in parallel |
+| `partition` | a root container (`parent` absent) and its whole subtree, every edge touching it, the `reads` layers | one call per root, in parallel |
+| `graph` | the whole graph, with what earlier stages wrote | alone, one annotator at a time |
+
+**Stages**: after the emit, per stage in ascending order: node and partition annotators in parallel, then graph
+annotators alone, then a barrier where the patches are sorted `(target, key)`, checked and merged through
+`egraph_core::merge`. An annotator reads the model and the namespaces of earlier stages, never its own stage's. Source
+annotators run before stage 0.
+
+**Patch**: a list of `{target, key, value}` under the annotator's own namespace. `target` is a node id, `graph`, or
+`source:<uri>`, resolved to the node whose `source.uri` matches and has no `range` (the unit). A target that names no
+node, or a value its key's declared roll-up cannot take, becomes an error record `refused` for that value alone.
+
+**Failure**: a panic (`catch_unwind`), an error, or a call that outlives its deadline becomes an `annotationErrors`
+record, and the scan completes. An annotator is all or nothing: one failure discards every value it put, so the result
+never depends on which thread reached which call first. The deadline of an in-process annotator is checked after the
+call (a thread cannot be preempted); the preemptive deadline is the out-of-process binding's. The records are sorted
+and identical ones are one. `run` with no registry is the plain run, and `run_with` over an empty one costs nothing
+measurable (`make acceptance` times it).
+
+**Out of process** (`stdio`, in this crate because the job worker needs it too): an annotator is a command speaking
+JSON lines. `{"op":"manifest"}` answers the manifest. `{"op":"run","scope":"node","inputs":[…]}` answers
+`{"patches":[{"target":…,"key":…,"value":…}]}` or `{"error":"…"}`; the inputs are those of the table, serialized. One
+process per annotator, asked one message at a time, a message being a source, a partition, or a chunk of nodes, never
+one node. A crash, a closed pipe or a silence past `timeout_ms` (30 s) kills the process by its own handle and fails the
+annotator for good with one failure, whichever call met it. Processes die with the registry. Python needs only the
+standard library: `tests/resources/annotators/probe.py` is the whole protocol in a dozen lines.
+
+```toml
+# annotators.toml
+[[annotator]]
+command = ["python3", "probe.py"]
+mode = "job"        # optional: overrides the manifest's
+timeout_ms = 5000   # optional: silence allowed before the process is killed
+```
+
+**Jobs** (`crates/jobs`, `egraph-jobs`, the only crate on tokio): a `job`-mode annotator is not run by the scan; the scan
+submits it and prints its status. The job id is the SHA-256 of the manifest, the digest of the graph it reads and its
+scope, so the same job submitted twice is one. The store is plain files, `<dir>/jobs/<id>/`: `spec.json` (graph path,
+digest, manifest, how to start the annotator), `state.json` (`queued | running | done | failed | cancelled`, progress,
+pid, timestamps), `pid`, and `result.json`, an `annotation/0.1` document carrying the graph digest, which
+`egraph annotate` merges (and refuses against another graph). `egraph jobs submit` starts a detached worker, `egraph jobs
+work <id>`, in its own process group and records its pid; a `TERM` to that pid makes the worker kill its annotator and end
+`cancelled`; a worker that dies without ending its job is reported `failed`. Rust callers have the same API in process,
+async: `Jobs::new(dir, concurrency)`, `submit(graph, annotator)`, `status`, `result`, `cancel`.
+
+```sh
+egraph scan <root> --out out/ --annotators annotators.toml [--jobs dir]   # direct annotators run; job ones are submitted, ids printed
+egraph jobs submit --graph out/graph.json --annotators annotators.toml --dir D
+egraph jobs status <id> --dir D        # {"state":"running","progress":0.4,"pid":…}
+egraph jobs result <id> --dir D        # the annotation/0.1 document
+egraph jobs cancel <id> --dir D
+egraph annotate --graph out/graph.json --doc result.json --out annotated.json
+```
+
+Acceptance (`make acceptance`, `tests/integration/annotators.spec.mjs`, `crates/domains/code/tests/annotators.rs`): on
+gin, scanned with the probes, every byte outside the annotations equals the plain scan; two runs, one thread against
+sixteen, and a shuffled `annotators.toml` give the same bytes; the crash and the hang probes are records and no process
+outlives the scan; a job answers at once, ends `done`, merges, and a cancelled sleeping one leaves nothing alive; the
+viewer's panel shows a probe's roll-up. On django, the empty registry is timed against the plain scan.
+
 ## Tests
 
 | Tier | Command | What it proves |
@@ -171,5 +259,5 @@ edges as unique sorted pairs where Archify keeps one per import; optional-chain 
 ## Not built yet
 
 - Rules not ported: `architecture/boundary`, `duplicate-block`, and the partial-init candidate message for Python symbols.
-- Annotators: classifiers injected into the engine, run in parallel while it walks, using the core's algorithms.
+- Annotators: the contract, the mechanism, the stdio binding and the jobs are built (above). Not built: a PyO3 binding (a Python annotator already plugs in over stdio with no Rust), progress finer than the stage, an annotator knowing a deadline in process, and a driver that keeps annotations across runs. The engine holds no analysis logic: annotators live in the tools that plug in.
 - Other domains (documents, ontologies, episodic memory) and drivers (`08-FUTURE-ENGINES.md`).

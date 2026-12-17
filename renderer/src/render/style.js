@@ -67,6 +67,18 @@ export const STYLE = `
 .egraph-rel em { color: #a1a1aa; font: 11px var(--eg-mono); font-style: normal; white-space: nowrap; }
 .egraph-loc { display: block; margin: 0; padding: 8px 10px; border: 1px solid #2a2834; border-radius: 10px; background: #1a1823; color: #d4d4d8; font: 11.5px var(--eg-mono); overflow-wrap: anywhere; }
 a.egraph-loc { color: var(--eg-core); }
+.egraph-ann { width: 100%; table-layout: fixed; border-collapse: collapse; font: 11.5px var(--eg-mono); }
+.egraph-ann th, .egraph-ann td { padding: 3px 6px 3px 0; text-align: left; font-weight: 400; vertical-align: top; overflow-wrap: anywhere; }
+.egraph-ann th { color: #a1a1aa; }
+.egraph-ann tr > :first-child { width: 36%; }
+.egraph-ann td { color: var(--eg-ink); font-variant-numeric: tabular-nums; }
+.egraph-ns, .egraph-err { display: grid; gap: 1px; margin: 6px 0; font-size: 12px; }
+.egraph-ns span, .egraph-err span, .egraph-err em { color: #a1a1aa; font: 11px var(--eg-mono); font-style: normal; overflow-wrap: anywhere; }
+.egraph-err[data-kind="panic"], .egraph-err[data-kind="error"] { color: var(--eg-warning); }
+.egraph-ann-row { display: flex; gap: 5px; margin-top: 9px; }
+.egraph-ann-row select, .egraph-ann-row input { min-width: 0; height: 28px; border: 1px solid #2a2834; border-radius: 8px; background: #1a1823; color: var(--eg-ink); font: 11.5px var(--eg-mono); }
+.egraph-ann-row select { flex: 1 1 55%; }
+.egraph-ann-row input { flex: 1 1 45%; padding: 0 8px; }
 .egraph-note { margin: 14px 0 0; color: #a1a1aa; font-size: 11.5px; line-height: 1.6; }
 .egraph-note.bad { color: var(--eg-warning); }
 .egraph-fallback { padding: 40px; color: var(--eg-muted); }

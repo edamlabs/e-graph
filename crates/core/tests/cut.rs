@@ -7,6 +7,7 @@
 )]
 
 use egraph_core::error::Code;
+use egraph_core::model::annotation::Annotations;
 use egraph_core::model::graph::{Graph, Node};
 use egraph_core::model::projection::{Container, Projection};
 use egraph_core::model::view::{Cut, View};
@@ -266,6 +267,9 @@ fn random_graph(shape: &[(u8, u8)]) -> Graph {
         nodes,
         edges: Vec::new(),
         signals: Vec::new(),
+        namespaces: Vec::new(),
+        annotations: Annotations::default(),
+        annotation_errors: Vec::new(),
     }
 }
 
