@@ -6,6 +6,7 @@
 //! known.
 
 mod cfg;
+mod intrinsic;
 mod modules;
 mod parse;
 mod scope;

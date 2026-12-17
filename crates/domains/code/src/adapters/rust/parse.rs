@@ -10,8 +10,9 @@ use syn::{
 };
 
 use crate::adapters::rust::cfg::{Opaque, State};
+use crate::adapters::rust::intrinsic::Site;
 use crate::facts::rust::{Item as Declared, Origin, RustFacts, Tag, Use};
-use crate::facts::{Extra, Facts, Function};
+use crate::facts::{Extra, Facts, Function, Traits};
 
 /// The names a `use` tree binds: an alias with the path it stands for, or a glob over a path.
 pub(crate) struct UseName {
@@ -198,7 +199,15 @@ impl Walk {
         });
     }
 
-    fn items_function(&mut self, name: String, vis: &Visibility, sig: &Signature, block: &syn::Block) {
+    fn items_function(
+        &mut self,
+        name: String,
+        site: &Site,
+        attrs: &[Attribute],
+        vis: &Visibility,
+        sig: &Signature,
+        block: &syn::Block,
+    ) {
         let start = match vis {
             Visibility::Inherited => sig.span(),
             _ => vis.span(),
@@ -210,7 +219,7 @@ impl Walk {
             end: Self::items_line(block.span(), true),
             complexity: body.complexity,
             nesting: body.nesting,
-            ..Default::default()
+            traits: Traits::of(site, attrs, vis, sig),
         });
         self.rust.uses.extend(body.uses);
     }
@@ -279,18 +288,29 @@ impl Walk {
             };
             (open != State::Out).then(|| {
                 let own = format!("{qualified}::{}", method.sig.ident);
-                self.items_function(own, &Visibility::Inherited, &method.sig, block);
+                self.items_function(
+                    own,
+                    &Site::Trait { owner: &name },
+                    &method.attrs,
+                    &Visibility::Inherited,
+                    &method.sig,
+                    block,
+                );
             });
         });
     }
 
     fn items_impl(&mut self, item: &syn::ItemImpl, state: State) {
         let owner = item.self_ty.to_token_stream().to_string();
+        let site = Site::Impl {
+            owner: Site::owner_of(&item.self_ty),
+            of_trait: item.trait_.is_some(),
+        };
         item.items.iter().for_each(|member| {
             let ImplItem::Fn(method) = member else { return };
             (State::of(&method.attrs).min(state) != State::Out).then(|| {
                 let name = format!("{}::{owner}::{}", self.modpath.join("::"), method.sig.ident);
-                self.items_function(name, &method.vis, &method.sig, &method.block);
+                self.items_function(name, &site, &method.attrs, &method.vis, &method.sig, &method.block);
             });
         });
     }
@@ -304,7 +324,10 @@ impl Walk {
                 (_, Item::Fn(one)) => {
                     let name = one.sig.ident.to_string();
                     let qualified = self.items_qualify(&name);
-                    self.items_function(qualified, &one.vis, &one.sig, &one.block);
+                    let site = Site::Free {
+                        top: self.chain.is_empty(),
+                    };
+                    self.items_function(qualified, &site, &one.attrs, &one.vis, &one.sig, &one.block);
                     self.items_declare(Tag::Function, known, &name, None);
                 }
                 (_, Item::Use(one)) => self.items_use(one, state),
