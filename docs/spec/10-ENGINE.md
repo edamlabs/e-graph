@@ -37,7 +37,8 @@ Dispatch is static (`run` is generic over the domain). `.gitignore` is never rea
 
 ## Domain taxonomy
 
-Every domain has the same modules, by the same names:
+Every domain has the same modules, by the same names. The standard (crate layers, required modules, the import
+table and the gates that hold them) is [11-DOMAINS](11-DOMAINS.md); this table is how the code domain fills it:
 
 | Module | Holds |
 | --- | --- |

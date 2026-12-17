@@ -25,7 +25,7 @@ crates/wasm            egraph-wasm     the core for the viewer
 A parser or any other library that serves one domain is a dependency of that domain alone: `deny.toml` lists it
 under `bans` with the domain crate as its only wrapper.
 
-Gate: e-law crate-layer rule over the `Cargo.toml` manifests (a glob, so a new `crates/domains/*` is covered without
+Gate: e-law `natures.crate-depends` over the `Cargo.toml` manifests (a glob, so a new `crates/domains/*` is covered without
 editing it); cargo-deny `bans.wrappers` for domain-only libraries.
 
 ## Modules of a domain crate
@@ -46,7 +46,7 @@ Same names in every domain; the path is the name.
 No `infra/`, `core/`, `common/`, `utils/` or `ops/` inside a domain: the generic mechanism is `egraph-engine`, the
 algorithms are `egraph-core`.
 
-Gate: e-law declared module taxonomy (`crates/domains/*/src`: the required set present, nothing outside the set).
+Gate: e-law `ost.crate-required` (the required set present) and `ost.crate-modules` (nothing outside the set).
 
 ## Splitting a module
 
@@ -55,7 +55,7 @@ contract: traits, shared values, the registry — beside `name/`, one file per e
 `bank.rs` + `bank/go.rs`). An entity that itself outgrows the measure splits the same way (`adapters/rust.rs` +
 `adapters/rust/{parse,scope,cfg}.rs`). Never `mod.rs`.
 
-Gate: e-law `stratify.module-lines` (500) and the rust/eager `mod.rs` ban.
+Gate: e-law `stratify.crate-module-lines` (500), `stratify.bank-parts` (no inline `mod` blocks in `bank.rs`) and the `mod.rs` ban.
 
 ## What each module may import
 
@@ -75,7 +75,7 @@ An adapter never reads the model: what it needs from the walk (the file tree, th
 arrives through the adapter contract's own values. Every module may import `egraph-core`'s and `egraph-engine`'s
 public types.
 
-Gate: e-law declared import table.
+Gate: e-law `natures.crate-imports`.
 
 ## Tests
 
@@ -101,3 +101,10 @@ its repository row. Anything more is named in the change and justified.
 
 One file under `rules/` for its family, its thresholds in `bank`, its test in `tests/`, its finding code listed in
 the domain's section of [10-ENGINE](10-ENGINE.md).
+
+## Where the gates live
+
+`law.toml` declares the layout: one `[layout.<name>]` per crate glob (`crates`, `depends`, and for domains
+`modules`, `required`, `[layout.domains.imports]`). The rules come from the catalog `rust/eager`, tracked at
+`.law/catalog/rust/eager/` (e-law ≥ 0.14.0, pinned in CI). Changing the standard means changing that table and this
+document in the same commit; a new edge is a decision of the table, written there first.
