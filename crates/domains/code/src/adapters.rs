@@ -3,23 +3,29 @@
 pub mod python;
 
 use egraph_engine::Source;
-use foldhash::{HashSet, HashSetExt};
+use foldhash::{HashMap, HashMapExt, HashSet, HashSetExt};
 
 use crate::facts::{Facts, Import};
 
-/// The files of one language in the tree, as its imports resolve against them.
+/// One parsed file: its source and what its language found in it.
+pub type Entry = (Source, Facts);
+
+/// The tree a scan read: every parsed path, the directories above them, and the manifests noted on the way.
 #[derive(Debug, Default)]
 pub struct Tree {
     pub files: HashSet<String>,
     pub dirs: HashSet<String>,
+    /// Text of every noted file (a package marker, a language's manifest), by path.
+    pub notes: HashMap<String, String>,
 }
 
 impl Tree {
-    /// The tree of a set of paths, with every directory above them.
-    pub fn of<'p>(paths: impl Iterator<Item = &'p str>) -> Self {
+    /// The tree of a set of paths, with every directory above them, and the noted files.
+    pub fn of<'p>(paths: impl Iterator<Item = &'p str>, notes: &[Source]) -> Self {
         let mut tree = Self {
             files: HashSet::new(),
             dirs: HashSet::new(),
+            notes: HashMap::new(),
         };
         paths.for_each(|path| {
             tree.files.insert(path.to_owned());
@@ -27,18 +33,35 @@ impl Tree {
                 tree.dirs.insert(path[..at].to_owned());
             });
         });
+        tree.notes
+            .extend(notes.iter().map(|note| (note.path.clone(), note.text.clone())));
         tree
     }
 }
 
-/// A language: how one of its files is parsed, and how one of its imports finds its file.
+/// A language: how one of its files is parsed, and how a whole project of it is read.
 pub trait Language: Sync {
     /// File extensions it reads, without the dot.
     fn extensions(&self) -> &'static [&'static str];
+    /// File names it needs the text of besides its sources: its manifests.
+    fn manifests(&self) -> &'static [&'static str] {
+        &[]
+    }
     /// Facts of one file.
     fn parse(&self, source: &Source) -> Facts;
+    /// The project as this language sees it, built once per scan over the tree and this language's files.
+    fn scope<'a>(&'a self, tree: &'a Tree, files: &'a [&'a Entry]) -> Box<dyn Scope + 'a>;
+}
+
+/// A project read by one language: where each file belongs and where each import lands.
+pub trait Scope {
+    /// Key and label of the module a file belongs to, when the language groups files by a rule of its own
+    /// (a crate, a package); `None` leaves the file to the directory rule.
+    fn module(&self, _path: &str) -> Option<(String, String)> {
+        None
+    }
     /// Files an import of `from` lands on, inside the tree.
-    fn resolve(&self, import: &Import, from: &str, tree: &Tree) -> Vec<String>;
+    fn resolve(&self, import: &Import, from: &str) -> Vec<String>;
 }
 
 /// Every language the domain reads: the registry, one row each.

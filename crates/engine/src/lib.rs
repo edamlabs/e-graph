@@ -35,12 +35,12 @@ pub struct Emit {
     pub view: View,
 }
 
-/// Everything a domain was given: parsed sources in path order, and the noted paths.
+/// Everything a domain was given: parsed sources in path order, and the noted files with their text.
 #[derive(Debug)]
 pub struct Harvest<F> {
     pub title: String,
     pub parsed: Vec<(Source, F)>,
-    pub notes: Vec<String>,
+    pub notes: Vec<Source>,
 }
 
 /// A domain: which paths it reads, what it extracts from one, and the graph it builds from all.
@@ -99,6 +99,15 @@ fn run_walk<D: Domain>(domain: &D, root: &Path, dir: &str, out: &mut Vec<(String
     })
 }
 
+fn run_read(root: &Path, path: String) -> Result<Source, Error> {
+    let at = root.join(&path);
+    let bytes = fs::read(&at).map_err(|source| Error { path: at, source })?;
+    Ok(Source {
+        path,
+        text: String::from_utf8_lossy(&bytes).into_owned(),
+    })
+}
+
 /// Run a domain over the tree at `root`: one sequential walk, parallel read and parse, one emit.
 ///
 /// # Errors
@@ -106,29 +115,24 @@ fn run_walk<D: Domain>(domain: &D, root: &Path, dir: &str, out: &mut Vec<(String
 pub fn run<D: Domain>(domain: &D, root: &Path) -> Result<Emit, Error> {
     let mut found = Vec::new();
     run_walk(domain, root, "", &mut found)?;
-    let (wanted, noted): (Vec<_>, Vec<_>) = found.into_iter().partition(|(_, want)| *want == Want::Parse);
+    let (wanted, marked): (Vec<_>, Vec<_>) = found.into_iter().partition(|(_, want)| *want == Want::Parse);
     let mut parsed = wanted
         .into_par_iter()
         .map(|(path, _)| {
-            let at = root.join(&path);
-            let bytes = fs::read(&at).map_err(|source| Error { path: at, source })?;
-            let source = Source {
-                path,
-                text: String::from_utf8_lossy(&bytes).into_owned(),
-            };
+            let source = run_read(root, path)?;
             let facts = domain.parse(&source);
             Ok((source, facts))
         })
         .collect::<Result<Vec<_>, Error>>()?;
     parsed.sort_by(|a, b| a.0.path.cmp(&b.0.path));
+    let notes = marked
+        .into_iter()
+        .map(|(path, _)| run_read(root, path))
+        .collect::<Result<Vec<_>, Error>>()?;
     let title = root
         .canonicalize()
         .ok()
         .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
         .unwrap_or_default();
-    Ok(domain.emit(Harvest {
-        title,
-        parsed,
-        notes: noted.into_iter().map(|(path, _)| path).collect(),
-    }))
+    Ok(domain.emit(Harvest { title, parsed, notes }))
 }

@@ -6,7 +6,7 @@ use ruff_python_ast::visitor::{self, Visitor};
 use ruff_python_ast::{BoolOp, Comprehension, ExceptHandler, Expr, MatchCase, Pattern, PySourceType, Stmt};
 use ruff_text_size::{Ranged, TextSize};
 
-use crate::adapters::{Language, Tree};
+use crate::adapters::{Entry, Language, Scope, Tree};
 use crate::facts::{Facts, Function, Import};
 
 /// The Python language adapter.
@@ -320,9 +320,21 @@ impl Language for Python {
         collect.facts
     }
 
+    fn scope<'a>(&'a self, tree: &'a Tree, _files: &'a [&'a Entry]) -> Box<dyn Scope + 'a> {
+        Box::new(Project { tree })
+    }
+}
+
+/// A Python project: its imports resolve against the tree alone.
+struct Project<'a> {
+    tree: &'a Tree,
+}
+
+impl Scope for Project<'_> {
     /// The named files, plus the `__init__.py` of every package above them that the importer is not inside.
-    fn resolve(&self, import: &Import, from: &str, tree: &Tree) -> Vec<String> {
-        let declared = Self::resolve_declared(import, from, tree);
+    fn resolve(&self, import: &Import, from: &str) -> Vec<String> {
+        let tree = self.tree;
+        let declared = Python::resolve_declared(import, from, tree);
         let mut seen = declared.clone();
         for to in &declared {
             for (at, _) in to.match_indices('/') {

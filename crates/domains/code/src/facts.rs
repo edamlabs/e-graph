@@ -33,4 +33,7 @@ pub struct Facts {
     pub loc: u32,
     pub functions: Vec<Function>,
     pub imports: Vec<Import>,
+    /// Names the file declares for other files' imports to land on, in its language's own form
+    /// (a package, a type, an item path); empty where the path alone locates it.
+    pub declares: Vec<String>,
 }

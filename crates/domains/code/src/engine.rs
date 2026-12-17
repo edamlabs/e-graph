@@ -44,10 +44,13 @@ impl Domain for Code {
     }
 
     fn wants(&self, path: &str) -> Want {
-        let marker = path
-            .rsplit('/')
-            .next()
-            .is_some_and(|name| bank::MARKERS.contains(&name));
+        let marker = path.rsplit('/').next().is_some_and(|name| {
+            bank::MARKERS.contains(&name)
+                || self
+                    .languages
+                    .iter()
+                    .any(|language| language.manifests().contains(&name))
+        });
         match (self.select.excluded(path), self.parse_language(path).is_some(), marker) {
             (true, _, _) | (false, false, false) => Want::Skip,
             (false, true, _) => Want::Parse,

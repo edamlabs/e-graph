@@ -4,12 +4,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use egraph_core::model::graph::{self, Edge, Graph, Node};
-use egraph_engine::{Harvest, Source};
+use egraph_engine::Harvest;
 use foldhash::{HashMap, HashSet};
 use globset::{Glob, GlobSet, GlobSetBuilder};
 use serde_json::json;
 
-use crate::adapters::{self, Tree};
+use crate::adapters::{self, Entry, Language, Scope, Tree};
 use crate::bank;
 use crate::facts::Facts;
 
@@ -88,10 +88,12 @@ fn model_key(path: &str, boundaries: &HashSet<&str>) -> String {
     }
 }
 
-fn model_slug(key: &str) -> String {
-    let base = key
-        .strip_prefix("file:")
-        .map_or(key, |file| file.rsplit_once('.').map_or(file, |(stem, _)| stem));
+/// The id slug of a module name; the module of a root file is named by its file, without the extension.
+fn model_slug(name: &str, file: bool) -> String {
+    let base = match (file, name.rsplit_once('.')) {
+        (true, Some((stem, _))) => stem,
+        _ => name,
+    };
     let slug = base
         .split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
         .filter(|part| !part.is_empty())
@@ -112,61 +114,127 @@ fn model_metrics(pairs: &[(&str, u32)]) -> BTreeMap<String, f64> {
         .collect()
 }
 
-type Entry = (Source, Facts);
-
 /// A module: the key its files share, and those files in path order.
 struct Module<'h> {
-    key: String,
+    /// Its name in the graph: a path, a crate, a package; empty for the module of a root file.
+    name: String,
+    /// Its short label.
+    label: String,
     files: Vec<&'h Entry>,
 }
 
-/// The code model of a harvest: source files grouped into modules, by module id.
+/// The code model of a harvest: source files grouped into modules, by module id, and their import pairs.
 pub struct Model<'h> {
     modules: BTreeMap<String, Module<'h>>,
     /// Every source file, module by module: the order file and function indices follow.
     ordered: Vec<&'h Entry>,
-    tree: Tree,
+    /// Pairs of distinct source files, as indices into `ordered`, joined by at least one resolved import.
+    pairs: BTreeSet<(usize, usize)>,
 }
 
 impl<'h> Model<'h> {
-    /// The model of a harvest under a selection.
-    #[must_use]
-    pub fn of(harvest: &'h Harvest<Facts>, select: &Select) -> Self {
-        let paths = || harvest.parsed.iter().map(|(source, _)| source.path.as_str());
+    fn of_boundaries(harvest: &'h Harvest<Facts>) -> HashSet<&'h str> {
         let marked = |path: &&str| {
             path.rsplit('/')
                 .next()
                 .is_some_and(|name| bank::MARKERS.contains(&name))
         };
-        let boundaries = harvest
+        harvest
             .notes
             .iter()
-            .map(String::as_str)
-            .chain(paths())
+            .chain(harvest.parsed.iter().map(|(source, _)| source))
+            .map(|source| source.path.as_str())
             .filter(marked)
             .map(model_dir)
             .filter(|dir| !dir.is_empty())
-            .collect::<HashSet<_>>();
+            .collect()
+    }
+
+    /// Name and label of a file's module: its language's own rule first, the directory rule otherwise.
+    fn of_module(path: &str, scope: Option<&dyn Scope>, boundaries: &HashSet<&str>) -> (String, String) {
+        scope.and_then(|scope| scope.module(path)).unwrap_or_else(|| {
+            let key = model_key(path, boundaries);
+            key.strip_prefix("file:")
+                .map_or_else(|| (key.clone(), key.clone()), |file| (String::new(), file.to_owned()))
+        })
+    }
+
+    /// The model of a harvest under a selection.
+    #[must_use]
+    pub fn of(harvest: &'h Harvest<Facts>, select: &Select) -> Self {
+        let tree = Tree::of(
+            harvest.parsed.iter().map(|(source, _)| source.path.as_str()),
+            &harvest.notes,
+        );
+        let mut spoken: Vec<(&'static dyn Language, Vec<&'h Entry>)> = Vec::new();
+        for entry in &harvest.parsed {
+            let Some(language) = adapters::of(&entry.0.path) else {
+                continue;
+            };
+            match spoken.iter_mut().find(|(known, _)| std::ptr::addr_eq(*known, language)) {
+                Some((_, files)) => files.push(entry),
+                None => spoken.push((language, vec![entry])),
+            }
+        }
+        let scopes = spoken
+            .iter()
+            .map(|(language, files)| (*language, language.scope(&tree, files)))
+            .collect::<Vec<_>>();
+        let scope = |path: &str| {
+            let language = adapters::of(path)?;
+            scopes
+                .iter()
+                .find(|(known, _)| std::ptr::addr_eq(*known, language))
+                .map(|(_, scope)| scope.as_ref())
+        };
+        let boundaries = Self::of_boundaries(harvest);
         let mut modules: BTreeMap<String, Module<'h>> = BTreeMap::new();
         for entry in harvest
             .parsed
             .iter()
             .filter(|(source, _)| select.kind(&source.path) == Kind::Source)
         {
-            let key = model_key(&entry.0.path, &boundaries);
-            let module = modules
-                .entry(model_slug(&key))
-                .or_insert_with(|| Module { key, files: Vec::new() });
+            let (name, label) = Self::of_module(&entry.0.path, scope(&entry.0.path), &boundaries);
+            let slug = model_slug(if name.is_empty() { &label } else { &name }, name.is_empty());
+            let module = modules.entry(slug).or_insert_with(|| Module {
+                name,
+                label,
+                files: Vec::new(),
+            });
             module.files.push(entry);
         }
         let ordered = modules
             .values()
             .flat_map(|module| module.files.iter().copied())
-            .collect();
+            .collect::<Vec<_>>();
+        let index = ordered
+            .iter()
+            .enumerate()
+            .map(|(i, (source, _))| (source.path.as_str(), i))
+            .collect::<HashMap<_, _>>();
+        let pairs = ordered
+            .iter()
+            .enumerate()
+            .filter_map(|(from, (source, facts))| scope(&source.path).map(|scope| (from, source, facts, scope)))
+            .flat_map(|(from, source, facts, scope)| {
+                let index = &index;
+                facts
+                    .imports
+                    .iter()
+                    .flat_map(move |import| scope.resolve(import, &source.path))
+                    .filter_map(move |to| {
+                        index
+                            .get(to.as_str())
+                            .copied()
+                            .filter(|&to| to != from)
+                            .map(|to| (from, to))
+                    })
+            })
+            .collect::<BTreeSet<_>>();
         Self {
             modules,
             ordered,
-            tree: Tree::of(paths()),
+            pairs,
         }
     }
 
@@ -175,18 +243,14 @@ impl<'h> Model<'h> {
     }
 
     fn graph_modules(&self) -> impl Iterator<Item = Node> + '_ {
-        self.modules.iter().map(|(slug, module)| {
-            let key = module.key.as_str();
-            let (name, label) = key.strip_prefix("file:").map_or((key, key), |file| ("", file));
-            Node {
-                id: format!("module:{slug}"),
-                label: bank::MODULE.to_owned(),
-                name: name.to_owned(),
-                parent: None,
-                metrics: BTreeMap::new(),
-                props: Some(json!({ bank::LABEL: label })),
-                source: None,
-            }
+        self.modules.iter().map(|(slug, module)| Node {
+            id: format!("module:{slug}"),
+            label: bank::MODULE.to_owned(),
+            name: module.name.clone(),
+            parent: None,
+            metrics: BTreeMap::new(),
+            props: Some(json!({ bank::LABEL: module.label })),
+            source: None,
         })
     }
 
@@ -233,37 +297,9 @@ impl<'h> Model<'h> {
 
     /// One edge per pair of distinct source files joined by at least one resolved import.
     fn graph_edges(&self) -> Vec<Edge> {
-        let index = self
-            .ordered
+        self.pairs
             .iter()
-            .enumerate()
-            .map(|(i, (source, _))| (source.path.as_str(), i))
-            .collect::<HashMap<_, _>>();
-        let pairs = self
-            .ordered
-            .iter()
-            .enumerate()
-            .filter_map(|(from, (source, facts))| {
-                adapters::of(&source.path).map(|language| (from, source, facts, language))
-            })
-            .flat_map(|(from, source, facts, language)| {
-                let index = &index;
-                facts
-                    .imports
-                    .iter()
-                    .flat_map(move |import| language.resolve(import, &source.path, &self.tree))
-                    .filter_map(move |to| {
-                        index
-                            .get(to.as_str())
-                            .copied()
-                            .filter(|&to| to != from)
-                            .map(|to| (from, to))
-                    })
-            })
-            .collect::<BTreeSet<_>>();
-        pairs
-            .into_iter()
-            .map(|(from, to)| Edge {
+            .map(|&(from, to)| Edge {
                 from: Self::graph_file(&self.ordered[from].0.path),
                 to: Self::graph_file(&self.ordered[to].0.path),
                 label: bank::IMPORTS.to_owned(),
