@@ -30,14 +30,16 @@ modules, files, function measures and import edges, in a fraction of Archify's t
 ```sh
 egraph scan <repo> --language py --out out/      # graph.json + view.json (--depth N: container levels drawn, 1 = modules)
 egraph project --graph out/graph.json --view out/view.json --out out/projection.json
+egraph scan <repo> --out out/ --annotators annotators.toml   # plug annotators in (any language, over stdio); heavy ones run as jobs
 ```
 
 | Path | What |
 | --- | --- |
 | `crates/core` | `egraph-core`: the graph algorithms and the projection |
 | `crates/engine` | `egraph-engine`: the mechanism every domain runs through |
+| `crates/jobs` | `egraph-jobs`: annotator jobs with ids, a store and a worker; `egraph jobs …` |
 | `crates/domains/code` | `egraph-code`: the code domain and its language adapters |
-| `crates/cli` | `egraph scan`, `egraph project`, `egraph validate` |
+| `crates/cli` | `egraph scan`, `egraph project`, `egraph validate`, `egraph annotate`, `egraph jobs` |
 | `crates/wasm` | the core in WebAssembly, for the renderer's fold and unfold |
 | `renderer/` | `@edamlabs/egraph-renderer` |
 | `schemas/` | JSON Schema of the three contracts |

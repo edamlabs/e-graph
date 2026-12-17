@@ -162,19 +162,14 @@ pub fn run<D: Domain>(domain: &D, root: &Path) -> Result<Emit, Error> {
 /// # Errors
 /// As [`run`]; an annotator's own failure never is one, it becomes an `annotationErrors` record.
 pub fn run_with<D: Domain>(domain: &D, root: &Path, registry: &Registry) -> Result<Emit, Error> {
+    if registry.is_empty() {
+        return run(domain, root);
+    }
     let schedule = Schedule::new(registry, Mode::Direct);
-    let (harvest, sides): (_, Vec<Vec<SourceRun>>) = if registry.is_empty() {
-        run_harvest(domain, root, &|_| Vec::new())?
-    } else {
-        run_harvest(domain, root, &|source| schedule.source(source))?
-    };
+    let (harvest, sides): (_, Vec<Vec<SourceRun>>) = run_harvest(domain, root, &|source| schedule.source(source))?;
     let Emit { graph, view } = domain.emit(harvest);
-    let graph = if registry.is_empty() {
-        graph
-    } else {
-        schedule
-            .run(graph, sides.into_iter().flatten().collect(), &|_| ())?
-            .graph
-    };
+    let graph = schedule
+        .run(graph, sides.into_iter().flatten().collect(), &|_| ())?
+        .graph;
     Ok(Emit { graph, view })
 }

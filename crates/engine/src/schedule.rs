@@ -198,13 +198,12 @@ impl<'r> Schedule<'r> {
         let started = Instant::now();
         let result = panic::catch_unwind(AssertUnwindSafe(|| entry.annotator.run_batch(inputs)))
             .map_err(|payload| Failure::panic(Self::run_message(payload.as_ref())))?;
-        if started.elapsed() <= entry.deadline {
-            result
-        } else {
-            Err(Failure::timeout(format!(
+        match result {
+            Ok(_) if started.elapsed() > entry.deadline => Err(Failure::timeout(format!(
                 "no answer within its {} ms deadline",
                 entry.deadline.as_millis()
-            )))
+            ))),
+            other => other,
         }
     }
 

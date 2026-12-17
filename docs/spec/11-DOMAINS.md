@@ -8,7 +8,8 @@ is in [10-ENGINE](10-ENGINE.md); this document is where its pieces live and what
 
 ```
 crates/core            egraph-core     the graph algorithms; reads graph.json + view.json, writes projection.json
-crates/engine          egraph-engine   trait Domain + the generic runner run(): walk, parallel parse, emit
+crates/engine          egraph-engine   trait Domain + the generic runner run(): walk, parallel parse, emit; the annotator door
+crates/jobs            egraph-jobs     annotator jobs: ids, store, worker, async Jobs (tokio; a plain scan never links it)
 crates/domains/<name>  egraph-<name>   one domain: its facts, adapters, model, rules, view, bank
 crates/cli             egraph-cli      the only crate that names every domain
 crates/wasm            egraph-wasm     the core for the viewer
@@ -18,6 +19,7 @@ crates/wasm            egraph-wasm     the core for the viewer
 | --- | --- |
 | `egraph-core` | none |
 | `egraph-engine` | `egraph-core` |
+| `egraph-jobs` | `egraph-core`, `egraph-engine` |
 | `crates/domains/*` | `egraph-core`, `egraph-engine` — never another domain |
 | `egraph-wasm` | `egraph-core` |
 | `egraph-cli` | any |

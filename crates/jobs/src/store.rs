@@ -188,7 +188,8 @@ impl Store {
         }
     }
 
-    /// Cancel a job: its worker is asked to stop and given a few seconds, then killed; the state ends `cancelled`.
+    /// Cancel a job: its worker is asked to stop and given a few seconds to be gone, then killed; the state ends
+    /// `cancelled`, and by then no process of the job is left.
     ///
     /// # Errors
     /// An id that names no job, or a state that cannot be written.
@@ -197,10 +198,10 @@ impl Store {
         if let Some(pid) = status.pid.filter(|&pid| !status.state.ended() && Process::alive(pid)) {
             Process::signal(pid, "TERM");
             let until = Instant::now() + GRACE;
-            while Instant::now() < until && Process::alive(pid) && !self.load(id)?.state.ended() {
-                thread::sleep(Duration::from_millis(25));
+            while Instant::now() < until && Process::alive(pid) {
+                thread::sleep(Duration::from_millis(10));
             }
-            if Process::alive(pid) && !self.load(id)?.state.ended() {
+            if Process::alive(pid) {
                 Process::signal(pid, "KILL");
             }
         }

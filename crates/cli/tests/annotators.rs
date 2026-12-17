@@ -226,11 +226,11 @@ fn a_crash_and_a_hang_are_records_and_leave_nothing_running() {
 #[test]
 fn a_job_is_submitted_at_once_runs_to_done_and_merges() {
     let sandbox = Sandbox::new("job");
-    let file = sandbox.annotators("a.toml", &[("chars.py", &[], None), ("slow.py", &["1.0"], None)]);
+    let file = sandbox.annotators("a.toml", &[("chars.py", &[], None), ("slow.py", &["4.0"], None)]);
     let started = Instant::now();
     let scanned = ok(&sandbox.scan("out", Some(&file), None));
     assert!(
-        started.elapsed() < Duration::from_millis(900),
+        started.elapsed() < Duration::from_millis(3000),
         "the scan waited for the job"
     );
     let ids = job_ids(&scanned);
