@@ -4,7 +4,7 @@
 
 use egraph_code::adapters::python::Python;
 use egraph_code::adapters::{Language, Link, Tree};
-use egraph_code::facts::{Facts, Flags, Import, Kind, Run};
+use egraph_code::facts::{Callable, Facts, Flags, Import, Kind, Run, Traits, Visibility};
 use egraph_engine::Source;
 
 fn parse(text: &str) -> Facts {
@@ -331,4 +331,99 @@ fn an_implicit_package_initializer_carries_the_flags_of_the_import_that_passes_t
             ("pkg/sub/__init__.py", true, true)
         ]
     );
+}
+
+const TRAITS: &str = "\
+import functools
+
+def run(): pass
+def _hidden(): pass
+def __dunder__(): pass
+def test_it(): pass
+async def fetch(): pass
+@functools.wraps(run)
+@app.route(\"/\")
+@property
+@cache[int]
+@app.route
+def decorated(): pass
+def outer():
+    def inner(): pass
+    def _quiet():
+        def deep(): pass
+class Box:
+    def put(self): pass
+    def _take(self): pass
+    def __init__(self): pass
+    async def test_x(self): pass
+    def test_y(self):
+        def helper(): pass
+class TestBox:
+    def test_z(self): pass
+";
+
+#[test]
+fn traits_read_kind_owner_visibility_async_test_and_decorators() {
+    let facts = parse(TRAITS);
+    let got = facts
+        .functions
+        .iter()
+        .map(|f| (f.name.as_str(), f.traits.clone()))
+        .collect::<Vec<_>>();
+    let t = |callable, owner: Option<&str>, visibility, asynchronous, test, decorators: &[&str]| Traits {
+        callable,
+        owner: owner.map(str::to_owned),
+        visibility,
+        asynchronous,
+        test,
+        entry: false,
+        decorators: decorators.iter().map(|d| (*d).to_owned()).collect(),
+    };
+    let (f, m, n) = (Callable::Function, Callable::Method, Callable::Nested);
+    let (public, private) = (Some(Visibility::Public), Some(Visibility::Private));
+    let want = [
+        ("run", t(f, None, public, false, false, &[])),
+        ("_hidden", t(f, None, private, false, false, &[])),
+        ("__dunder__", t(f, None, public, false, false, &[])),
+        ("test_it", t(f, None, public, false, true, &[])),
+        ("fetch", t(f, None, public, true, false, &[])),
+        (
+            "decorated",
+            t(
+                f,
+                None,
+                public,
+                false,
+                false,
+                &["app.route", "functools.wraps", "property"],
+            ),
+        ),
+        ("outer", t(f, None, public, false, false, &[])),
+        ("outer.<locals>.inner", t(n, None, None, false, false, &[])),
+        ("outer.<locals>._quiet", t(n, None, None, false, false, &[])),
+        (
+            "outer.<locals>._quiet.<locals>.deep",
+            t(n, None, None, false, false, &[]),
+        ),
+        ("Box.put", t(m, Some("Box"), public, false, false, &[])),
+        ("Box._take", t(m, Some("Box"), private, false, false, &[])),
+        ("Box.__init__", t(m, Some("Box"), public, false, false, &[])),
+        ("Box.test_x", t(m, Some("Box"), public, true, false, &[])),
+        ("Box.test_y", t(m, Some("Box"), public, false, false, &[])),
+        ("Box.test_y.<locals>.helper", t(n, None, None, false, false, &[])),
+        ("TestBox.test_z", t(m, Some("TestBox"), public, false, true, &[])),
+    ]
+    .map(|(name, traits)| (name, traits));
+    assert_eq!(got, want);
+}
+
+#[test]
+fn the_main_guard_marks_the_file_in_either_order_and_only_at_top_level() {
+    let entry = |text: &str| parse(text).entry;
+    assert!(entry("if __name__ == \"__main__\":\n    pass\n"));
+    assert!(entry("if \"__main__\" == __name__:\n    pass\n"));
+    assert!(!entry("def f(): pass\n"));
+    assert!(!entry("if __name__ != \"__main__\":\n    pass\n"));
+    assert!(!entry("if __name__ == \"other\":\n    pass\n"));
+    assert!(!entry("def f():\n    if __name__ == \"__main__\":\n        pass\n"));
 }

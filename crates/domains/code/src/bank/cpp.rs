@@ -22,6 +22,13 @@ pub struct Table {
 /// The parameter list that is no parameter: `f(void)`.
 pub const VOID: &str = "void";
 pub const SEPARATOR: &str = "::";
+/// The entry point, and the words that decide a visibility.
+pub const MAIN: &str = "main";
+pub const STATIC: &str = "static";
+pub const PROTECTED: &str = "protected";
+pub const PRIVATE: &str = "private";
+/// Nodes whose body holds members: a `class` defaults to private, the others to public.
+pub const CLASSES: &[&str] = &[kind::CLASS, kind::STRUCT, kind::UNION];
 
 pub const C: Table = Table {
     language: || tree_sitter_c::LANGUAGE.into(),
@@ -103,6 +110,10 @@ pub mod kind {
     pub const CLASS: &str = "class_specifier";
     pub const STRUCT: &str = "struct_specifier";
     pub const UNION: &str = "union_specifier";
+    pub const FIELD_LIST: &str = "field_declaration_list";
+    pub const TEMPLATE: &str = "template_declaration";
+    pub const ACCESS: &str = "access_specifier";
+    pub const STORAGE: &str = "storage_class_specifier";
     pub const TEMPLATE_TYPE: &str = "template_type";
     pub const INCLUDE: &str = "preproc_include";
     pub const QUOTED: &str = "string_literal";

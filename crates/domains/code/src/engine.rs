@@ -8,12 +8,14 @@ use crate::bank;
 use crate::facts::Facts;
 use crate::model::{Model, Select};
 use crate::rules;
+use crate::rules::config::Settings;
 use crate::view;
 
 /// The code domain, over the languages it was given.
 pub struct Code {
     select: Select,
     depth: u32,
+    settings: Settings,
     languages: Vec<&'static dyn Language>,
 }
 
@@ -27,6 +29,7 @@ impl Code {
         Self {
             select: Select::of(),
             depth: bank::FOLD,
+            settings: Settings::default(),
             languages: adapters::LANGUAGES.iter().copied().filter(named).collect(),
         }
     }
@@ -38,6 +41,12 @@ impl Code {
             depth: depth.max(1),
             ..self
         }
+    }
+
+    /// The same domain whose opt-in rules run as `settings` configure them.
+    #[must_use]
+    pub fn with_settings(self, settings: Settings) -> Self {
+        Self { settings, ..self }
     }
 
     fn parse_language(&self, path: &str) -> Option<&'static dyn Language> {
@@ -80,7 +89,7 @@ impl Domain for Code {
         let model = Model::of(&harvest, &self.select);
         Emit {
             graph: Graph {
-                signals: rules::of(&model),
+                signals: rules::of(&model, &self.settings),
                 ..model.graph(&harvest.title)
             },
             view: view::of(self.depth),

@@ -98,3 +98,12 @@ pub const ATTRIBUTES: &[&str] = &[
     "rustfmt",
     "diagnostic",
 ];
+
+/// The attribute that marks a test (`#[test]`, `#[tokio::test]`: the last path segment).
+pub const TEST: &str = "test";
+/// The attribute doc comments become: left out of the decorators.
+pub const DOC: &str = "doc";
+/// The file-level function that is the program entry.
+pub const ENTRY: &str = "main";
+/// The restriction `pub(self)` names: no wider than private.
+pub const SELF: &str = "self";

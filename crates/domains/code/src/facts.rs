@@ -6,8 +6,48 @@ pub mod cpp;
 pub mod java;
 pub mod rust;
 
-/// A function, method or nested function, with Archify's measures.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// Where a function is defined: at file level, in a type's body, or inside another function.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Callable {
+    #[default]
+    Function,
+    /// In a class, struct, impl, trait or interface body: its owner is that type.
+    Method,
+    /// Inside another function's body.
+    Nested,
+}
+
+/// Who may call a function, read in its language's own terms.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Visibility {
+    /// Callable from outside its package or module.
+    Public,
+    /// Callable inside its package, crate or subclasses, not from outside.
+    Internal,
+    /// Callable only inside its file, type or module.
+    Private,
+}
+
+/// What a function is, beside what it measures: the code domain's traits, read by every adapter while it parses.
+/// Absent knowledge stays absent: a visibility the language cannot say is `None`, never a guess.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Traits {
+    pub callable: Callable,
+    /// The type a method belongs to: its class, struct, impl target, trait or interface.
+    pub owner: Option<String>,
+    pub visibility: Option<Visibility>,
+    /// Declared `async`.
+    pub asynchronous: bool,
+    /// A test the language's own harness runs.
+    pub test: bool,
+    /// The program's entry point.
+    pub entry: bool,
+    /// Decorators, attributes or annotations on it, by name, sorted and distinct.
+    pub decorators: Vec<String>,
+}
+
+/// A function, method or nested function, with Archify's measures and its traits.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Function {
     /// Qualified name inside its file: `Class.method`, `outer.<locals>.inner`.
     pub name: String,
@@ -19,6 +59,7 @@ pub struct Function {
     pub complexity: u32,
     /// Deepest block nesting.
     pub nesting: u32,
+    pub traits: Traits,
 }
 
 /// How an import statement reaches its target.
@@ -154,6 +195,8 @@ pub struct Facts {
     pub loc: u32,
     pub functions: Vec<Function>,
     pub imports: Vec<Import>,
+    /// The file runs as a program by itself, beside any entry function: Python's `__main__` guard.
+    pub entry: bool,
     /// What the file's language needs besides them.
     pub extra: Extra,
 }

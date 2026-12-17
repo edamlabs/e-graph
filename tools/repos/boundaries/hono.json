@@ -1,0 +1,18 @@
+{
+  "boundaries": {
+    "layers": {
+      "utils": ["src/utils/**"],
+      "adapter": ["src/adapter/**"],
+      "middleware": ["src/middleware/**"],
+      "helper": ["src/helper/**"],
+      "jsx": ["src/jsx/**"],
+      "core": ["src/*.ts", "src/router/**", "src/request/**", "src/client/**"]
+    },
+    "rules": [
+      { "from": "utils", "allow": [], "reason": "utils stand alone" },
+      { "from": "middleware", "disallow": ["adapter", "jsx"] },
+      { "from": "helper", "allow": ["utils", "core"] },
+      { "from": "core", "disallow": ["middleware", "helper", "adapter"] }
+    ]
+  }
+}

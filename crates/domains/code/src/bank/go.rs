@@ -5,6 +5,10 @@ pub const MANIFEST: &str = "go.mod";
 pub const DIRECTIVE: &str = "module";
 pub const SUFFIX: &str = ".go";
 pub const TEST_SUFFIX: &str = "_test";
+/// The package and the function that make a program's entry.
+pub const MAIN: &str = "main";
+/// A function in a test file with one of these names, then the end or a non-lowercase letter, is run by `go test`.
+pub const TEST_PREFIXES: &[&str] = &["Test", "Benchmark", "Fuzz", "Example"];
 /// The import path that makes a file cgo, which Archify does not load.
 pub const CGO: &str = "C";
 /// A directory segment starting with one of these, or named one of `SKIPPED`, is not a package.
@@ -88,6 +92,10 @@ pub mod kind {
     pub const METHOD: &str = "method_elem";
     pub const TYPE_SPEC: &str = "type_spec";
     pub const TYPE_ALIAS: &str = "type_alias";
+    pub const PACKAGE: &str = "package_clause";
+    pub const POINTER: &str = "pointer_type";
+    pub const PARENTHESIZED: &str = "parenthesized_type";
+    pub const GENERIC: &str = "generic_type";
     pub const IMPORT: &str = "import_spec";
 }
 

@@ -1,4 +1,5 @@
 // Demo: loads a projection.json by ?src= (default: the contract example) and draws it. ?locale=es switches the language.
+// ?door=<egraph serve URL> draws the door's projection and asks it for annotation layers on selection; ?under=<ids> preloads subtrees.
 import { loadCore } from '../src/core/index.js';
 import { EMPTY_CUT, createRenderer, explore } from '../src/index.js';
 
@@ -6,7 +7,9 @@ const EXAMPLE = '/tests/resources/contracts/projection.json';
 const SYNTH = '/renderer/demo/data/synth/graph.json';
 const DATASETS = ['minimal', 'archify', 'aivo', 'e-law', 'langchain-core', 'django'];
 const params = new URLSearchParams(location.search);
-const src = params.get('src') ?? EXAMPLE;
+const door = params.get('door');
+const under = params.get('under')?.split(',').filter(Boolean) ?? [];
+const src = params.get('src') ?? (door ? `${door}/projection` : EXAMPLE);
 const locale = params.get('locale') ?? 'en';
 
 const bar = document.getElementById('egraph-bar');
@@ -57,7 +60,7 @@ if (graphSrc) {
 } else {
   const projection = await load(src);
   status.textContent = status0(projection);
-  const renderer = createRenderer(host, projection, { locale });
+  const renderer = createRenderer(host, projection, { locale, ...(door && { door, under }) });
   renderer.on('select', (sel) => (status.textContent = sel ? `${sel.type} #${sel.index}` : status0(projection)));
   window.egraph = renderer;
 }

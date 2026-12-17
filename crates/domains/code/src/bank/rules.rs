@@ -10,6 +10,7 @@ pub enum Code {
     Concentration,
     InternalLeak,
     Complexity,
+    Boundary,
 }
 
 impl Code {
@@ -23,6 +24,7 @@ impl Code {
             Self::Concentration => "coupling/concentration",
             Self::InternalLeak => "coupling/internal-leak",
             Self::Complexity => "complexity/function",
+            Self::Boundary => "architecture/boundary",
         }
     }
 
@@ -31,6 +33,7 @@ impl Code {
     pub const fn prefix(self) -> &'static str {
         match self {
             Self::Complexity => "COMP",
+            Self::Boundary => "ARCH",
             Self::ImportCycle | Self::Cycle | Self::Hub | Self::Concentration | Self::InternalLeak => "COUP",
         }
     }
@@ -55,6 +58,18 @@ pub const TITLE_CONCENTRATION: &str = "Concentration · ";
 pub const TITLE_LARGE: &str = "Large file · ";
 pub const TITLE_LEAK: &str = "Internal imports · ";
 pub const TITLE_CALL: &str = "()";
+pub const TITLE_BOUNDARY: &str = " → ";
+
+/// The keys of an analysis configuration, Archify's shape: the boundary rule reads `boundaries`.
+pub const CONFIG_BOUNDARIES: &str = "boundaries";
+/// Why a configuration is refused, Archify's words (`config/boundaries-invalid`).
+pub const BOUNDARIES_SHAPE: &str = "\"boundaries\" must be an object with \"layers\" and \"rules\".";
+pub const BOUNDARIES_LAYERS: &str = "\"boundaries.layers\" must name at least one layer.";
+pub const BOUNDARIES_GLOBS: &str = "needs one or more path globs.";
+pub const BOUNDARIES_RULES: &str = "\"boundaries.rules\" must list at least one rule.";
+pub const BOUNDARIES_FROM: &str = "names an unknown layer in \"from\":";
+pub const BOUNDARIES_ONE_OF: &str = "must have exactly one of \"allow\" or \"disallow\".";
+pub const BOUNDARIES_UNKNOWN: &str = "names an unknown layer:";
 
 /// A module that this many modules depend on and that depends on this many is a hub.
 pub const HUB_FAN_IN: usize = 5;

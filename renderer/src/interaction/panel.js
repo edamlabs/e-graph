@@ -1,7 +1,7 @@
 // Derived from Archify atlas3d.js (MIT, Copyright (c) 2026 theshyfan; portions (c) 2026 tt-a1i, (c) 2025 Cocoon AI), https://github.com/tt-a1i/archify @ 694919b
 // The generic side panel: name, label, path, totals, signals and the source link of whatever is selected, or the overview.
 import { foldable } from '../collapse/index.js';
-import { overviewOf, sectionsOf } from './annotations.js';
+import { layersOf, overviewOf, sectionsOf } from './annotations.js';
 import { el, fmt } from './dom.js';
 import { short } from './short.js';
 
@@ -13,8 +13,9 @@ const heading = (title, note) => el('h5', { class: 'egraph-h' }, title, note ? e
 
 /** Everything the panel needs to know about one projection; `show(sel)` renders the selection into `root`. */
 export const createPanel = ({ root, projection, unitNames, t, theme, consistent, onSelect, onFold }) => {
-  const { containers, units, elements, signals, namespaces = [] } = projection;
-  const notes = (item, rolled) => sectionsOf(item, namespaces, rolled, t);
+  const { containers, units, elements, signals, namespaces = [], intrinsics } = projection;
+  const declared = intrinsics ? [intrinsics, ...namespaces] : namespaces;
+  const notes = (item, rolled) => sectionsOf(layersOf(item, intrinsics), declared, rolled, t);
   const names = short(containers.map((c) => c.path));
   const dot = (severity) => el('i', { style: `background:${theme.severities[severity] ?? theme.palette.element}` });
   const row = (sel, severity, name, note) => {

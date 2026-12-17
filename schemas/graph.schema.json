@@ -66,6 +66,10 @@
                 "type": "string"
               }
             }
+          },
+          "traits": {
+            "type": "object",
+            "description": "What the domain knows of the node by parsing it, under the graph's intrinsics."
           }
         }
       }
@@ -156,6 +160,10 @@
           }
         }
       }
+    },
+    "intrinsics": {
+      "$ref": "#/$defs/namespace",
+      "description": "The domain's declaration of its nodes' traits: name, version, provenance, roll-ups."
     },
     "namespaces": {
       "type": "array",

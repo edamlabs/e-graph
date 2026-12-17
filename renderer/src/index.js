@@ -5,6 +5,7 @@ import { createOrbit } from './interaction/camera.js';
 import { el, fmt } from './interaction/dom.js';
 import { annotationKeysOf, compileFilter, labelsOf, particleMask, severitiesOf } from './interaction/filter.js';
 import { createFinder } from './interaction/finder.js';
+import { createLazy } from './interaction/lazy.js';
 import { createLabels } from './interaction/labels.js';
 import { advance, createMotion } from './interaction/motion.js';
 import { createPanel } from './interaction/panel.js';
@@ -41,7 +42,10 @@ const themeSpec = (projection, option) => (typeof option === 'string' ? { name: 
 
 /**
  * Mount a projection in `host`.
- * Options: `theme` (name or partial theme, over `projection.theme`), `locale` ('en' | 'es'), `config` (partial overrides of DEFAULT_CONFIG).
+ * Options: `theme` (name or partial theme, over `projection.theme`), `locale` ('en' | 'es'), `config` (partial overrides of DEFAULT_CONFIG),
+ * `door` (the base URL of an `egraph serve`: a selected node's annotation layers the projection left out are asked of it
+ * on selection) and `under` (graph ids whose whole subtree is asked of the door as soon as the projection is drawn).
+ * The root's `data-egraph-lazy` reads `loading`, `ready` or `failed` while the door is asked.
  * Returns `{ setProjection, select, clearSelection, setFilter, on, resetCamera, dispose }`; `on('select', fn)` hands `{ type, index }` or null.
  * `setFilter({ labels, severities, query, annotation: { namespace, key, value }, mode })` dims (`mode: 'dim'`, default) or hides (`'hide'`) what fails the filter, at draw time only.
  * Honours `prefers-reduced-motion` live: no growth animation and no idle rotation while it is on.
@@ -83,6 +87,7 @@ export const createRenderer = (host, projection, options = {}) => {
   const EMPTY_FILTER = Object.freeze({ labels: [], severities: [], query: '', mode: 'dim', annotation: null });
   let filter = EMPTY_FILTER;
   let finder = null;
+  let makeFinder = null;
   let compiled = null;
 
   const emit = (type, payload) => handlers[type].forEach((fn) => fn(payload));
@@ -135,11 +140,35 @@ export const createRenderer = (host, projection, options = {}) => {
     state.dirty = true;
   };
 
+  /** Wait for the door, then show what it brought: the filter offers any new key, the panel redraws the selection. */
+  const ask = (asking) => {
+    const at = live;
+    root.dataset.egraphLazy = 'loading';
+    asking.then(
+      () => {
+        if (live !== at) return;
+        finder = makeFinder(at.projection);
+        finder.sync(filter);
+        applyFilter();
+        at.panel.show(state.sel);
+        root.dataset.egraphLazy = 'ready';
+      },
+      () => live === at && (root.dataset.egraphLazy = 'failed'),
+    );
+  };
+
+  /** A selected container, unit or element whose layers the door still holds is asked for them. */
+  const askFor = (sel) => {
+    const item = live?.lazy && { container: live.projection.containers, unit: live.projection.units, element: live.projection.elements }[sel?.type]?.[sel.index];
+    if (item && !live.lazy.loaded(item.id)) ask(live.lazy.load(item.id));
+  };
+
   const select = (sel) => {
     const size = live && { container: live.projection.containers.length, unit: live.projection.units.length, element: live.projection.elements.length, signal: live.projection.signals.length };
     const valid = Number.isInteger(sel?.index) && sel.index >= 0 && sel.index < (size?.[sel.type] ?? 0);
     state.sel = valid ? { type: sel.type, index: sel.index } : null;
     applySelection(state.sel);
+    askFor(state.sel);
     emit('select', state.sel);
   };
 
@@ -157,12 +186,15 @@ export const createRenderer = (host, projection, options = {}) => {
     const names = short(next.containers.map((c) => c.path));
     const unitNames = short(next.units.map((u) => u.name));
     filter = EMPTY_FILTER;
-    finder = createFinder({
-      root: find, labels: labelsOf(next), severities: severitiesOf(next), annotations: annotationKeysOf(next), theme, t, maxResults: config.find.maxResults,
-      onChange: (spec) => ((filter = spec), applyFilter()),
-      onPick: (index) => select({ type: 'container', index }),
-    });
+    makeFinder = (p) =>
+      createFinder({
+        root: find, labels: labelsOf(p), severities: severitiesOf(p), annotations: annotationKeysOf(p), theme, t, maxResults: config.find.maxResults,
+        onChange: (spec) => ((filter = spec), applyFilter()),
+        onPick: (index) => select({ type: 'container', index }),
+      });
+    finder = makeFinder(next);
     const panel = createPanel({ root: body, projection: next, unitNames, t, theme, consistent, onSelect: select, onFold: (index) => emit('expand', { index, id: next.containers[index].id, open: next.containers[index].collapsed }) });
+    const lazy = options.door ? createLazy({ door: options.door, projection: next }) : null;
     if (!hasWebgl2()) {
       stage.prepend(el('p', { class: 'egraph-fallback', text: t('noWebgl') }));
       panel.show(null);
@@ -174,10 +206,11 @@ export const createRenderer = (host, projection, options = {}) => {
       layer: labelLayer, projection: next, layoutResult, scene, t, theme, config,
       onSelect: (index) => (state.sel?.type === 'container' && state.sel.index === index ? select(null) : select({ type: 'container', index })),
     });
-    live = { projection: next, names, unitNames, layoutResult, built, scene, orbit, labels, panel, matches: null };
+    live = { projection: next, names, unitNames, layoutResult, built, scene, orbit, labels, panel, lazy, matches: null };
     panel.show(null);
     applyFilter();
     resize();
+    if (lazy && options.under?.length) ask(Promise.all(options.under.map((id) => lazy.load(id, 'subtree'))));
   };
 
   const resize = () => {

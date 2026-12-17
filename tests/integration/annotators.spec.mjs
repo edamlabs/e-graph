@@ -54,7 +54,7 @@ const everything = [{ file: 'chars.py' }, { file: 'crash.py' }, { file: 'hang.py
 
 const scan = (out, config, env = {}) => {
   const started = Date.now();
-  const stdout = ok(egraph(['scan', GIN, '--language', 'go', '--out', join(WORK, out), ...(config ? ['--annotators', config, '--jobs', join(WORK, 'jobs')] : [])], env));
+  const stdout = ok(egraph(['scan', GIN, '--language', 'go', '--out', join(WORK, out), '--preload', '*', ...(config ? ['--annotators', config, '--jobs', join(WORK, 'jobs')] : [])], env));
   return { stdout, ms: Date.now() - started };
 };
 

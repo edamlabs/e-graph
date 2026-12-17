@@ -1,0 +1,27 @@
+{
+  "schema": "view/0.1",
+  "roles": {
+    "Module": "container",
+    "File": "unit",
+    "Function": "element"
+  },
+  "strategy": {
+    "type": "dependency-layers",
+    "relations": [
+      "imports"
+    ]
+  },
+  "metrics": {
+    "unitSize": "loc",
+    "elementSize": "complexity",
+    "elementOrder": "order"
+  },
+  "annotations": {
+    "preload": [
+      "*"
+    ]
+  },
+  "theme": {
+    "name": "blossom"
+  }
+}

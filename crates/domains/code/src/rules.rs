@@ -1,8 +1,10 @@
 //! The domain's findings: Archify's six (`evaluate/**` @ 694919b8) as signals, with its ids, titles and nodes. Each
 //! family is one file; the module graph they share is built once; the graph algorithms are the core's.
 
+pub mod boundary;
 pub mod complexity;
 pub mod concentration;
+pub mod config;
 pub mod cycles;
 pub mod hub;
 pub mod leak;
@@ -17,6 +19,7 @@ use sha2::{Digest, Sha256};
 use crate::bank::rules::{ANCHOR_DIR, ANCHOR_FILE, Code, ID_DIGITS, REPEAT};
 use crate::facts::Dialect;
 use crate::model::{Model, Module, Tie};
+use crate::rules::config::Settings;
 
 /// What a finding is about: what orders it among the findings, and what its id is made of.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -33,6 +36,11 @@ pub enum Subject {
     Modules(Vec<(String, String)>),
     Module(String, String),
     File(String),
+    /// Two configured layers, the first importing the second against a rule.
+    Boundary {
+        from: String,
+        to: String,
+    },
 }
 
 impl Subject {
@@ -47,6 +55,7 @@ impl Subject {
             Self::Modules(modules) => json!({ "modules": modules.iter().map(|(id, _)| id).collect::<Vec<_>>() }),
             Self::Module(id, _) => json!({ "module": id }),
             Self::File(file) => json!({ "file": file }),
+            Self::Boundary { from, to } => json!({ "boundary": { "from": from, "to": to } }),
         }
         .to_string()
     }
@@ -64,6 +73,7 @@ impl Subject {
             }
             Self::Module(_, anchor) => json!({ "module": anchor }),
             Self::File(file) => json!({ "file": file }),
+            Self::Boundary { from, to } => json!({ "boundary": { "from": from, "to": to } }),
         }
     }
 }
@@ -210,13 +220,18 @@ fn id_digest(code: Code, text: &str) -> String {
 }
 
 /// The signals of a model, ordered by code then subject, each with the id of what it is about: the digest of its
-/// code and identity, the next repeat when the same finding comes twice.
+/// code and identity, the next repeat when the same finding comes twice. The opt-in rules run when configured.
 #[must_use]
-pub fn of(model: &Model<'_>) -> Vec<Signal> {
+pub fn of(model: &Model<'_>, settings: &Settings) -> Vec<Signal> {
     let scene = Scene::of(model);
+    let configured = settings
+        .boundaries
+        .as_ref()
+        .map(|boundaries| boundary::Boundary(boundaries).run(model));
     let mut findings = RULES
         .iter()
         .flat_map(|rule| rule.run(&scene))
+        .chain(configured.into_iter().flatten())
         .map(|finding| (finding.subject.written(), finding))
         .collect::<Vec<_>>();
     findings.sort_by(|(a, x), (b, y)| (x.code.name(), a).cmp(&(y.code.name(), b)));

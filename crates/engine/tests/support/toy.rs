@@ -48,6 +48,7 @@ impl Domain for Toy {
             metrics: BTreeMap::new(),
             props: None,
             source: uri.map(|u| json!({ "uri": u })),
+            traits: BTreeMap::new(),
         };
         let mut nodes = vec![node("root".into(), "C", harvest.title.clone(), None, None)];
         let mut edges = Vec::new();
@@ -79,6 +80,7 @@ impl Domain for Toy {
             nodes,
             edges,
             signals: vec![],
+            intrinsics: None,
             namespaces: vec![],
             annotations: Annotations::default(),
             annotation_errors: vec![],

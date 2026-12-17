@@ -4,7 +4,7 @@
 
 use egraph_code::adapters::go::Go;
 use egraph_code::adapters::{Entry, Language, Tree};
-use egraph_code::facts::{Facts, Import};
+use egraph_code::facts::{Callable, Facts, Import, Traits, Visibility};
 use egraph_engine::Source;
 
 fn source(path: &str, text: &str) -> Source {
@@ -21,6 +21,108 @@ fn parse(text: &str) -> Facts {
 fn measure(body: &str) -> (u32, u32) {
     let facts = parse(&format!("package m\nfunc f(a, b int) {{\n{body}\n}}\n"));
     (facts.functions[0].complexity, facts.functions[0].nesting)
+}
+
+fn traits_of(path: &str, text: &str) -> Vec<(String, Traits)> {
+    Go.parse(&source(path, text))
+        .functions
+        .into_iter()
+        .map(|f| (f.name, f.traits))
+        .collect()
+}
+
+fn method(owner: &str, visibility: Visibility) -> Traits {
+    Traits {
+        callable: Callable::Method,
+        owner: Some(owner.to_owned()),
+        visibility: Some(visibility),
+        ..Traits::default()
+    }
+}
+
+fn function(visibility: Visibility) -> Traits {
+    Traits {
+        visibility: Some(visibility),
+        ..Traits::default()
+    }
+}
+
+#[test]
+fn traits_of_receivers_and_visibility() {
+    let seen = traits_of(
+        "m.go",
+        "package m\n\nfunc Pub() {}\nfunc priv() {}\nfunc (s Server) Run() {}\nfunc (s *Server) stop() {}\nfunc (b *Box[T]) Get() {}\nfunc (Pair[K, V]) Key() {}\nfunc (*Plain) Any() {}\n",
+    );
+    assert_eq!(
+        seen,
+        [
+            ("Pub".to_owned(), function(Visibility::Public)),
+            ("priv".to_owned(), function(Visibility::Internal)),
+            ("Server.Run".to_owned(), method("Server", Visibility::Public)),
+            ("*Server.stop".to_owned(), method("Server", Visibility::Internal)),
+            ("*Box[T].Get".to_owned(), method("Box", Visibility::Public)),
+            ("Pair[K, V].Key".to_owned(), method("Pair", Visibility::Public)),
+            ("*Plain.Any".to_owned(), method("Plain", Visibility::Public)),
+        ]
+    );
+}
+
+#[test]
+fn traits_of_interface_methods_follow_their_name_only() {
+    let seen = traits_of("m.go", "package m\n\ntype Doer interface {\n\tDo()\n\tundo()\n}\n");
+    assert_eq!(
+        seen,
+        [
+            ("Doer.Do".to_owned(), function(Visibility::Public)),
+            ("Doer.undo".to_owned(), function(Visibility::Internal)),
+        ]
+    );
+}
+
+#[test]
+fn traits_mark_tests_only_in_test_files_and_only_on_the_prefixes() {
+    let text = "package m\n\nfunc TestA() {}\nfunc Test() {}\nfunc Testing() {}\nfunc Test_x() {}\nfunc BenchmarkB() {}\nfunc FuzzF() {}\nfunc ExampleE() {}\nfunc Examples() {}\nfunc (s S) TestM() {}\n";
+    let flags = |path| {
+        traits_of(path, text)
+            .into_iter()
+            .map(|(name, t)| (name, t.test))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        flags("m_test.go"),
+        [
+            ("TestA".to_owned(), true),
+            ("Test".to_owned(), true),
+            ("Testing".to_owned(), false),
+            ("Test_x".to_owned(), true),
+            ("BenchmarkB".to_owned(), true),
+            ("FuzzF".to_owned(), true),
+            ("ExampleE".to_owned(), true),
+            ("Examples".to_owned(), false),
+            ("S.TestM".to_owned(), false),
+        ]
+    );
+    assert!(flags("m.go").iter().all(|(_, test)| !test));
+}
+
+#[test]
+fn traits_mark_the_entry_only_for_main_in_package_main() {
+    let main = traits_of("cmd/m.go", "package main\n\nfunc main() {}\nfunc (s S) main() {}\n");
+    assert_eq!(
+        main,
+        [
+            (
+                "main".to_owned(),
+                Traits {
+                    entry: true,
+                    ..function(Visibility::Internal)
+                }
+            ),
+            ("S.main".to_owned(), method("S", Visibility::Internal)),
+        ]
+    );
+    let other = traits_of("m.go", "package lib\n\nfunc main() {}\n");
+    assert_eq!(other, [("main".to_owned(), function(Visibility::Internal))]);
 }
 
 #[test]

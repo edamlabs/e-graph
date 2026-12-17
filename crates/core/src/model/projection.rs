@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::model::annotation::{AnnotationError, Layers, Namespace};
+use crate::model::annotation::{AnnotationError, Layers, Namespace, Values};
 use crate::model::graph::Severity;
 use crate::model::number::{Number, Slot};
 
@@ -28,6 +28,10 @@ pub struct Projection {
     pub threads: Vec<Thread>,
     pub signals: Vec<Signal>,
     pub stats: Stats,
+    /// The domain's declaration of the traits its nodes carry.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub intrinsics: Option<Namespace>,
+    /// The preloaded annotation namespaces; the others load on demand.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub namespaces: Vec<Namespace>,
     /// What each namespace says about the graph as a whole.
@@ -64,6 +68,12 @@ pub struct Container {
     pub totals: Totals,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source: Option<Value>,
+    /// Its own traits.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub traits: Values,
+    /// Each declared trait aggregated over it and everything below, folded content included.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub trait_rollup: Values,
     /// Its own annotations, by namespace.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub annotations: Layers,
@@ -94,6 +104,12 @@ pub struct Unit {
     pub aggregated: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source: Option<Value>,
+    /// Its own traits; none on an aggregated unit.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub traits: Values,
+    /// Each declared trait aggregated over it and its elements; none on an aggregated unit.
+    #[serde(rename = "traitRollup", skip_serializing_if = "BTreeMap::is_empty")]
+    pub trait_rollup: Values,
     /// Its own annotations; none on an aggregated unit, which stands for many.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub annotations: Layers,
@@ -113,6 +129,9 @@ pub struct Element {
     pub signal: Slot,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source: Option<Value>,
+    /// Its own traits.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub traits: Values,
     /// Its own annotations, by namespace.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub annotations: Layers,

@@ -225,4 +225,21 @@ impl<'g> Tree<'g> {
             ends,
         })
     }
+
+    /// Every node's children in compressed rows: node `i`'s are `below[start[i]..start[i + 1]]`, in graph order.
+    pub fn children(&self) -> (Vec<usize>, Vec<usize>) {
+        let n = self.parent.len();
+        let mut start = vec![0_usize; n + 1];
+        self.parent.iter().flatten().for_each(|&p| start[p + 1] += 1);
+        (0..n).for_each(|i| start[i + 1] += start[i]);
+        let mut fill = start.clone();
+        let mut below = vec![0_usize; start[n]];
+        self.parent.iter().enumerate().for_each(|(child, parent)| {
+            if let Some(p) = *parent {
+                below[fill[p]] = child;
+                fill[p] += 1;
+            }
+        });
+        (start, below)
+    }
 }

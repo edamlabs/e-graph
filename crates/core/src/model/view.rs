@@ -19,8 +19,38 @@ pub struct View {
     pub metrics: Metrics,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub limits: Option<Limits>,
+    /// Which extrinsic annotations the projection carries; none when absent: they load on demand.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub annotations: Option<Preload>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub theme: Option<Value>,
+}
+
+/// The namespaces whose annotations ride the projection from the first draw: their names, or `*` for all.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Preload {
+    #[serde(default)]
+    pub preload: Vec<String>,
+}
+
+impl Preload {
+    /// The wildcard that preloads every namespace.
+    pub const ALL: &'static str = "*";
+
+    /// Whether the projection carries namespace `name`.
+    #[must_use]
+    pub fn wants(&self, name: &str) -> bool {
+        self.preload.iter().any(|n| n == Self::ALL || n == name)
+    }
+}
+
+impl View {
+    /// Whether the projection carries the annotations of namespace `name`.
+    #[must_use]
+    pub fn preloads(&self, name: &str) -> bool {
+        self.annotations.as_ref().is_some_and(|p| p.wants(name))
+    }
 }
 
 /// The visual part a label plays.

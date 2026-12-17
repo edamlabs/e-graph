@@ -13,6 +13,7 @@ name = "egraph"
 path = "src/main.rs"
 
 [dependencies]
+axum.workspace = true
 clap.workspace = true
 egraph-code.workspace = true
 egraph-core.workspace = true
@@ -20,6 +21,7 @@ egraph-engine.workspace = true
 egraph-jobs.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+tokio.workspace = true
 
 [lints]
 workspace = true

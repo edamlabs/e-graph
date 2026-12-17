@@ -5,7 +5,7 @@
 use egraph_code::adapters::rust::Rust;
 use egraph_code::adapters::{Entry, Language, Tree};
 use egraph_code::facts::rust::Origin;
-use egraph_code::facts::{Extra, Facts};
+use egraph_code::facts::{Callable, Extra, Facts, Traits, Visibility};
 use egraph_engine::Source;
 
 fn source(path: &str, text: &str) -> Source {
@@ -406,4 +406,122 @@ fn a_binary_names_its_own_library_and_an_optional_dependency_needs_its_feature()
         ),
     ];
     assert_eq!(lands(&files, &off, "crates/app/src/main.rs"), ["crates/app/src/lib.rs"]);
+}
+
+fn traits_of(text: &str) -> Vec<(String, Traits)> {
+    parse(text).functions.into_iter().map(|f| (f.name, f.traits)).collect()
+}
+
+fn expect(callable: Callable, owner: Option<&str>, visibility: Visibility, decorators: &[&str]) -> Traits {
+    Traits {
+        callable,
+        owner: owner.map(str::to_owned),
+        visibility: Some(visibility),
+        decorators: decorators.iter().map(|&d| d.to_owned()).collect(),
+        ..Traits::default()
+    }
+}
+
+#[test]
+fn traits_read_the_kind_owner_visibility_and_attributes_of_every_function() {
+    let text = "\
+pub fn open() {}
+fn shut() {}
+pub(crate) fn crate_wide() {}
+pub(super) fn parent_wide() {}
+pub(in crate::a) fn path_wide() {}
+pub(self) fn own() {}
+pub async fn later() {}
+/// Docs.
+#[inline]
+#[must_use]
+#[inline]
+#[cfg(unix)]
+pub fn marked() {}
+#[tokio::test]
+async fn unit_async() {}
+#[tokio::main]
+async fn main() {}
+mod m {
+    fn main() {}
+    pub fn inner() {}
+}
+struct S;
+impl S {
+    pub fn new() {}
+    fn hidden(&self) {}
+}
+impl<'a, T: Clone> Wrap<'a, T> {
+    pub(crate) fn get(&self) {}
+}
+impl std::fmt::Display for S {
+    fn fmt(&self) {}
+}
+impl Tr for &mut a::B<u8> {
+    async fn run(&self) {}
+}
+trait Tr {
+    fn default_one(&self) {}
+    fn required(&self);
+}
+";
+    let found = traits_of(text);
+    let by = |name: &str| found.iter().find(|(n, _)| n.ends_with(name)).unwrap().1.clone();
+    let method =
+        |owner: &str, visibility, decorators: &[&str]| expect(Callable::Method, Some(owner), visibility, decorators);
+    let free = |visibility, decorators: &[&str]| expect(Callable::Function, None, visibility, decorators);
+    assert_eq!(found.len(), 18);
+    assert_eq!(by("open"), free(Visibility::Public, &[]));
+    assert_eq!(by("shut"), free(Visibility::Private, &[]));
+    assert_eq!(by("crate_wide"), free(Visibility::Internal, &[]));
+    assert_eq!(by("parent_wide"), free(Visibility::Internal, &[]));
+    assert_eq!(by("path_wide"), free(Visibility::Internal, &[]));
+    assert_eq!(by("own"), free(Visibility::Private, &[]));
+    assert_eq!(
+        by("later"),
+        Traits {
+            asynchronous: true,
+            ..free(Visibility::Public, &[])
+        }
+    );
+    assert_eq!(by("marked"), free(Visibility::Public, &["cfg", "inline", "must_use"]));
+    assert_eq!(
+        by("unit_async"),
+        Traits {
+            test: true,
+            asynchronous: true,
+            ..free(Visibility::Private, &["tokio::test"])
+        }
+    );
+    assert_eq!(
+        found.iter().find(|(n, _)| n == "main").unwrap().1,
+        Traits {
+            entry: true,
+            asynchronous: true,
+            ..free(Visibility::Private, &["tokio::main"])
+        }
+    );
+    assert_eq!(by("m::main"), free(Visibility::Private, &[]));
+    assert_eq!(by("m::inner"), free(Visibility::Public, &[]));
+    assert_eq!(by("S::new"), method("S", Visibility::Public, &[]));
+    assert_eq!(by("S::hidden"), method("S", Visibility::Private, &[]));
+    assert_eq!(by("get"), method("Wrap", Visibility::Internal, &[]));
+    assert_eq!(by("fmt"), method("S", Visibility::Public, &[]));
+    assert_eq!(
+        by("run"),
+        Traits {
+            asynchronous: true,
+            ..method("B", Visibility::Public, &[])
+        }
+    );
+    assert_eq!(by("Tr::default_one"), method("Tr", Visibility::Public, &[]));
+}
+
+#[test]
+fn traits_leave_out_tests_the_profile_excludes_and_nested_functions() {
+    let found = traits_of(
+        "#[cfg(test)]\nmod tests {\n    #[test]\n    fn t() {}\n}\n#[test]\nfn u() {}\nfn f() { fn inner() {} }\n",
+    );
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].1, expect(Callable::Function, None, Visibility::Private, &[]));
 }

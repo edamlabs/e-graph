@@ -5,7 +5,7 @@
 use egraph_code::adapters::cpp::Cpp;
 use egraph_code::adapters::{Language, Tree};
 use egraph_code::facts::cpp::{CppFacts, Include};
-use egraph_code::facts::{Extra, Facts};
+use egraph_code::facts::{Callable, Extra, Facts, Traits, Visibility};
 use egraph_engine::Source;
 
 fn parse(text: &str) -> Facts {
@@ -22,6 +22,95 @@ fn measure(body: &str) -> (u32, u32) {
 
 fn names(text: &str) -> Vec<String> {
     parse(text).functions.into_iter().map(|f| f.name).collect()
+}
+
+fn traits_of(text: &str) -> Vec<(String, Traits)> {
+    parse(text).functions.into_iter().map(|f| (f.name, f.traits)).collect()
+}
+
+fn member(owner: &str, visibility: Option<Visibility>) -> Traits {
+    Traits {
+        callable: Callable::Method,
+        owner: Some(owner.to_owned()),
+        visibility,
+        ..Traits::default()
+    }
+}
+
+fn free(visibility: Visibility) -> Traits {
+    Traits {
+        visibility: Some(visibility),
+        ..Traits::default()
+    }
+}
+
+#[test]
+fn traits_of_in_class_definitions_follow_the_access_in_effect() {
+    use Visibility::{Internal, Private, Public};
+    let seen = traits_of(
+        "class K { void a() {} public: void b() {} protected: void c() {} private: void d() {} public: K() {} ~K() {} };\n\
+         struct S { void e() {} private: void f() {} protected: void g() {} };\n\
+         namespace n { class Q { void h() {} }; }\n",
+    );
+    assert_eq!(
+        seen,
+        [
+            ("K::a()".to_owned(), member("K", Some(Private))),
+            ("K::b()".to_owned(), member("K", Some(Public))),
+            ("K::c()".to_owned(), member("K", Some(Internal))),
+            ("K::d()".to_owned(), member("K", Some(Private))),
+            ("K::K()".to_owned(), member("K", Some(Public))),
+            ("K::~K()".to_owned(), member("K", Some(Public))),
+            ("S::e()".to_owned(), member("S", Some(Public))),
+            ("S::f()".to_owned(), member("S", Some(Private))),
+            ("S::g()".to_owned(), member("S", Some(Internal))),
+            ("n::Q::h()".to_owned(), member("Q", Some(Private))),
+        ]
+    );
+}
+
+#[test]
+fn traits_of_out_of_class_definitions_are_owned_by_the_last_qualifier_with_unknown_visibility() {
+    let seen = traits_of("void A::f() {}\nint a::b::K::get(int x) { return x; }\nvoid g() {}\n");
+    assert_eq!(
+        seen,
+        [
+            ("A::f()".to_owned(), member("A", None)),
+            ("a::b::K::get(int)".to_owned(), member("K", None)),
+            ("g()".to_owned(), free(Visibility::Public)),
+        ]
+    );
+}
+
+#[test]
+fn traits_of_free_functions_are_private_when_static_or_in_an_anonymous_namespace() {
+    use Visibility::{Private, Public};
+    let seen = traits_of(
+        "void open() {}\nstatic void hidden() {}\nnamespace { void anon() {} namespace in { void deep() {} } }\nnamespace n { void named() {} }\nint main() { return 0; }\n",
+    );
+    assert_eq!(
+        seen,
+        [
+            ("open()".to_owned(), free(Public)),
+            ("hidden()".to_owned(), free(Private)),
+            ("anon()".to_owned(), free(Private)),
+            ("in::deep()".to_owned(), free(Private)),
+            ("n::named()".to_owned(), free(Public)),
+            (
+                "main()".to_owned(),
+                Traits {
+                    entry: true,
+                    ..free(Public)
+                }
+            ),
+        ]
+    );
+}
+
+#[test]
+fn traits_main_is_an_entry_only_when_free() {
+    let seen = traits_of("struct S { int main() { return 0; } };\nvoid A::main() {}\n");
+    assert!(seen.iter().all(|(_, t)| !t.entry));
 }
 
 #[test]

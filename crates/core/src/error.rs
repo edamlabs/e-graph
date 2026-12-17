@@ -21,6 +21,9 @@ pub enum Code {
     UnknownAnnotationNode,
     InvalidRollup,
     DigestMismatch,
+    UndeclaredIntrinsics,
+    ReservedNamespace,
+    UnknownNode,
 }
 
 impl Code {
@@ -44,6 +47,9 @@ impl Code {
             Self::UnknownAnnotationNode => "unknown-annotation-node",
             Self::InvalidRollup => "invalid-rollup",
             Self::DigestMismatch => "digest-mismatch",
+            Self::UndeclaredIntrinsics => "undeclared-intrinsics",
+            Self::ReservedNamespace => "reserved-namespace",
+            Self::UnknownNode => "unknown-node",
         }
     }
 }

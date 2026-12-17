@@ -11,6 +11,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use egraph_code::engine::Code;
+use egraph_code::rules::config::Settings;
 use egraph_core::model::graph::{Graph, Severity, Signal};
 
 fn scan(name: &str, files: &[(&str, &str)]) -> Graph {
@@ -415,4 +416,119 @@ fn signals_come_in_the_order_of_their_code_then_their_subject() {
         graph.signals.iter().map(|s| s.kind.as_str()).collect::<Vec<_>>(),
         [FUNCTION, MODULES, CYCLE]
     );
+}
+
+///// BOUNDARY /////
+
+const BOUNDARY: &str = "architecture/boundary";
+
+fn scan_configured(name: &str, files: &[(&str, &str)], config: &str) -> Graph {
+    let root: PathBuf = std::env::temp_dir().join(format!("egraph-rules-{name}-{}", std::process::id()));
+    for (path, text) in files {
+        let at = root.join(path);
+        fs::create_dir_all(at.parent().unwrap()).unwrap();
+        fs::write(at, text).unwrap();
+    }
+    let code = Code::of(&[]).with_settings(Settings::parse(config).unwrap());
+    let emit = egraph_engine::run(&code, &root).unwrap();
+    fs::remove_dir_all(&root).unwrap();
+    egraph_core::validate(&emit.graph, &emit.view).unwrap();
+    emit.graph
+}
+
+const LAYERED: &[(&str, &str)] = &[
+    (
+        "src/domain/order.ts",
+        "import { view } from '../ui/view';\nimport type { T } from '../ui/types';\n",
+    ),
+    ("src/domain/price.ts", "export const p = 1;\n"),
+    (
+        "src/ui/view.ts",
+        "import { p } from '../domain/price';\nexport const view = 1;\n",
+    ),
+    ("src/ui/types.ts", "export type T = number;\n"),
+    ("src/lib/util.ts", "import { view } from '../ui/view';\n"),
+];
+
+const DOMAIN_UI: &str = r#"{ "boundaries": {
+    "layers": { "domain": ["src/domain/**"], "ui": "src/ui/**" },
+    "rules": [{ "from": "domain", "disallow": ["ui"], "reason": "domain stays UI-free" }] },
+  "include": ["left to other readers"] }"#;
+
+#[test]
+fn an_import_a_layer_rule_disallows_is_a_warning_with_archifys_id() {
+    let graph = scan_configured("boundary-disallow", LAYERED, DOMAIN_UI);
+    let found = of_kind(&graph, BOUNDARY);
+    assert_eq!(
+        brief(&found),
+        [(
+            "ARCH-e60012440cac".to_owned(),
+            Severity::Warning,
+            "domain → ui".to_owned(),
+            ids(&["file:src/domain/order.ts"])
+        )]
+    );
+    assert_eq!(
+        found[0].edges,
+        [
+            ["file:src/domain/order.ts".to_owned(), "file:src/ui/types.ts".to_owned()],
+            ["file:src/domain/order.ts".to_owned(), "file:src/ui/view.ts".to_owned()],
+        ],
+        "a type-only import still crosses the boundary"
+    );
+}
+
+#[test]
+fn the_other_direction_and_files_in_no_layer_are_not_checked() {
+    let graph = scan_configured("boundary-free", LAYERED, DOMAIN_UI);
+    let crossings = of_kind(&graph, BOUNDARY)
+        .into_iter()
+        .flat_map(|s| s.edges)
+        .collect::<Vec<_>>();
+    assert!(crossings.iter().all(|[from, _]| from.starts_with("file:src/domain/")));
+}
+
+#[test]
+fn an_allow_list_forbids_every_other_layer() {
+    let config = r#"{ "boundaries": {
+        "layers": { "core": ["src/domain/**"], "web": ["src/ui/**"] },
+        "rules": [{ "from": "core", "allow": [] }] } }"#;
+    let found = of_kind(&scan_configured("boundary-allow", LAYERED, config), BOUNDARY);
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].id, "ARCH-e51172cc0146");
+}
+
+#[test]
+fn the_first_declared_layer_claims_a_file() {
+    let config = r#"{ "boundaries": {
+        "layers": { "ui": ["src/**/view.ts"], "domain": ["src/domain/**", "src/ui/**"] },
+        "rules": [{ "from": "domain", "disallow": ["ui"] }] } }"#;
+    let found = of_kind(&scan_configured("boundary-first", LAYERED, config), BOUNDARY);
+    assert_eq!(found.len(), 1);
+    assert_eq!(
+        found[0].edges,
+        [["file:src/domain/order.ts".to_owned(), "file:src/ui/view.ts".to_owned()]]
+    );
+}
+
+#[test]
+fn without_boundaries_the_rule_does_not_run() {
+    assert_eq!(of_kind(&scan("boundary-none", LAYERED), BOUNDARY).len(), 0);
+}
+
+#[test]
+fn a_malformed_configuration_is_refused_with_archifys_reason() {
+    let refused = |config: &str| Settings::parse(config).unwrap_err().0;
+    assert!(refused(r#"{ "boundaries": [] }"#).starts_with("\"boundaries\" must be an object"));
+    assert!(refused(r#"{ "boundaries": { "layers": {}, "rules": [] } }"#).contains("at least one layer"));
+    assert!(refused(r#"{ "boundaries": { "layers": { "a": [] }, "rules": [] } }"#).contains("Layer \"a\""));
+    assert!(refused(r#"{ "boundaries": { "layers": { "a": "x/**" }, "rules": [] } }"#).contains("at least one rule"));
+    let both =
+        r#"{ "boundaries": { "layers": { "a": "x/**" }, "rules": [{ "from": "a", "allow": [], "disallow": [] }] } }"#;
+    assert!(refused(both).contains("exactly one of"));
+    let ghost = r#"{ "boundaries": { "layers": { "a": "x/**" }, "rules": [{ "from": "a", "disallow": ["b"] }] } }"#;
+    assert!(refused(ghost).contains("unknown layer"));
+    let stranger = r#"{ "boundaries": { "layers": { "a": "x/**" }, "rules": [{ "from": "z", "disallow": [] }] } }"#;
+    assert!(refused(stranger).contains("unknown layer"));
+    assert!(Settings::parse(r#"{ "ignore": [] }"#).unwrap().boundaries.is_none());
 }

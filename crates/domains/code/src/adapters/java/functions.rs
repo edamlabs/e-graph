@@ -5,7 +5,7 @@ use tree_sitter::{Node, Point};
 
 use crate::adapters::java::parse::Declare;
 use crate::bank::java::{self as bank, field, kind};
-use crate::facts::Function;
+use crate::facts::{Function, Traits};
 
 /// Complexity and nesting of one body; nested types, functions and anonymous bodies are not its own.
 pub(crate) struct Measure {
@@ -96,7 +96,7 @@ impl<'t> Collect<'t> {
         }
     }
 
-    fn walk_record(&mut self, owners: &[String], name: &str, node: Node, body: Node) {
+    fn walk_record(&mut self, owners: &[String], name: &str, node: Node, body: Node, traits: Traits) {
         let measure = Measure::of(body);
         self.functions.push(Function {
             name: owners
@@ -109,6 +109,7 @@ impl<'t> Collect<'t> {
             end: Self::line(node.end_position()),
             complexity: measure.complexity,
             nesting: measure.nesting,
+            traits,
         });
     }
 
@@ -158,7 +159,7 @@ impl<'t> Collect<'t> {
             1 => label.to_owned(),
             n => format!("{label}#{n}"),
         };
-        self.walk_record(owners, &name, node, body);
+        self.walk_record(owners, &name, node, body, self.traits_member(owner));
         owners.extend([name, bank::LOCALS.to_owned()]);
         let mut cursor = body.walk();
         for child in body.children(&mut cursor) {
@@ -168,7 +169,7 @@ impl<'t> Collect<'t> {
     }
 
     /// A field whose initializer holds a lambda is a function named by the field.
-    fn walk_field(&mut self, node: Node, owners: &[String]) {
+    fn walk_field(&mut self, node: Node, owners: &[String], owner: Option<Node>) {
         let mut cursor = node.walk();
         for declarator in node
             .children(&mut cursor)
@@ -191,6 +192,7 @@ impl<'t> Collect<'t> {
                     end: Self::line(declarator.end_position()),
                     complexity: measure.complexity,
                     nesting: measure.nesting,
+                    traits: self.traits_member(owner),
                 });
             }
         }
@@ -225,11 +227,10 @@ impl<'t> Collect<'t> {
         let name = node
             .child_by_field_name(field::NAME)
             .map_or_default(|name| self.text(name));
-        let label = format!(
-            "{name}({})",
-            parameters.map_or_default(|list| self.walk_signature(list))
-        );
-        self.walk_record(owners, &label, node, body);
+        let signature = parameters.map_or_default(|list| self.walk_signature(list));
+        let label = format!("{name}({signature})");
+        let traits = self.traits_function(node, owner, &signature);
+        self.walk_record(owners, &label, node, body, traits);
         owners.extend([label, bank::LOCALS.to_owned()]);
         let mut cursor = body.walk();
         for child in body.children(&mut cursor) {
@@ -252,7 +253,7 @@ impl<'t> Collect<'t> {
             _ if kind::FUNCTIONS.contains(&node_kind) => self.walk_function(node, owners, owner),
             _ => {
                 if matches!(node_kind, kind::FIELD | kind::CONSTANT) {
-                    self.walk_field(node, owners);
+                    self.walk_field(node, owners, owner);
                 }
                 let label = match node_kind {
                     kind::ENUM_CONSTANT if node.child_by_field_name(field::BODY).is_some() => {

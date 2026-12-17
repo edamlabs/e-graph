@@ -7,6 +7,7 @@ use ruff_python_ast::{
 };
 use ruff_text_size::{Ranged, TextSize};
 
+use crate::adapters::python::intrinsics::{Home, guarded};
 use crate::adapters::python::measure::{Lines, Measure};
 use crate::bank::python as bank;
 use crate::facts::{Facts, Flags, Function, Import, Kind};
@@ -80,6 +81,8 @@ pub(crate) struct Collect<'s> {
     /// When the statements being walked run.
     flags: Flags,
     guard: Guard,
+    /// The body being walked: where a function defined now is.
+    home: Home,
 }
 
 impl<'s> Collect<'s> {
@@ -89,10 +92,12 @@ impl<'s> Collect<'s> {
             prefix: String::new(),
             facts: Facts {
                 loc,
+                entry: guarded(body),
                 ..Facts::default()
             },
             flags: Flags::default(),
             guard: Guard::of(body),
+            home: Home::default(),
         }
     }
 
@@ -198,9 +203,12 @@ impl<'s> Collect<'s> {
             complexity: measure.complexity,
             nesting: measure.nesting,
             name: name.clone(),
+            traits: self.home.traits(def),
         });
         let outer = std::mem::replace(&mut self.prefix, format!("{name}.{}.", bank::LOCALS));
+        let home = std::mem::replace(&mut self.home, Home::Function);
         self.within(Flags::lazily, |this| this.visit_body(&def.body));
+        self.home = home;
         self.prefix = outer;
     }
 }
@@ -212,7 +220,9 @@ impl<'a> Visitor<'a> for Collect<'_> {
             Stmt::ClassDef(class) => {
                 let inner = format!("{}{}.", self.prefix, class.name.as_str());
                 let outer = std::mem::replace(&mut self.prefix, inner);
+                let home = std::mem::replace(&mut self.home, Home::Class(class.name.as_str().to_owned()));
                 visitor::walk_stmt(self, stmt);
+                self.home = home;
                 self.prefix = outer;
             }
             Stmt::Import(found) => self.facts.imports.extend(found.names.iter().map(|alias| Import {

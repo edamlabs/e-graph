@@ -84,6 +84,27 @@ impl Annotations {
     }
 }
 
+/// Whose layers and roll-ups a lookup answers: the node's alone, or those of every node under it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Depth {
+    Node,
+    Subtree,
+}
+
+/// What a lookup answers: per node reached, its own extrinsic layers and its roll-up over its subtree.
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Slice {
+    pub node: String,
+    /// Node id to its layers: only nodes that carry something.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub layers: BTreeMap<String, Layers>,
+    /// Node id to its roll-up of every declared key: only nodes with something below, never elements.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub rollups: BTreeMap<String, Layers>,
+}
+
 /// Why an annotator produced nothing for its target.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]

@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use egraph_core::model::annotation::Annotations;
+use egraph_core::model::annotation::{Annotations, Values};
 use egraph_core::model::graph::{self, Edge, Graph, Node};
 use egraph_engine::Harvest;
 use foldhash::{HashMap, HashSet};
@@ -14,8 +14,10 @@ use crate::adapters::{self, Entry, Kind, Language, Scope, Tree};
 use crate::bank;
 use crate::facts::{Dialect, Facts, Flags, Function};
 use crate::model::directories::Directories;
+use crate::model::traits::Intrinsics;
 
 pub mod directories;
+pub mod traits;
 
 /// The domain's globs, compiled once.
 #[derive(Debug)]
@@ -124,6 +126,8 @@ pub struct Module<'h> {
 pub struct Tie {
     pub loads: bool,
     pub eager: bool,
+    /// How many resolved imports the pair holds.
+    pub count: u32,
 }
 
 impl Tie {
@@ -131,6 +135,7 @@ impl Tie {
         Self {
             loads: flags.loads(),
             eager: flags.eager(dialect),
+            count: 1,
         }
     }
 
@@ -140,6 +145,7 @@ impl Tie {
         Self {
             loads: self.loads || other.loads,
             eager: self.eager || other.eager,
+            count: self.count + other.count,
         }
     }
 }
@@ -406,6 +412,7 @@ impl<'h> Model<'h> {
             metrics: BTreeMap::new(),
             props: Some(json!({ bank::LABEL: module.label })),
             source: None,
+            traits: Values::new(),
         })
     }
 
@@ -433,6 +440,7 @@ impl<'h> Model<'h> {
                     metrics: model_metrics(&[(bank::LOC, facts.loc)]),
                     props: None,
                     source: Some(json!({ "uri": source.path })),
+                    traits: Intrinsics::file(&source.path, facts),
                 })
             })
     }
@@ -455,6 +463,7 @@ impl<'h> Model<'h> {
                 ]),
                 props: None,
                 source: Some(json!({ "uri": source.path, "range": { "line": function.line } })),
+                traits: Intrinsics::function(function),
             })
     }
 
@@ -487,6 +496,7 @@ impl<'h> Model<'h> {
                 .collect(),
             edges: self.graph_edges(),
             signals: Vec::new(),
+            intrinsics: Some(Intrinsics::declaration()),
             namespaces: Vec::new(),
             annotations: Annotations::default(),
             annotation_errors: Vec::new(),

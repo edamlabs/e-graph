@@ -218,7 +218,7 @@ fn the_annotated_graph_validates_and_projects_to_the_committed_projection() {
         OsStr::new("--graph"),
         graph.as_os_str(),
         OsStr::new("--view"),
-        contracts("view.json").as_os_str(),
+        contracts("annotated/view.json").as_os_str(),
         OsStr::new("--out"),
         written.as_os_str(),
     ]);

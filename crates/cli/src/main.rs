@@ -1,17 +1,21 @@
 //! `egraph` binary: the only place that reads and writes files around the core.
 
 mod jobs;
+mod serve;
 
 use std::fs::{self, File};
 use std::io::{BufWriter, Write};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Instant;
 
 use clap::{Parser, Subcommand};
+use egraph_code::rules::config::Settings;
+use egraph_core::lookup::Lookup;
 use egraph_core::model::annotation::Document;
 use egraph_core::model::graph::Graph;
-use egraph_core::model::view::{Cut, View};
+use egraph_core::model::view::{Cut, Preload, View};
 use egraph_engine::config::Config;
 use serde::de::DeserializeOwned;
 
@@ -81,11 +85,35 @@ enum Command {
         /// Where jobs are kept (`<dir>/jobs`); the output directory when absent.
         #[arg(long)]
         jobs: Option<PathBuf>,
+        /// Annotation namespaces the view preloads into the projection, `*` for all; the rest load on demand.
+        #[arg(long, value_delimiter = ',')]
+        preload: Vec<String>,
+        /// An analysis configuration in Archify's shape: `boundaries` turns the boundary rule on.
+        #[arg(long)]
+        config: Option<PathBuf>,
+    },
+    /// Answer a graph over HTTP: its projection, and per node or subtree the annotation layers the view leaves out.
+    Serve {
+        #[arg(long)]
+        graph: PathBuf,
+        #[arg(long)]
+        view: PathBuf,
+        /// An `annotation/0.1` document merged before serving; repeat for several.
+        #[arg(long = "doc")]
+        docs: Vec<PathBuf>,
+        #[arg(long, default_value_t = IpAddr::V4(Ipv4Addr::LOCALHOST))]
+        host: IpAddr,
+        /// `0` takes any free port; the bound address is the first line on stdout.
+        #[arg(long, default_value_t = PORT)]
+        port: u16,
     },
     /// Submit, poll, fetch and cancel annotator jobs.
     #[command(subcommand)]
     Jobs(jobs::Jobs),
 }
+
+/// Where `egraph serve` listens unless told otherwise: the 45xxx family, beside the viewer's 45175.
+const PORT: u16 = 45176;
 
 /// The domains this binary was built with: the composition root's registry.
 #[derive(Debug, Clone, Copy, clap::ValueEnum)]
@@ -141,6 +169,8 @@ struct Scan<'a> {
     timing: bool,
     annotators: Option<&'a Path>,
     jobs: Option<&'a Path>,
+    preload: &'a [String],
+    config: Option<&'a Path>,
 }
 
 fn scan(job: &Scan<'_>) -> Result<(), Failure> {
@@ -151,19 +181,29 @@ fn scan(job: &Scan<'_>) -> Result<(), Failure> {
         .transpose()
         .map_err(|e| Failure("annotators", e.to_string()))?;
     let registry = loaded.as_ref().map(|l| &l.registry);
-    let emit = match (job.domain, registry) {
-        (Domain::Code, None) => egraph_engine::run(
-            &egraph_code::engine::Code::of(job.language).with_depth(job.depth),
-            job.root,
-        ),
-        (Domain::Code, Some(registry)) => egraph_engine::run_with(
-            &egraph_code::engine::Code::of(job.language).with_depth(job.depth),
-            job.root,
-            registry,
-        ),
+    let settings = job
+        .config
+        .map(|path| {
+            fs::read_to_string(path)
+                .map_err(|e| Failure("io", format!("{}: {e}", path.display())))
+                .and_then(|text| Settings::parse(&text).map_err(|e| Failure("config", e.to_string())))
+        })
+        .transpose()?
+        .unwrap_or_default();
+    let code = match job.domain {
+        Domain::Code => egraph_code::engine::Code::of(job.language)
+            .with_depth(job.depth)
+            .with_settings(settings),
+    };
+    let mut emit = match registry {
+        None => egraph_engine::run(&code, job.root),
+        Some(registry) => egraph_engine::run_with(&code, job.root, registry),
     }
     .map_err(|e| Failure("io", format!("{}: {}", e.path.display(), e.source)))?;
     clock.lap(job.timing, "scan");
+    emit.view.annotations = (!job.preload.is_empty()).then(|| Preload {
+        preload: job.preload.to_vec(),
+    });
     fs::create_dir_all(job.out).map_err(|e| Failure("io", format!("{}: {e}", job.out.display())))?;
     let graph = job.out.join("graph.json");
     write(&emit.graph, &graph)?;
@@ -200,6 +240,8 @@ fn run(command: Command) -> Result<(), Failure> {
             timing,
             annotators,
             jobs,
+            preload,
+            config,
         } => scan(&Scan {
             domain,
             root: &root,
@@ -209,8 +251,30 @@ fn run(command: Command) -> Result<(), Failure> {
             timing,
             annotators: annotators.as_deref(),
             jobs: jobs.as_deref(),
+            preload: &preload,
+            config: config.as_deref(),
         }),
         Command::Jobs(command) => command.run(),
+        Command::Serve {
+            graph,
+            view,
+            docs,
+            host,
+            port,
+        } => {
+            let graph = read::<Graph>(&graph, &mut clock, false)?;
+            let view = read::<View>(&view, &mut clock, false)?;
+            let docs = docs
+                .iter()
+                .map(|path| read::<Document>(path, &mut clock, false))
+                .collect::<Result<Vec<_>, _>>()?;
+            let graph = egraph_core::merge(graph, &docs).map_err(core)?;
+            let projection = egraph_core::project(&graph, &view, &Cut::default()).map_err(core)?;
+            let mut bytes = serde_json::to_vec_pretty(&projection).map_err(|e| Failure("serialize", e.to_string()))?;
+            bytes.push(b'\n');
+            let lookup = Lookup::build(graph, &view).map_err(core)?;
+            serve::run(lookup, bytes, SocketAddr::new(host, port))
+        }
         Command::Project {
             graph,
             view,

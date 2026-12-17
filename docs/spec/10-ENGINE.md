@@ -135,6 +135,9 @@ One adapter file, one row in `LANGUAGES`, its dependency lines (the parser is ba
 
 The door, not a tool. The engine holds no analysis: an annotator is whatever a tool plugs in to write values onto the
 graph (its contract is `03-CONTRACTS.md`: namespaces, `annotations`, `annotationErrors`, the `annotation/0.1` document).
+What a domain knows by parsing is not an annotation: it rides the graph as `traits` under the domain's `intrinsics`
+(`12-INTRINSICS.md`), projected always, while annotations reach the projection only when the view preloads them and
+otherwise through `egraph serve`.
 Annotators exist in this repository only as test probes, in Rust and in Python (`tests/resources/annotators/`).
 
 ```rust
