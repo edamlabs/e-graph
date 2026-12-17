@@ -12,6 +12,7 @@ use crate::adapters::python::collect::Collect;
 use crate::adapters::python::measure::Lines;
 use crate::adapters::{Entry, Language, Link, Scope, Tree};
 use crate::bank::python as bank;
+use crate::bank::traits;
 use crate::facts::{Dialect, Facts, Flags, Import};
 
 /// The Python language adapter.
@@ -160,6 +161,10 @@ impl Python {
 }
 
 impl Language for Python {
+    fn name(&self, _path: &str) -> &'static str {
+        traits::PYTHON
+    }
+
     fn extensions(&self) -> &'static [&'static str] {
         &[bank::EXTENSION]
     }

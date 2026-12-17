@@ -8,6 +8,7 @@ use egraph_engine::Source;
 use crate::adapters::cpp::{Includes, Walk};
 use crate::adapters::{Entry, Language, Scope, Tree};
 use crate::bank::cpp as bank;
+use crate::bank::traits;
 use crate::facts::{Dialect, Facts};
 
 /// The C language adapter.
@@ -15,6 +16,10 @@ use crate::facts::{Dialect, Facts};
 pub struct C;
 
 impl Language for C {
+    fn name(&self, _path: &str) -> &'static str {
+        traits::C
+    }
+
     fn extensions(&self) -> &'static [&'static str] {
         bank::C.extensions
     }

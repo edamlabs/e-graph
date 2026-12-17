@@ -81,3 +81,4 @@ pub mod python;
 pub mod rules;
 pub mod rust;
 pub mod script;
+pub mod traits;

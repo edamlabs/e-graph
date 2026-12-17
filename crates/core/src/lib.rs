@@ -73,7 +73,8 @@ pub fn project(graph: &Graph, view: &View, cut: &Cut) -> Result<Projection, Erro
     let catalog = Catalog::build(graph, view, &tree, &fold, relations.is_none());
     let lift = Lift::build(graph, &tree, &catalog, relations);
     let census = Census::build(graph, view, &tree);
-    let rollup = Rollup::build(graph, &tree);
+    let rollup = Rollup::build(graph, view, &tree);
+    let traits = Rollup::traits(graph, &tree);
     let ground = Ground {
         names: catalog
             .containers
@@ -107,6 +108,7 @@ pub fn project(graph: &Graph, view: &View, cut: &Cut) -> Result<Projection, Erro
         fold: &fold,
         census: &census,
         rollup: &rollup,
+        traits: &traits,
         shape: &shape,
     };
     let mut projection = emit.run(lift, signals, &strongest);

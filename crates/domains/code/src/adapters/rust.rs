@@ -17,6 +17,7 @@ use crate::adapters::rust::parse::Walk;
 use crate::adapters::rust::scope::Project;
 use crate::adapters::{Entry, Language, Scope, Tree};
 use crate::bank::rust as bank;
+use crate::bank::traits;
 use crate::facts::{Dialect, Facts};
 
 /// The Rust language adapter.
@@ -24,6 +25,10 @@ use crate::facts::{Dialect, Facts};
 pub struct Rust;
 
 impl Language for Rust {
+    fn name(&self, _path: &str) -> &'static str {
+        traits::RUST
+    }
+
     fn extensions(&self) -> &'static [&'static str] {
         &["rs"]
     }

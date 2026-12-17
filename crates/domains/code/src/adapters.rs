@@ -90,6 +90,8 @@ pub trait Language: Sync {
     }
     /// The way its imports bind.
     fn dialect(&self) -> Dialect;
+    /// The language a file of it is written in, as its `language` trait names it.
+    fn name(&self, path: &str) -> &'static str;
     /// Facts of one file.
     fn parse(&self, source: &Source) -> Facts;
     /// The project as this language sees it, built once per scan over the tree and this language's files.

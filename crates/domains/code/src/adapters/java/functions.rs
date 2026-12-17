@@ -109,6 +109,7 @@ impl<'t> Collect<'t> {
             end: Self::line(node.end_position()),
             complexity: measure.complexity,
             nesting: measure.nesting,
+            ..Default::default()
         });
     }
 
@@ -191,6 +192,7 @@ impl<'t> Collect<'t> {
                     end: Self::line(declarator.end_position()),
                     complexity: measure.complexity,
                     nesting: measure.nesting,
+                    ..Default::default()
                 });
             }
         }

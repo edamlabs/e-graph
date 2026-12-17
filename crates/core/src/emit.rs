@@ -3,7 +3,7 @@
 use crate::catalog::Catalog;
 use crate::fold::Fold;
 use crate::lift::Lift;
-use crate::model::annotation::Layers;
+use crate::model::annotation::{Layers, Values};
 use crate::model::graph::{Graph, Node};
 use crate::model::number::{Number, Slot};
 use crate::model::projection::{self, Container, Element, Link, Projection, Signal, Stats, Thread, Unit};
@@ -25,6 +25,7 @@ pub(crate) struct Emit<'a> {
     pub fold: &'a Fold,
     pub census: &'a Census,
     pub rollup: &'a Rollup,
+    pub traits: &'a Rollup,
     pub shape: &'a Shape,
 }
 
@@ -33,14 +34,27 @@ impl Emit<'_> {
         &self.graph.nodes[n]
     }
 
-    /// What the namespaces say about a node itself.
+    /// What the preloaded namespaces say about a node itself.
     fn own(&self, n: usize) -> Layers {
+        self.preloaded(self.graph.annotations.nodes.get(&self.node(n).id))
+    }
+
+    /// The layers of the namespaces the view preloads.
+    fn preloaded(&self, layers: Option<&Layers>) -> Layers {
+        layers
+            .into_iter()
+            .flatten()
+            .filter(|(name, _)| self.view.preloads(name))
+            .map(|(name, values)| (name.clone(), values.clone()))
+            .collect()
+    }
+
+    /// The traits roll-up of a node, flat.
+    fn trait_rollup(&self, n: usize) -> Values {
         self.graph
-            .annotations
-            .nodes
-            .get(&self.node(n).id)
-            .cloned()
-            .unwrap_or_default()
+            .intrinsics
+            .as_ref()
+            .map_or_else(Values::new, |i| self.traits.of_one(n, &i.name))
     }
 
     fn containers(&self) -> Vec<Container> {
@@ -70,6 +84,8 @@ impl Emit<'_> {
                 fan_out: shape.fan_out[i],
                 totals: self.census.totals(c),
                 source: self.node(c).source.clone(),
+                traits: self.node(c).traits.clone(),
+                trait_rollup: self.trait_rollup(c),
                 annotations: self.own(c),
                 rollup: self.rollup.of(c),
             })
@@ -95,6 +111,8 @@ impl Emit<'_> {
                 size: Number(aggregate.map_or_else(|| self.node(u).metric(size), |a| a.size)),
                 aggregated: aggregate.is_some(),
                 source: aggregate.is_none().then(|| self.node(u).source.clone()).flatten(),
+                traits: aggregate.map_or_else(|| self.node(u).traits.clone(), |_| Values::new()),
+                trait_rollup: aggregate.map_or_else(|| self.trait_rollup(u), |_| Values::new()),
                 annotations: aggregate.map_or_else(|| self.own(u), |_| Layers::new()),
                 rollup: aggregate.map_or_else(|| self.rollup.of(u), |_| Layers::new()),
             })
@@ -115,6 +133,7 @@ impl Emit<'_> {
                 size: Number(self.node(e).metric(size)),
                 signal,
                 source: self.node(e).source.clone(),
+                traits: self.node(e).traits.clone(),
                 annotations: self.own(e),
             })
             .collect()
@@ -123,7 +142,10 @@ impl Emit<'_> {
     /// The projection, from the lifted links and the translated signals.
     pub fn run(&self, lift: Lift, signals: Vec<Signal>, strongest: &[Slot]) -> Projection {
         let shape = self.shape;
-        let mut namespaces = self.graph.namespaces.clone();
+        let mut namespaces: Vec<_> = (self.graph.namespaces.iter())
+            .filter(|ns| self.view.preloads(&ns.name))
+            .cloned()
+            .collect();
         namespaces.sort_by(|a, b| a.name.cmp(&b.name));
         let mut annotation_errors = self.graph.annotation_errors.clone();
         annotation_errors.sort();
@@ -162,8 +184,9 @@ impl Emit<'_> {
                 branch_links: Number(shape.branch_weight.iter().sum()),
                 thread_links: Number(shape.threads.iter().map(|&(_, _, w)| w).sum()),
             },
+            intrinsics: self.graph.intrinsics.clone(),
             namespaces,
-            annotations: self.graph.annotations.graph.clone(),
+            annotations: self.preloaded(Some(&self.graph.annotations.graph)),
             annotation_errors,
             theme: self.view.theme.clone(),
         }

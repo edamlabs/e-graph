@@ -7,10 +7,10 @@ use std::collections::{BTreeSet, HashMap};
 
 use serde_json::Value;
 
-use crate::model::annotation::{Aggregation, Layers};
+use crate::model::annotation::{Aggregation, Layers, Values};
 use crate::model::graph::Graph;
 use crate::model::number::Number;
-use crate::model::view::Role;
+use crate::model::view::{Role, View};
 use crate::tree::Tree;
 
 /// A number ordered the way `f64::total_cmp` does, so scalars can sit in a sorted set.
@@ -164,11 +164,13 @@ impl Rollup {
         order
     }
 
-    /// Roll up every key a namespace declares an aggregation for. Nothing declared or nothing annotated costs nothing.
-    pub fn build(graph: &Graph, tree: &Tree) -> Self {
+    /// Roll up every key a preloaded namespace declares an aggregation for. Nothing declared, preloaded or annotated
+    /// costs nothing.
+    pub fn build(graph: &Graph, view: &View, tree: &Tree) -> Self {
         let specs: Vec<_> = graph
             .namespaces
             .iter()
+            .filter(|ns| view.preloads(&ns.name))
             .flat_map(|ns| {
                 ns.rollup
                     .iter()
@@ -178,19 +180,39 @@ impl Rollup {
         if specs.is_empty() || graph.annotations.nodes.is_empty() {
             return Self::default();
         }
-        let n = tree.parent.len();
-        let order = Self::build_order(tree);
-        let mut own: Vec<Option<&Layers>> = vec![None; n];
+        let mut own: Vec<Option<&Layers>> = vec![None; tree.parent.len()];
         graph.annotations.nodes.iter().for_each(|(id, layers)| {
             own[tree.index[id.as_str()]] = Some(layers);
         });
+        Self::build_with(&specs, tree, |node, name, key| own[node]?.get(name)?.get(key))
+    }
+
+    /// Roll up every trait the graph's intrinsics declare an aggregation for, under the intrinsics' name.
+    pub fn traits(graph: &Graph, tree: &Tree) -> Self {
+        let Some(intrinsics) = &graph.intrinsics else {
+            return Self::default();
+        };
+        let specs: Vec<_> = intrinsics
+            .rollup
+            .iter()
+            .map(|(key, how)| (intrinsics.name.as_str(), key.as_str(), *how))
+            .collect();
+        Self::build_with(&specs, tree, |node, _, key| graph.nodes[node].traits.get(key))
+    }
+
+    /// One linear pass per declared key: children merge into parents once, elements keep no roll-up of their own.
+    fn build_with<'g>(
+        specs: &[(&str, &str, Aggregation)],
+        tree: &Tree,
+        own: impl Fn(usize, &str, &str) -> Option<&'g Value>,
+    ) -> Self {
+        let n = tree.parent.len();
+        let order = Self::build_order(tree);
         let mut rollup = Self::default();
-        for (name, key, how) in specs {
+        for &(name, key, how) in specs {
             let mut figures: Vec<Option<Figure>> = std::iter::repeat_with(|| None).take(n).collect();
             for &node in order.iter().rev() {
-                let mine = own[node]
-                    .and_then(|layers| layers.get(name)?.get(key))
-                    .map(|value| Figure::of(how, value));
+                let mine = own(node, name, key).map(|value| Figure::of(how, value));
                 let slot = &mut figures[node];
                 match (slot.as_mut(), mine) {
                     (Some(figure), Some(mine)) => figure.merge(&mine),
@@ -224,5 +246,14 @@ impl Rollup {
     /// The roll-up of a node: empty when none was declared or annotated below it.
     pub fn of(&self, node: usize) -> Layers {
         self.by_node.get(&node).cloned().unwrap_or_default()
+    }
+
+    /// The roll-up of a node under one name: what the traits roll-up carries, flat.
+    pub fn of_one(&self, node: usize, name: &str) -> Values {
+        self.by_node
+            .get(&node)
+            .and_then(|layers| layers.get(name))
+            .cloned()
+            .unwrap_or_default()
     }
 }

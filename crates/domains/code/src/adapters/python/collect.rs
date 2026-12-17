@@ -198,6 +198,7 @@ impl<'s> Collect<'s> {
             complexity: measure.complexity,
             nesting: measure.nesting,
             name: name.clone(),
+            ..Default::default()
         });
         let outer = std::mem::replace(&mut self.prefix, format!("{name}.{}.", bank::LOCALS));
         self.within(Flags::lazily, |this| this.visit_body(&def.body));

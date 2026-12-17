@@ -11,7 +11,7 @@ use std::time::Instant;
 use clap::{Parser, Subcommand};
 use egraph_core::model::annotation::Document;
 use egraph_core::model::graph::Graph;
-use egraph_core::model::view::{Cut, View};
+use egraph_core::model::view::{Cut, Preload, View};
 use egraph_engine::config::Config;
 use serde::de::DeserializeOwned;
 
@@ -81,6 +81,9 @@ enum Command {
         /// Where jobs are kept (`<dir>/jobs`); the output directory when absent.
         #[arg(long)]
         jobs: Option<PathBuf>,
+        /// Annotation namespaces the view preloads into the projection, `*` for all; the rest load on demand.
+        #[arg(long, value_delimiter = ',')]
+        preload: Vec<String>,
     },
     /// Submit, poll, fetch and cancel annotator jobs.
     #[command(subcommand)]
@@ -141,6 +144,7 @@ struct Scan<'a> {
     timing: bool,
     annotators: Option<&'a Path>,
     jobs: Option<&'a Path>,
+    preload: &'a [String],
 }
 
 fn scan(job: &Scan<'_>) -> Result<(), Failure> {
@@ -151,7 +155,7 @@ fn scan(job: &Scan<'_>) -> Result<(), Failure> {
         .transpose()
         .map_err(|e| Failure("annotators", e.to_string()))?;
     let registry = loaded.as_ref().map(|l| &l.registry);
-    let emit = match (job.domain, registry) {
+    let mut emit = match (job.domain, registry) {
         (Domain::Code, None) => egraph_engine::run(
             &egraph_code::engine::Code::of(job.language).with_depth(job.depth),
             job.root,
@@ -164,6 +168,9 @@ fn scan(job: &Scan<'_>) -> Result<(), Failure> {
     }
     .map_err(|e| Failure("io", format!("{}: {}", e.path.display(), e.source)))?;
     clock.lap(job.timing, "scan");
+    emit.view.annotations = (!job.preload.is_empty()).then(|| Preload {
+        preload: job.preload.to_vec(),
+    });
     fs::create_dir_all(job.out).map_err(|e| Failure("io", format!("{}: {e}", job.out.display())))?;
     let graph = job.out.join("graph.json");
     write(&emit.graph, &graph)?;
@@ -200,6 +207,7 @@ fn run(command: Command) -> Result<(), Failure> {
             timing,
             annotators,
             jobs,
+            preload,
         } => scan(&Scan {
             domain,
             root: &root,
@@ -209,6 +217,7 @@ fn run(command: Command) -> Result<(), Failure> {
             timing,
             annotators: annotators.as_deref(),
             jobs: jobs.as_deref(),
+            preload: &preload,
         }),
         Command::Jobs(command) => command.run(),
         Command::Project {

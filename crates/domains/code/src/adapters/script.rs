@@ -13,6 +13,7 @@ use crate::adapters::script::parse::Collect;
 use crate::adapters::script::scope::Project;
 use crate::adapters::{Entry, Language, Scope, Tree};
 use crate::bank::script as bank;
+use crate::bank::traits;
 use crate::facts::{Dialect, Facts};
 
 /// The JavaScript and TypeScript language adapter.
@@ -20,6 +21,15 @@ use crate::facts::{Dialect, Facts};
 pub struct Script;
 
 impl Language for Script {
+    fn name(&self, path: &str) -> &'static str {
+        let extension = path.rsplit_once('.').map_or("", |(_, e)| e);
+        if traits::TYPESCRIPT_EXTENSIONS.contains(&extension) {
+            traits::TYPESCRIPT
+        } else {
+            traits::JAVASCRIPT
+        }
+    }
+
     fn extensions(&self) -> &'static [&'static str] {
         bank::EXTENSIONS
     }

@@ -187,6 +187,7 @@ impl Collect<'_> {
             end: self.lines.line(span.end),
             complexity: 1,
             nesting: 0,
+            ..Default::default()
         });
         self.frames.push(Frame {
             complexity: 1,

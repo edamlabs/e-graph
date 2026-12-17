@@ -34,6 +34,7 @@ pub fn of(depth: u32) -> View {
             max_depth: Some(depth),
             ..Limits::default()
         }),
+        annotations: None,
         theme: Some(json!({ "name": "blossom" })),
     }
 }

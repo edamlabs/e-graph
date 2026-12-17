@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::model::annotation::{AnnotationError, Annotations, Namespace};
+use crate::model::annotation::{AnnotationError, Annotations, Namespace, Values};
 
 /// The schema tag this core reads.
 pub const SCHEMA: &str = "graph/0.1";
@@ -23,6 +23,9 @@ pub struct Graph {
     pub edges: Vec<Edge>,
     #[serde(default)]
     pub signals: Vec<Signal>,
+    /// What the domain declares about the traits it gives its nodes: its name, version and roll-ups.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub intrinsics: Option<Namespace>,
     /// The annotation namespaces declared here, one writer each.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub namespaces: Vec<Namespace>,
@@ -47,6 +50,9 @@ pub struct Node {
     pub props: Option<Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<Value>,
+    /// What the domain knows of the node by parsing it, under the graph's `intrinsics`.
+    #[serde(default, skip_serializing_if = "Values::is_empty")]
+    pub traits: Values,
 }
 
 impl Node {

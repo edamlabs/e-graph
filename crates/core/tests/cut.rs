@@ -6,6 +6,8 @@
     reason = "test helpers: a failed parse or projection is the test failing"
 )]
 
+use std::collections::BTreeMap;
+
 use egraph_core::error::Code;
 use egraph_core::model::annotation::Annotations;
 use egraph_core::model::graph::{Graph, Node};
@@ -251,6 +253,7 @@ fn random_graph(shape: &[(u8, u8)]) -> Graph {
         metrics: [("size".to_owned(), size)].into(),
         props: None,
         source: None,
+        traits: BTreeMap::default(),
     };
     shape.iter().enumerate().for_each(|(i, &(up, units))| {
         let parent = (i > 0 && up % 4 != 0).then(|| format!("c{}", usize::from(up) % i));
@@ -267,6 +270,7 @@ fn random_graph(shape: &[(u8, u8)]) -> Graph {
         nodes,
         edges: Vec::new(),
         signals: Vec::new(),
+        intrinsics: None,
         namespaces: Vec::new(),
         annotations: Annotations::default(),
         annotation_errors: Vec::new(),

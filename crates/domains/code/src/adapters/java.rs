@@ -18,6 +18,7 @@ use crate::adapters::java::parse::Declare;
 use crate::adapters::java::scope::Project;
 use crate::adapters::{Entry, Language, Scope, Tree};
 use crate::bank::java as bank;
+use crate::bank::traits;
 use crate::facts::{Dialect, Extra, Facts};
 
 /// The Java language adapter.
@@ -25,6 +26,10 @@ use crate::facts::{Dialect, Extra, Facts};
 pub struct Java;
 
 impl Language for Java {
+    fn name(&self, _path: &str) -> &'static str {
+        traits::JAVA
+    }
+
     fn extensions(&self) -> &'static [&'static str] {
         &["java"]
     }

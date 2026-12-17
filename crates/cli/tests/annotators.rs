@@ -77,7 +77,9 @@ impl Sandbox {
     fn scan(&self, out: &str, annotators: Option<&str>, threads: Option<&str>) -> Output {
         let (tree, out) = (self.arg("tree"), self.arg(out));
         let mut args = vec!["scan", tree.as_str(), "--language", "py", "--out", out.as_str()];
-        annotators.iter().for_each(|a| args.extend(["--annotators", a]));
+        annotators
+            .iter()
+            .for_each(|a| args.extend(["--annotators", a, "--preload", "*"]));
         egraph(&args, threads)
     }
 

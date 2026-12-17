@@ -17,7 +17,12 @@ fn contracts(name: &str) -> String {
 
 #[test]
 fn project_text_carries_annotations_and_rollups() {
-    let text = egraph_wasm::project_text(&contracts("annotated/graph.json"), &contracts("view.json"), "{}").unwrap();
+    let text = egraph_wasm::project_text(
+        &contracts("annotated/graph.json"),
+        &contracts("annotated/view.json"),
+        "{}",
+    )
+    .unwrap();
     assert_eq!(text, contracts("annotated/projection.json"));
 }
 

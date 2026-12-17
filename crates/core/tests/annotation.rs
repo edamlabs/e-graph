@@ -13,13 +13,18 @@ use egraph_core::model::projection::Projection;
 use egraph_core::model::view::{Cut, View};
 use serde_json::{Value, json};
 
-fn view() -> View {
+fn view_with(preload: &Value) -> View {
     serde_json::from_value(json!({
         "schema": "view/0.1",
         "roles": { "C": "container", "U": "unit", "E": "element" },
-        "strategy": { "type": "containment" }
+        "strategy": { "type": "containment" },
+        "annotations": { "preload": preload }
     }))
     .unwrap()
+}
+
+fn view() -> View {
+    view_with(&json!(["*"]))
 }
 
 /// `c` ⊃ (`d` ⊃ `u2` ⊃ `e2`, `u1` ⊃ `e1`).
@@ -370,4 +375,34 @@ fn projection_is_the_same_whatever_the_order_of_the_annotation_maps() {
     }));
     let text = |g: &Graph| serde_json::to_string(&project(g, &Cut::default())).unwrap();
     assert_eq!(text(&a), text(&b));
+}
+
+#[test]
+fn projection_without_preload_carries_no_extrinsic_layer() {
+    let out = merged(graph(&json!({})), &[risk(), tags()]);
+    let value = as_json(&egraph_core::project(&out, &view_with(&json!([])), &Cut::default()).unwrap());
+    assert!(value.get("namespaces").is_none());
+    assert!(value.get("annotations").is_none());
+    assert_eq!(value["annotationErrors"][0]["message"], "slow");
+    let all = |role: &str| value[role].as_array().unwrap().clone();
+    assert!(
+        ["containers", "units", "elements"]
+            .iter()
+            .flat_map(|role| all(role))
+            .all(|item| item.get("annotations").is_none() && item.get("rollup").is_none())
+    );
+}
+
+#[test]
+fn projection_preloads_only_the_named_namespaces() {
+    let out = merged(rolled(), &[risk()]);
+    let value = as_json(&egraph_core::project(&out, &view_with(&json!(["risk"])), &Cut::default()).unwrap());
+    let names: Vec<_> = value["namespaces"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|n| n["name"].clone())
+        .collect();
+    assert_eq!(names, vec![json!("risk")]);
+    assert!(value["containers"][0]["rollup"].get("p").is_none());
 }

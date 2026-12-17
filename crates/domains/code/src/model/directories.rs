@@ -3,6 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use egraph_core::model::annotation::Values;
 use egraph_core::model::graph::Node;
 use foldhash::HashMap;
 use serde_json::json;
@@ -138,6 +139,7 @@ impl Directories {
             metrics: BTreeMap::new(),
             props: Some(json!({ bank::LABEL: directory.name })),
             source: None,
+            traits: Values::new(),
         })
     }
 }

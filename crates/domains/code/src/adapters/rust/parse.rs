@@ -210,6 +210,7 @@ impl Walk {
             end: Self::items_line(block.span(), true),
             complexity: body.complexity,
             nesting: body.nesting,
+            ..Default::default()
         });
         self.rust.uses.extend(body.uses);
     }

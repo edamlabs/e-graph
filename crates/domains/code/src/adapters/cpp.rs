@@ -21,6 +21,7 @@ use tree_sitter::{Node, Parser};
 
 use crate::adapters::{Entry, Language, Link, Scope, Tree};
 use crate::bank::cpp::{self as bank, Table, field, kind};
+use crate::bank::traits;
 use crate::facts::cpp::{CppFacts, Include};
 use crate::facts::{Dialect, Extra, Facts, Function};
 
@@ -178,6 +179,7 @@ impl<'t> Walk<'t> {
                     end: Self::line(body.end_position().row),
                     complexity,
                     nesting,
+                    ..Default::default()
                 }
             });
         let found = function.is_some();
@@ -325,6 +327,10 @@ impl Scope for Includes<'_> {
 }
 
 impl Language for Cpp {
+    fn name(&self, _path: &str) -> &'static str {
+        traits::CPP
+    }
+
     fn extensions(&self) -> &'static [&'static str] {
         bank::CPP.extensions
     }

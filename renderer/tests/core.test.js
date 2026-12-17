@@ -35,7 +35,7 @@ describe('wasm core', () => {
 
   test('an annotated graph projects, in wasm, to the CLI bytes: namespaces, own values and roll-ups', () => {
     const annotated = join(RESOURCES, 'contracts/annotated');
-    const projected = core.project(JSON.parse(read(annotated, 'graph.json')), JSON.parse(read(join(RESOURCES, 'contracts'), 'view.json')), {});
+    const projected = core.project(JSON.parse(read(annotated, 'graph.json')), JSON.parse(read(annotated, 'view.json')), {});
     expect(`${JSON.stringify(projected, null, 2)}\n`).toBe(read(annotated, 'projection.json'));
     expect(projected.containers.find((c) => c.id === 'm-core').rollup['acme.risk'].score).toBe(9);
   });

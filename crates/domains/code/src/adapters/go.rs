@@ -7,6 +7,7 @@ use tree_sitter::{Node, Parser, Point};
 
 use crate::adapters::{Entry, Language, Link, Scope, Tree};
 use crate::bank::go::{self as bank, field, kind};
+use crate::bank::traits;
 use crate::facts::{Dialect, Facts, Flags, Function, Import};
 
 /// The Go language adapter.
@@ -93,6 +94,7 @@ impl<'t> Collect<'t> {
                     end: Self::line(method.end_position()),
                     complexity: 1,
                     nesting: 0,
+                    ..Default::default()
                 })
             })
             .collect::<Vec<_>>();
@@ -150,6 +152,7 @@ impl<'t> Collect<'t> {
             end: Self::line(body.end_position()),
             complexity: self.measure.complexity,
             nesting: self.measure.nesting,
+            ..Default::default()
         });
         self.facts.functions.extend(function);
     }
@@ -312,6 +315,10 @@ impl Go {
 }
 
 impl Language for Go {
+    fn name(&self, _path: &str) -> &'static str {
+        traits::GO
+    }
+
     fn extensions(&self) -> &'static [&'static str] {
         &["go"]
     }

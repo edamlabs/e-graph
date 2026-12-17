@@ -167,6 +167,12 @@
           },
           "rollup": {
             "$ref": "#/$defs/layers"
+          },
+          "traits": {
+            "type": "object"
+          },
+          "traitRollup": {
+            "type": "object"
           }
         }
       }
@@ -214,6 +220,12 @@
           },
           "rollup": {
             "$ref": "#/$defs/layers"
+          },
+          "traits": {
+            "type": "object"
+          },
+          "traitRollup": {
+            "type": "object"
           }
         }
       }
@@ -259,6 +271,9 @@
           },
           "annotations": {
             "$ref": "#/$defs/layers"
+          },
+          "traits": {
+            "type": "object"
           }
         }
       }
@@ -420,6 +435,9 @@
     },
     "theme": {
       "type": "object"
+    },
+    "intrinsics": {
+      "$ref": "#/$defs/namespace"
     },
     "namespaces": {
       "type": "array",

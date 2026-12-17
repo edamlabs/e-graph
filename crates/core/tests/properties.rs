@@ -17,6 +17,7 @@ use proptest::prelude::*;
 
 fn view() -> View {
     View {
+        annotations: None,
         schema: "view/0.1".into(),
         roles: [("C".to_owned(), Role::Container), ("U".to_owned(), Role::Unit)].into(),
         strategy: view::Strategy::DependencyLayers {
@@ -47,6 +48,7 @@ fn graph(containers: usize, sizes: &[u8], edges: &[(usize, usize, u8)]) -> Graph
             metrics: BTreeMap::default(),
             props: None,
             source: None,
+            traits: BTreeMap::default(),
         })
         .collect();
     nodes.extend(units.iter().map(|&(c, k)| Node {
@@ -57,6 +59,7 @@ fn graph(containers: usize, sizes: &[u8], edges: &[(usize, usize, u8)]) -> Graph
         metrics: [("size".to_owned(), f64::from(sizes[c]))].into(),
         props: None,
         source: None,
+        traits: BTreeMap::default(),
     }));
     let edges = edges
         .iter()
@@ -78,6 +81,7 @@ fn graph(containers: usize, sizes: &[u8], edges: &[(usize, usize, u8)]) -> Graph
         nodes,
         edges,
         signals: Vec::new(),
+        intrinsics: None,
         namespaces: Vec::new(),
         annotations: Annotations::default(),
         annotation_errors: Vec::new(),
