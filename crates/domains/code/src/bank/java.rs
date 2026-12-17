@@ -10,6 +10,13 @@ pub const STATIC_INITIALIZER: &str = "<static initializer>";
 pub const INSTANCE_INITIALIZER: &str = "<instance initializer>";
 pub const LOCALS: &str = "<locals>";
 pub const VARARGS: &str = "...";
+/// Annotation names, by last segment, that mark a test.
+pub const TEST_ANNOTATIONS: &[&str] = &["Test", "ParameterizedTest", "RepeatedTest", "TestFactory"];
+/// The entry point's name and the two spellings of its sole parameter, as `walk_signature` writes them.
+pub const MAIN: &str = "main";
+pub const MAIN_SIGNATURES: &[&str] = &["String[]", "String..."];
+/// Separates the segments of a qualified annotation name.
+pub const SEGMENT: char = '.';
 /// Member type every enum inherits from `java.lang.Enum`.
 pub const ENUM_MEMBER: &str = "EnumDesc";
 /// Operators of `&&` and `||`, as the grammar names them.

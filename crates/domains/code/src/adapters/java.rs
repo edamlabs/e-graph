@@ -4,6 +4,7 @@
 //! An edge is a resolved type reference, not an import statement, so `parse` records what resolution needs in
 //! [`crate::facts::java::JavaFacts`] and `scope` resolves it once the whole project is known.
 
+mod facets;
 mod functions;
 mod modules;
 mod parse;

@@ -4,7 +4,7 @@
 
 use egraph_code::adapters::java::Java;
 use egraph_code::adapters::{Entry, Language, Tree};
-use egraph_code::facts::Facts;
+use egraph_code::facts::{Callable, Facts, Traits, Visibility};
 use egraph_engine::Source;
 
 fn source(path: &str, text: &str) -> Source {
@@ -311,5 +311,88 @@ fn one_build_module_splits_by_package_below_the_shared_prefix() {
             Some(pair("src/main/java/org/x/b")),
             Some(pair("src/main/java"))
         ]
+    );
+}
+
+fn traits(text: &str) -> Vec<(String, Traits)> {
+    parse(text).functions.into_iter().map(|f| (f.name, f.traits)).collect()
+}
+
+fn method(owner: &str, visibility: Visibility) -> Traits {
+    Traits {
+        callable: Callable::Method,
+        owner: Some(owner.to_owned()),
+        visibility: Some(visibility),
+        ..Traits::default()
+    }
+}
+
+fn found(seen: &[(String, Traits)], name: &str) -> Traits {
+    seen.iter().find(|(n, _)| n == name).unwrap().1.clone()
+}
+
+#[test]
+fn modifiers_set_visibility_and_the_owner_is_the_innermost_type() {
+    let seen = traits(
+        "class A {\n public void a() {}\n protected void b() {}\n void c() {}\n private void d() {}\n A() {}\n class B { public void e() {} }\n interface I { void f(); default void g() {} private void h() {} public default void i() {} }\n enum E { X { void q() {} }; void m() {} }\n record R(int x) { R {} int n() { return x; } }\n}\n",
+    );
+    let expect = [
+        ("A.a()", "A", Visibility::Public),
+        ("A.b()", "A", Visibility::Internal),
+        ("A.c()", "A", Visibility::Internal),
+        ("A.d()", "A", Visibility::Private),
+        ("A.A()", "A", Visibility::Internal),
+        ("A.B.e()", "B", Visibility::Public),
+        ("A.I.g()", "I", Visibility::Public),
+        ("A.I.h()", "I", Visibility::Private),
+        ("A.I.i()", "I", Visibility::Public),
+        ("A.E.X.q()", "E", Visibility::Internal),
+        ("A.E.m()", "E", Visibility::Internal),
+        ("A.R.R(int)", "R", Visibility::Internal),
+        ("A.R.n()", "R", Visibility::Internal),
+    ];
+    for (name, owner, visibility) in expect {
+        assert_eq!(found(&seen, name), method(owner, visibility), "{name}");
+    }
+}
+
+#[test]
+fn annotations_are_decorators_as_written_and_tests_by_last_segment() {
+    let seen = traits(
+        "class T {\n @Test @Override public void a() {}\n @org.junit.Test(expected = X.class) void b() {}\n @ParameterizedTest @ValueSource(strings = {\"x\"}) void c() {}\n @RepeatedTest(3) void d() {}\n @TestFactory void e() {}\n @Test @Test void f() {}\n @Testing void g() {}\n void h() {}\n}\n",
+    );
+    let decorated = |name: &str| {
+        let t = found(&seen, name);
+        (t.test, t.decorators)
+    };
+    let words = |list: &[&str]| list.iter().map(|w| (*w).to_owned()).collect::<Vec<_>>();
+    assert_eq!(decorated("T.a()"), (true, words(&["Override", "Test"])));
+    assert_eq!(decorated("T.b()"), (true, words(&["org.junit.Test"])));
+    assert_eq!(decorated("T.c()"), (true, words(&["ParameterizedTest", "ValueSource"])));
+    assert_eq!(decorated("T.d()"), (true, words(&["RepeatedTest"])));
+    assert_eq!(decorated("T.e()"), (true, words(&["TestFactory"])));
+    assert_eq!(decorated("T.f()"), (true, words(&["Test"])));
+    assert_eq!(decorated("T.g()"), (false, words(&["Testing"])));
+    assert_eq!(decorated("T.h()"), (false, Vec::new()));
+}
+
+#[test]
+fn main_is_an_entry_only_public_static_with_one_string_array() {
+    let seen = traits(
+        "class M {\n public static void main(String[] a) {}\n public static void main(String... a) {}\n public static void main(String a[]) {}\n static void main(String[] a) {}\n public void main(String[] a) {}\n public static void main(int[] a) {}\n public static void main(String[] a, int b) {}\n public static void main() {}\n public static void other(String[] a) {}\n}\n",
+    );
+    let flags = seen.iter().map(|(_, t)| t.entry).collect::<Vec<_>>();
+    assert_eq!(flags, [true, true, true, false, false, false, false, false, false]);
+}
+
+#[test]
+fn the_functions_inside_lambdas_and_anonymous_classes_are_methods_of_the_nearest_named_type() {
+    let seen = traits(
+        "class A {\n Runnable r = new Runnable() { public void run() {} };\n void f() { Object o = new Object() { private int g() { return 1; } }; }\n}\n",
+    );
+    assert_eq!(found(&seen, "A.<anonymous#1>.run()"), method("A", Visibility::Public));
+    assert_eq!(
+        found(&seen, "A.f().<locals>.<anonymous#1>.g()"),
+        method("A", Visibility::Private)
     );
 }
