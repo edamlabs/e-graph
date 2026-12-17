@@ -5,13 +5,13 @@ use std::path::Path;
 use foldhash::{HashMap, HashMapExt};
 
 use crate::adapters::Tree;
-use crate::adapters::rust::scope::{Binding, Module, Project, Record};
-use crate::bank::rust as bank;
+use crate::adapters::rust::scope::{Binding, Module, Project};
+use crate::facts::rust::{Item, Tag};
 
-/// Build state of a [`Project`]: the files that exist and the records of each.
+/// Build state of a [`Project`]: the files that exist and the items each declares.
 pub(crate) struct Build<'a> {
     pub(crate) tree: &'a Tree,
-    pub(crate) records: &'a HashMap<&'a str, Vec<Record>>,
+    pub(crate) items: &'a HashMap<&'a str, &'a [Item]>,
     pub(crate) project: Project,
 }
 
@@ -55,17 +55,17 @@ impl Build<'_> {
             .any(|at| self.project.modules[at].file == file)
     }
 
-    fn walk_file(&mut self, krate: usize, module: usize, record: &Record, dir: &str, known: bool) -> Binding {
+    fn walk_file(&mut self, krate: usize, module: usize, item: &Item, dir: &str, known: bool) -> Binding {
         let file = self.project.modules[module].file.clone();
         let inline = self.project.modules[module]
             .parent
             .is_some_and(|at| self.project.modules[at].file == file);
         let base = if inline { dir } else { Self::dir(&file) };
-        let candidates = match &record.extra {
+        let candidates = match &item.target {
             Some(path) => vec![Self::join(base, path)],
             None => vec![
-                Self::join(dir, &format!("{}.rs", record.name)),
-                Self::join(dir, &format!("{}/mod.rs", record.name)),
+                Self::join(dir, &format!("{}.rs", item.name)),
+                Self::join(dir, &format!("{}/mod.rs", item.name)),
             ],
         };
         let found = candidates
@@ -75,10 +75,7 @@ impl Build<'_> {
         let [child] = found.as_slice() else {
             return Binding::Other;
         };
-        match (
-            self.walk_inside(module, child),
-            self.records.contains_key(child.as_str()),
-        ) {
+        match (self.walk_inside(module, child), self.items.contains_key(child.as_str())) {
             (false, true) => {
                 let stem = Path::new(child)
                     .file_stem()
@@ -94,26 +91,26 @@ impl Build<'_> {
         }
     }
 
-    fn walk_bind(&mut self, krate: usize, module: usize, record: &Record, dir: &str) {
-        let known = self.project.modules[module].known && record.known;
+    fn walk_bind(&mut self, krate: usize, module: usize, item: &Item, dir: &str) {
+        let known = self.project.modules[module].known && item.known;
         let file = self.project.modules[module].file.clone();
-        let target = record.extra.as_deref().unwrap_or_default();
+        let target = item.target.as_deref().unwrap_or_default();
         let parts = target
             .trim_start_matches("::")
             .split("::")
             .map(str::to_owned)
             .collect::<Vec<_>>();
-        let binding = match record.tag.as_str() {
-            bank::FN => Binding::Function(module),
-            bank::TYPE if known => Binding::Type(module),
-            bank::MOD => {
-                let chain = [record.chain.as_slice(), std::slice::from_ref(&record.name)].concat();
-                let inner = Self::join(dir, &record.name);
+        let binding = match item.tag {
+            Tag::Function => Binding::Function(module),
+            Tag::Type if known => Binding::Type(module),
+            Tag::Module => {
+                let chain = [item.chain.as_slice(), std::slice::from_ref(&item.name)].concat();
+                let inner = Self::join(dir, &item.name);
                 Binding::Module(self.walk(krate, Some(module), &file, &chain, &inner, known))
             }
-            bank::FILE => self.walk_file(krate, module, record, dir, known),
-            bank::USE if known => Binding::Use(parts, target.starts_with("::")),
-            bank::GLOB => {
+            Tag::File => self.walk_file(krate, module, item, dir, known),
+            Tag::Use if known => Binding::Use(parts, target.starts_with("::")),
+            Tag::Glob => {
                 let at = &mut self.project.modules[module];
                 if known {
                     at.globs.push(parts);
@@ -126,7 +123,7 @@ impl Build<'_> {
         };
         self.project.modules[module]
             .bindings
-            .entry(record.name.clone())
+            .entry(item.name.clone())
             .or_default()
             .push(binding);
     }
@@ -156,13 +153,13 @@ impl Build<'_> {
         if !owners.contains(&krate) {
             owners.push(krate);
         }
-        let records = self.records;
-        records
+        let items = self.items;
+        items
             .get(file)
             .into_iter()
-            .flatten()
-            .filter(|record| record.chain == chain)
-            .for_each(|record| self.walk_bind(krate, id, record, dir));
+            .flat_map(|found| found.iter())
+            .filter(|item| item.chain == chain)
+            .for_each(|item| self.walk_bind(krate, id, item, dir));
         id
     }
 }

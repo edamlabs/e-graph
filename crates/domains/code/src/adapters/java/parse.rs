@@ -1,79 +1,10 @@
 //! The first walk of a file: its package, declared types, import statements and type references.
 
 use foldhash::{HashSet, HashSetExt};
-use serde::{Deserialize, Serialize};
 use tree_sitter::Node;
 
 use crate::bank::java::{field, kind};
-use crate::facts::Import;
-
-/// How an `Import` of this adapter reads, by its `level`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Level {
-    Reference,
-    Single,
-    Static,
-    Wildcard,
-}
-
-impl Level {
-    pub(crate) fn of(level: u32) -> Self {
-        match level {
-            1 => Self::Single,
-            2 => Self::Static,
-            3 => Self::Wildcard,
-            _ => Self::Reference,
-        }
-    }
-
-    fn code(self) -> u32 {
-        self as u32
-    }
-}
-
-/// A type name as written, with the declarations whose scope holds it.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-pub(crate) struct Site {
-    pub(crate) name: String,
-    /// The type whose `implements` clause holds it, as an index into the file's types.
-    pub(crate) header: Option<usize>,
-    /// The types whose member scope holds it, outermost first, as indices into the file's types.
-    pub(crate) enclosing: Vec<usize>,
-}
-
-/// What a declared type is, as far as member lookup cares.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) enum Shape {
-    #[default]
-    Class,
-    Interface,
-    Enumeration,
-}
-
-/// A type a file declares, outside any block.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-pub(crate) struct Decl {
-    pub(crate) name: String,
-    pub(crate) full: String,
-    /// How many types enclose it.
-    pub(crate) depth: usize,
-    pub(crate) shape: Shape,
-    pub(crate) inheritable: bool,
-    pub(crate) private: bool,
-    /// Whether the first supertype is a superclass.
-    pub(crate) extends: bool,
-    pub(crate) supers: Vec<Site>,
-    /// Names a static import of this type may bind: static members and member types.
-    pub(crate) statics: Vec<String>,
-}
-
-/// What a file declares besides its package.
-#[derive(Debug, Default, Serialize, Deserialize)]
-pub(crate) struct Declared {
-    /// Every type parameter and local type name of the file.
-    pub(crate) shadowed: Vec<String>,
-    pub(crate) types: Vec<Decl>,
-}
+use crate::facts::java::{Decl, Form, JavaFacts, Shape, Site, Statement};
 
 /// A name and where it sits in the file.
 pub(crate) struct Raw {
@@ -118,7 +49,7 @@ pub(crate) struct Declare<'t> {
     pub(crate) supers: Vec<Vec<Raw>>,
     pub(crate) shadowed: HashSet<String>,
     uncertain: Vec<(usize, usize)>,
-    pub(crate) statements: Vec<Import>,
+    pub(crate) statements: Vec<Statement>,
     refs: Vec<Raw>,
 }
 
@@ -219,19 +150,15 @@ impl<'t> Declare<'t> {
     fn visit_import(&mut self, node: Node) {
         let mut cursor = node.walk();
         let name = node.named_children(&mut cursor).find_map(|child| self.dotted(child));
-        let level = match (
+        let form = match (
             Self::child_of(node, kind::STATIC).is_some(),
             Self::child_of(node, kind::ASTERISK).is_some(),
         ) {
-            (_, true) => Level::Wildcard,
-            (true, false) => Level::Static,
-            (false, false) => Level::Single,
+            (_, true) => Form::Wildcard,
+            (true, false) => Form::Static,
+            (false, false) => Form::Single,
         };
-        self.statements.extend(name.map(|module| Import {
-            level: level.code(),
-            module,
-            names: Vec::new(),
-        }));
+        self.statements.extend(name.map(|name| Statement { name, form }));
     }
 
     fn visit_shadow(&mut self, node: Node) {
@@ -452,23 +379,20 @@ impl<'t> Declare<'t> {
         }
     }
 
-    /// The package, what the file declares, and its statements followed by its references that are certain.
-    pub(crate) fn finish(self) -> (String, Declared, Vec<Import>) {
+    /// What the file declares and refers to: its package, types, statements and references that are certain.
+    pub(crate) fn finish(self) -> JavaFacts {
         let certain = |raw: &Raw| {
             !self
                 .uncertain
                 .iter()
                 .any(|&(start, end)| start <= raw.start && end >= raw.end)
         };
-        let references = self.refs.iter().filter(|raw| certain(raw)).map(|raw| {
-            let site = Frame::site(&self.frames, raw);
-            Import {
-                level: Level::Reference.code(),
-                module: raw.name.clone(),
-                names: vec![serde_json::to_string(&site).unwrap_or_default()],
-            }
-        });
-        let imports = self.statements.iter().cloned().chain(references).collect();
+        let references = self
+            .refs
+            .iter()
+            .filter(|raw| certain(raw))
+            .map(|raw| Frame::site(&self.frames, raw))
+            .collect();
         let types = self
             .types
             .iter()
@@ -480,6 +404,12 @@ impl<'t> Declare<'t> {
             .collect();
         let mut shadowed = self.shadowed.iter().cloned().collect::<Vec<_>>();
         shadowed.sort_unstable();
-        (self.package, Declared { shadowed, types }, imports)
+        JavaFacts {
+            package: self.package,
+            shadowed,
+            types,
+            statements: self.statements,
+            references,
+        }
     }
 }

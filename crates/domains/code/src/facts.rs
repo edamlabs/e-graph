@@ -1,4 +1,10 @@
-//! What every language adapter returns for one file: the only thing the model reads.
+//! What every language adapter returns for one file: the only thing the model reads. The facts layer owns every
+//! shape an adapter returns; a language whose resolution needs more than functions and imports carries it in
+//! [`Extra`], one typed variant each.
+
+pub mod cpp;
+pub mod java;
+pub mod rust;
 
 /// A function, method or nested function, with Archify's measures.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -18,7 +24,7 @@ pub struct Function {
 /// An import as written, before it is resolved to a file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Import {
-    /// Leading dots of a relative import; 0 when absolute.
+    /// Leading dots of a relative import (Python); 0 when absolute.
     pub level: u32,
     /// The dotted module, empty for `from . import x`.
     pub module: String,
@@ -33,9 +39,18 @@ pub struct Facts {
     pub loc: u32,
     pub functions: Vec<Function>,
     pub imports: Vec<Import>,
-    /// Names the file declares for other files' imports to land on, in its language's own form
-    /// (a package, a type, an item path); empty where the path alone locates it.
-    pub declares: Vec<String>,
+    /// What the file's language needs besides them.
+    pub extra: Extra,
+}
+
+/// The language-specific facts of a file: one closed variant for each language whose resolution needs them.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum Extra {
+    #[default]
+    None,
+    Cpp(cpp::CppFacts),
+    Java(java::JavaFacts),
+    Rust(rust::RustFacts),
 }
 
 impl Facts {

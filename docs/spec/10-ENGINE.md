@@ -41,12 +41,14 @@ Every domain has the same modules, by the same names:
 
 | Module | Holds |
 | --- | --- |
-| `facts` | What one adapter returns for one source: the only thing the model reads. |
-| `adapters/` | One file per entity kind, all behind one trait, all returning the same facts. |
+| `facts` | What one adapter returns for one source: the only thing the model reads. `Facts` carries the common part (`loc`, `functions`, `imports`) and an `Extra`, a closed enum with one typed variant per entity kind whose resolution needs more. |
+| `facts/` | One file per `Extra` variant: the types the facts layer owns and adapters return (`facts/rust.rs`, `facts/java.rs`, `facts/cpp.rs`). |
+| `adapters/` | One file per entity kind, all behind one trait, all returning the same facts. A kind large enough to split is a file beside a folder of its concerns (`rust.rs` + `rust/`: parse, scope, cfg). Adapters import only `facts`, `bank` and `adapters`. |
 | `model` | Facts grouped into the domain's containers, units and elements; relations resolved. |
 | `rules/` | The domain's signals (not built yet for code). |
 | `view` | The domain's view: roles, ordering relation, metrics, theme. |
-| `bank` | Every literal that means something: globs, markers, labels, metric keys, grammar node kinds. |
+| `bank` | What every entity kind shares: globs, markers, depth, labels, metric keys. |
+| `bank/` | One file per entity kind with the literals of its own: manifests, grammar node kinds, cfg tables (`bank/go.rs`, `bank/java.rs`…), re-exported at `bank::<kind>`. |
 | `engine` | The domain's `impl Domain`. |
 
 ## The code domain
@@ -66,7 +68,7 @@ pub trait Language: Sync {
 pub trait Scope {
     fn keeps(&self, path: &str) -> bool;                    // the language's own selection (Go build constraints)
     fn module(&self, path: &str) -> Option<(String, String)>; // its own grouping (crate, package); None = directory rule
-    fn resolve(&self, import: &Import, from: &str) -> Vec<String>;  // files an import lands on
+    fn resolve(&self, facts: &Facts, from: &str) -> Vec<String>;  // files the imports of `from` land on
 }
 ```
 
@@ -107,7 +109,7 @@ Each language keeps the gaps its adapter documents in its module comment. The ma
 ### Adding a language
 
 One adapter file, one row in `LANGUAGES`, its dependency lines (the parser is banned outside `egraph-code` in
-`deny.toml`), its literals in `bank.rs`, its unit tests, one row in `tests/repos.rs` and one in
+`deny.toml`), its literals in `bank/<language>.rs`, its facts in `facts/<language>.rs` when the common ones do not suffice, its unit tests, one row in `tests/repos.rs` and one in
 `tests/integration/repos.json`. A language that needs more than that says why, in its commit.
 
 ## Tests

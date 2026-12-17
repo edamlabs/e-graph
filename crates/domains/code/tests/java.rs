@@ -144,11 +144,7 @@ fn edges(files: &[(&str, &str)]) -> Vec<(String, Vec<String>)> {
     parsed
         .iter()
         .map(|(source, facts)| {
-            let mut landed = facts
-                .imports
-                .iter()
-                .flat_map(|import| scope.resolve(import, &source.path))
-                .collect::<Vec<_>>();
+            let mut landed = scope.resolve(facts, &source.path);
             landed.sort();
             landed.dedup();
             (source.path.clone(), landed)

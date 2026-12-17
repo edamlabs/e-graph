@@ -113,9 +113,13 @@ fn resolve(level: u32, module: &str, names: &[&str], from: &str, files: &[&str])
         module: module.to_owned(),
         names: names.iter().map(|&n| n.to_owned()).collect(),
     };
+    let facts = Facts {
+        imports: vec![import],
+        ..Facts::default()
+    };
     Python
         .scope(&Tree::of(files.iter().copied(), &[]), &[])
-        .resolve(&import, from)
+        .resolve(&facts, from)
 }
 
 const TREE: &[&str] = &[

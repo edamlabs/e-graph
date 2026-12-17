@@ -1,11 +1,9 @@
 //! Rust, parsed by `syn`. Functions, measures and `use` resolution follow Archify's Rust helper
 //! (`extract/rust/index.mjs` and `extract/rust/src/main.rs` @ 694919b8) so the two graphs compare.
 //!
-//! A file is parsed alone, so what resolution needs travels in [`Facts::declares`] as records
-//! `<tag> <known> <path> [extra]` (tags in `bank::rust`): `path` is the inline-module chain plus the name,
-//! `known` whether the item is certainly in the source profile. Imports carry their origin in `level` and the
-//! inline-module chain they sit in as `names`. The crate's module tree is walked in [`Scope`], where the
-//! manifests are known.
+//! A file is parsed alone, so what resolution needs travels in [`crate::facts::rust::RustFacts`]: the items it
+//! declares and the `use` items it holds. The crate's module tree is walked in [`Scope`], where the manifests are
+//! known.
 
 mod cfg;
 mod modules;

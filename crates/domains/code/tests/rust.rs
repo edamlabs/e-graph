@@ -4,7 +4,8 @@
 
 use egraph_code::adapters::rust::Rust;
 use egraph_code::adapters::{Entry, Language, Tree};
-use egraph_code::facts::Facts;
+use egraph_code::facts::rust::Origin;
+use egraph_code::facts::{Extra, Facts};
 use egraph_engine::Source;
 
 fn source(path: &str, text: &str) -> Source {
@@ -129,20 +130,23 @@ fn a_file_with_a_shebang_and_a_byte_order_mark_keeps_its_lines() {
 fn imports_keep_their_origin_path_and_module_chain() {
     let facts =
         parse("use a::{b, c as d, self};\nuse ::e::*;\nmod x;\nmod y { use super::z; }\nfn f() { use g::h; }\n");
-    let seen = facts
-        .imports
+    let Extra::Rust(rust) = &facts.extra else {
+        panic!("a Rust file carries Rust facts");
+    };
+    let seen = rust
+        .uses
         .iter()
-        .map(|i| (i.level, i.module.as_str(), i.names.join("::")))
+        .map(|i| (i.origin, i.module.as_str(), i.chain.join("::")))
         .collect::<Vec<_>>();
     assert_eq!(
         seen,
         [
-            (0, "a::b", String::new()),
-            (0, "a::c", String::new()),
-            (0, "a", String::new()),
-            (2, "x", String::new()),
-            (0, "super::z", "y".to_owned()),
-            (1, "g::h", String::new()),
+            (Origin::Use, "a::b", String::new()),
+            (Origin::Use, "a::c", String::new()),
+            (Origin::Use, "a", String::new()),
+            (Origin::Mod, "x", String::new()),
+            (Origin::Use, "super::z", "y".to_owned()),
+            (Origin::Body, "g::h", String::new()),
         ]
     );
 }
@@ -169,11 +173,7 @@ fn scoped<R>(files: Files, notes: Files, then: impl FnOnce(&dyn egraph_code::ada
 fn lands(files: Files, notes: Files, from: &str) -> Vec<String> {
     scoped(files, notes, |scope, entries| {
         let facts = &entries.iter().find(|(s, _)| s.path == from).unwrap().1;
-        let mut found = facts
-            .imports
-            .iter()
-            .flat_map(|import| scope.resolve(import, from))
-            .collect::<Vec<_>>();
+        let mut found = scope.resolve(facts, from);
         found.sort();
         found.dedup();
         found

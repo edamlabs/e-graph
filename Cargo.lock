@@ -363,7 +363,6 @@ dependencies = [
  "ruff_python_ast",
  "ruff_python_parser",
  "ruff_text_size",
- "serde",
  "serde_json",
  "syn 3.0.10",
  "toml",

@@ -4,7 +4,8 @@
 
 use egraph_code::adapters::c::C;
 use egraph_code::adapters::{Language, Tree};
-use egraph_code::facts::{Facts, Import};
+use egraph_code::facts::cpp::{CppFacts, Include};
+use egraph_code::facts::{Extra, Facts};
 use egraph_engine::Source;
 
 fn parse(text: &str) -> Facts {
@@ -20,13 +21,17 @@ fn measure(body: &str) -> (u32, u32) {
 }
 
 fn resolve(module: &str, quoted: bool, from: &str, files: &[&str]) -> Vec<String> {
-    let import = Import {
-        level: u32::from(quoted),
-        module: module.to_owned(),
-        names: vec!["*".to_owned()],
+    let facts = Facts {
+        extra: Extra::Cpp(CppFacts {
+            includes: vec![Include {
+                module: module.to_owned(),
+                quoted,
+            }],
+        }),
+        ..Facts::default()
     };
     C.scope(&Tree::of(files.iter().copied(), &[]), &[])
-        .resolve(&import, from)
+        .resolve(&facts, from)
 }
 
 #[test]
@@ -76,13 +81,15 @@ fn an_else_if_chain_deepens_per_link_and_cases_add_no_depth() {
 fn includes_are_the_paths_quoted_or_angled_and_a_macro_include_is_ignored() {
     let facts =
         parse("#include \"a/b.h\"\n#include <stdio.h>\n#define H \"x.h\"\n#include H\nint f(void) { return 0; }\n");
-    let seen = facts
-        .imports
+    let Extra::Cpp(cpp) = &facts.extra else {
+        panic!("a C file carries C facts");
+    };
+    let seen = cpp
+        .includes
         .iter()
-        .map(|i| (i.level, i.module.as_str(), i.names.as_slice()))
+        .map(|i| (i.quoted, i.module.as_str()))
         .collect::<Vec<_>>();
-    let star = ["*".to_owned()];
-    assert_eq!(seen, [(1, "a/b.h", star.as_slice()), (0, "stdio.h", star.as_slice())]);
+    assert_eq!(seen, [(true, "a/b.h"), (false, "stdio.h")]);
 }
 
 #[test]

@@ -220,7 +220,11 @@ fn resolve(specifier: &str, from: &str, files: &[&str], notes: &[(&str, &str)]) 
         module: specifier.to_owned(),
         names: vec![],
     };
-    Script.scope(&tree(files, notes), &[]).resolve(&import, from)
+    let facts = Facts {
+        imports: vec![import],
+        ..Facts::default()
+    };
+    Script.scope(&tree(files, notes), &[]).resolve(&facts, from)
 }
 
 #[test]

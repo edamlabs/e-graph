@@ -332,9 +332,9 @@ struct Project<'a> {
     tree: &'a Tree,
 }
 
-impl Scope for Project<'_> {
+impl Project<'_> {
     /// The named files, plus the `__init__.py` of every package above them that the importer is not inside.
-    fn resolve(&self, import: &Import, from: &str) -> Vec<String> {
+    fn resolve_import(&self, import: &Import, from: &str) -> Vec<String> {
         let tree = self.tree;
         let declared = Python::resolve_declared(import, from, tree);
         let mut seen = declared.clone();
@@ -346,5 +346,15 @@ impl Scope for Project<'_> {
             }
         }
         seen
+    }
+}
+
+impl Scope for Project<'_> {
+    fn resolve(&self, facts: &Facts, from: &str) -> Vec<String> {
+        facts
+            .imports
+            .iter()
+            .flat_map(|import| self.resolve_import(import, from))
+            .collect()
     }
 }

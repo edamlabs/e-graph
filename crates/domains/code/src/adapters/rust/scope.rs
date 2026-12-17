@@ -5,32 +5,8 @@ use foldhash::HashMap;
 use crate::adapters::rust::modules::Build;
 use crate::adapters::{Entry, Scope, Tree};
 use crate::bank::rust as bank;
-use crate::facts::Import;
-
-/// A declared record of a file, decoded.
-pub(crate) struct Record {
-    pub(crate) tag: String,
-    pub(crate) known: bool,
-    pub(crate) chain: Vec<String>,
-    pub(crate) name: String,
-    pub(crate) extra: Option<String>,
-}
-
-impl Record {
-    pub(crate) fn of(line: &str) -> Option<Self> {
-        let mut parts = line.splitn(4, ' ');
-        let (tag, known, path) = (parts.next()?, parts.next()?, parts.next()?);
-        let mut chain = path.split("::").map(str::to_owned).collect::<Vec<_>>();
-        let name = chain.pop()?;
-        Some(Self {
-            tag: tag.to_owned(),
-            known: known == "1",
-            chain,
-            name,
-            extra: parts.next().map(str::to_owned),
-        })
-    }
-}
+use crate::facts::rust::{Origin, Use};
+use crate::facts::{Extra, Facts};
 
 /// What a name stands for inside a module.
 #[derive(Debug, Clone)]
@@ -74,11 +50,11 @@ pub(crate) struct Project {
 
 impl Project {
     pub(crate) fn of(tree: &Tree, files: &[&Entry]) -> Self {
-        let records = files
+        let items = files
             .iter()
-            .map(|entry| {
-                let found = entry.1.declares.iter().filter_map(|line| Record::of(line));
-                (entry.0.path.as_str(), found.collect::<Vec<_>>())
+            .map(|(source, facts)| match &facts.extra {
+                Extra::Rust(rust) => (source.path.as_str(), rust.items.as_slice()),
+                _ => (source.path.as_str(), [].as_slice()),
             })
             .collect::<HashMap<_, _>>();
         let mut manifests = tree
@@ -90,13 +66,13 @@ impl Project {
         manifests.sort_by(|a, b| a.0.cmp(b.0));
         let mut build = Build {
             tree,
-            records: &records,
+            items: &items,
             project: Self::default(),
         };
         build.targets(&manifests);
         for at in 0..build.project.crates.len() {
             let file = build.project.crates[at].file.clone();
-            let root = records
+            let root = items
                 .contains_key(file.as_str())
                 .then(|| build.walk(at, None, &file, &[], Build::dir(&file), true));
             build.project.crates[at].root = root;
@@ -165,19 +141,19 @@ impl Project {
     }
 
     /// The file a binding is defined in, for the kinds an import of that level lands on.
-    fn resolve_file(&self, binding: Option<Binding>, level: u32) -> Option<String> {
-        match (binding?, level) {
-            (Binding::Function(at) | Binding::Module(at), _) | (Binding::Type(at), bank::LEVEL_USE) => {
+    fn resolve_file(&self, binding: Option<Binding>, origin: Origin) -> Option<String> {
+        match (binding?, origin) {
+            (Binding::Function(at) | Binding::Module(at), _) | (Binding::Type(at), Origin::Use) => {
                 Some(self.modules[at].file.clone())
             }
             _ => None,
         }
     }
 
-    fn resolve_import(&self, import: &Import, module: usize, from: &str) -> Option<String> {
+    fn resolve_import(&self, import: &Use, module: usize, from: &str) -> Option<String> {
         let target = import.module.as_str();
-        match import.level {
-            bank::LEVEL_MOD => self.modules[module]
+        match import.origin {
+            Origin::Mod => self.modules[module]
                 .bindings
                 .get(target)?
                 .iter()
@@ -187,17 +163,17 @@ impl Project {
                     }
                     _ => None,
                 }),
-            level => {
+            origin => {
                 let parts = target
                     .trim_start_matches("::")
                     .split("::")
                     .map(str::to_owned)
                     .collect::<Vec<_>>();
-                let live = level == bank::LEVEL_BODY || self.modules[module].known;
+                let live = origin == Origin::Body || self.modules[module].known;
                 let binding = live
                     .then(|| self.resolve_path(module, &parts, target.starts_with("::"), 0))
                     .flatten();
-                self.resolve_file(binding, level)
+                self.resolve_file(binding, origin)
             }
         }
     }
@@ -224,13 +200,20 @@ impl Scope for Project {
         self.crates.is_empty() || self.owners.contains_key(path)
     }
 
-    fn resolve(&self, import: &Import, from: &str) -> Vec<String> {
-        self.owners
-            .get(from)
-            .into_iter()
-            .flatten()
-            .filter_map(|&krate| self.index.get(&Build::key(krate, from, &import.names)))
-            .filter_map(|&module| self.resolve_import(import, module, from))
+    fn resolve(&self, facts: &Facts, from: &str) -> Vec<String> {
+        let Extra::Rust(rust) = &facts.extra else {
+            return Vec::new();
+        };
+        rust.uses
+            .iter()
+            .flat_map(|import| {
+                self.owners
+                    .get(from)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|&krate| self.index.get(&Build::key(krate, from, &import.chain)))
+                    .filter_map(|&module| self.resolve_import(import, module, from))
+            })
             .collect()
     }
 }

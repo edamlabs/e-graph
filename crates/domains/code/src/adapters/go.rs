@@ -399,7 +399,11 @@ impl Scope for Project {
         self.kept.contains(path)
     }
 
-    fn resolve(&self, import: &Import, _from: &str) -> Vec<String> {
-        self.packages.get(&import.module).cloned().unwrap_or_default()
+    fn resolve(&self, facts: &Facts, _from: &str) -> Vec<String> {
+        facts
+            .imports
+            .iter()
+            .flat_map(|import| self.packages.get(&import.module).cloned().unwrap_or_default())
+            .collect()
     }
 }

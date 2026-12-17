@@ -21,7 +21,8 @@ use tree_sitter::{Node, Parser};
 
 use crate::adapters::{Entry, Language, Scope, Tree};
 use crate::bank::cpp::{self as bank, Table, field, kind};
-use crate::facts::{Facts, Function, Import};
+use crate::facts::cpp::{CppFacts, Include};
+use crate::facts::{Extra, Facts, Function};
 
 /// The C++ language adapter.
 #[derive(Debug, Clone, Copy)]
@@ -32,6 +33,7 @@ pub struct Walk<'t> {
     table: &'static Table,
     bytes: &'t [u8],
     facts: Facts,
+    includes: Vec<Include>,
 }
 
 impl<'t> Walk<'t> {
@@ -186,14 +188,13 @@ impl<'t> Walk<'t> {
     fn walk_include(&mut self, node: Node<'t>) {
         let path = node.child_by_field_name(field::PATH);
         let import = path.and_then(|path| match path.kind() {
-            kind::QUOTED => Some((bank::QUOTED, self.text(path).trim_matches('"'))),
-            kind::ANGLED => Some((bank::ANGLED, self.text(path).trim_matches(['<', '>']))),
+            kind::QUOTED => Some((true, self.text(path).trim_matches('"'))),
+            kind::ANGLED => Some((false, self.text(path).trim_matches(['<', '>']))),
             _ => None,
         });
-        self.facts.imports.extend(import.map(|(level, module)| Import {
-            level,
+        self.includes.extend(import.map(|(quoted, module)| Include {
             module: module.to_owned(),
-            names: vec![bank::WHOLE.to_owned()],
+            quoted,
         }));
     }
 
@@ -235,9 +236,15 @@ impl<'t> Walk<'t> {
             table,
             bytes: source.text.as_bytes(),
             facts,
+            includes: Vec::new(),
         };
         walk.walk_file(tree.root_node());
-        walk.facts
+        Facts {
+            extra: Extra::Cpp(CppFacts {
+                includes: walk.includes,
+            }),
+            ..walk.facts
+        }
     }
 }
 
@@ -279,13 +286,15 @@ impl<'a> Includes<'a> {
     }
 }
 
-impl Scope for Includes<'_> {
-    fn resolve(&self, import: &Import, from: &str) -> Vec<String> {
+impl Includes<'_> {
+    /// The file an include lands on: beside the includer when quoted, then from the root, then by a unique suffix.
+    fn resolve_include(&self, include: &Include, from: &str) -> Option<String> {
         let dir = from.rsplit_once('/').map_or("", |(dir, _)| dir);
-        let beside = (import.level == bank::QUOTED)
-            .then(|| Self::resolve_join(dir, &import.module))
+        let beside = include
+            .quoted
+            .then(|| Self::resolve_join(dir, &include.module))
             .flatten();
-        let root = Self::resolve_join("", &import.module);
+        let root = Self::resolve_join("", &include.module);
         let exact = beside
             .into_iter()
             .chain(root.clone())
@@ -297,7 +306,20 @@ impl Scope for Includes<'_> {
                 .and_then(|paths| paths.first())
                 .map(|path| (*path).to_owned())
         };
-        exact.or_else(unique).into_iter().collect()
+        exact.or_else(unique)
+    }
+}
+
+impl Scope for Includes<'_> {
+    fn resolve(&self, facts: &Facts, from: &str) -> Vec<String> {
+        match &facts.extra {
+            Extra::Cpp(cpp) => cpp
+                .includes
+                .iter()
+                .filter_map(|include| self.resolve_include(include, from))
+                .collect(),
+            _ => Vec::new(),
+        }
     }
 }
 

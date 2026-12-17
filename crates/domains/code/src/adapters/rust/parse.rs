@@ -10,8 +10,8 @@ use syn::{
 };
 
 use crate::adapters::rust::cfg::{Opaque, State};
-use crate::bank::rust as bank;
-use crate::facts::{Facts, Function, Import};
+use crate::facts::rust::{Item as Declared, Origin, RustFacts, Tag, Use};
+use crate::facts::{Extra, Facts, Function};
 
 /// The names a `use` tree binds: an alias with the path it stands for, or a glob over a path.
 pub(crate) struct UseName {
@@ -70,7 +70,7 @@ pub(crate) struct Body<'c> {
     pub(crate) depth: u32,
     nesting: u32,
     paused: u32,
-    uses: Vec<Import>,
+    uses: Vec<Use>,
 }
 
 impl<'c> Body<'c> {
@@ -139,10 +139,10 @@ impl<'ast> Visit<'ast> for Body<'_> {
                 .iter()
                 .filter(|_| known)
                 .filter(|name| name.alias.is_some())
-                .map(|name| Import {
-                    level: bank::LEVEL_BODY,
+                .map(|name| Use {
+                    origin: Origin::Body,
                     module: name.written(),
-                    names: self.chain.to_vec(),
+                    chain: self.chain.to_vec(),
                 }),
         );
     }
@@ -153,6 +153,7 @@ pub(crate) struct Walk {
     modpath: Vec<String>,
     pub(crate) chain: Vec<String>,
     pub(crate) facts: Facts,
+    rust: RustFacts,
 }
 
 impl Walk {
@@ -186,12 +187,14 @@ impl Walk {
         }
     }
 
-    fn items_declare(&mut self, tag: &str, known: bool, name: &str, extra: Option<&str>) {
-        let path = [self.chain.as_slice(), &[name.to_owned()]].concat().join("::");
-        let extra = extra.map_or_else(String::new, |extra| format!(" {extra}"));
-        self.facts
-            .declares
-            .push(format!("{tag} {} {path}{extra}", u8::from(known)));
+    fn items_declare(&mut self, tag: Tag, known: bool, name: &str, target: Option<&str>) {
+        self.rust.items.push(Declared {
+            tag,
+            known,
+            chain: self.chain.clone(),
+            name: name.to_owned(),
+            target: target.map(str::to_owned),
+        });
     }
 
     fn items_function(&mut self, name: String, vis: &Visibility, sig: &Signature, block: &syn::Block) {
@@ -207,7 +210,7 @@ impl Walk {
             complexity: body.complexity,
             nesting: body.nesting,
         });
-        self.facts.imports.extend(body.uses);
+        self.rust.uses.extend(body.uses);
     }
 
     fn items_use(&mut self, item: &ItemUse, state: State) {
@@ -215,15 +218,15 @@ impl Walk {
         for name in UseName::of(&item.tree, &[], item.leading_colon.is_some()) {
             match (&name.alias, known) {
                 (Some(alias), true) => {
-                    self.items_declare(bank::USE, true, alias, Some(&name.written()));
-                    self.facts.imports.push(Import {
-                        level: bank::LEVEL_USE,
+                    self.items_declare(Tag::Use, true, alias, Some(&name.written()));
+                    self.rust.uses.push(Use {
+                        origin: Origin::Use,
                         module: name.written(),
-                        names: self.chain.clone(),
+                        chain: self.chain.clone(),
                     });
                 }
-                (Some(alias), false) => self.items_declare(bank::OTHER, false, alias, None),
-                (None, _) => self.items_declare(bank::GLOB, known, "*", Some(&name.written())),
+                (Some(alias), false) => self.items_declare(Tag::Other, false, alias, None),
+                (None, _) => self.items_declare(Tag::Glob, known, "*", Some(&name.written())),
             }
         }
     }
@@ -232,7 +235,7 @@ impl Walk {
         let name = item.ident.to_string();
         let known = state == State::Known;
         if let Some((_, items)) = &item.content {
-            self.items_declare(bank::MOD, known, &name, None);
+            self.items_declare(Tag::Module, known, &name, None);
             self.chain.push(name.clone());
             self.modpath.push(name);
             self.items(items, state);
@@ -249,14 +252,14 @@ impl Walk {
                 });
             match path {
                 Ok(path) => {
-                    self.items_declare(bank::FILE, known, &name, path.as_deref());
-                    self.facts.imports.push(Import {
-                        level: bank::LEVEL_MOD,
+                    self.items_declare(Tag::File, known, &name, path.as_deref());
+                    self.rust.uses.push(Use {
+                        origin: Origin::Mod,
                         module: name,
-                        names: self.chain.clone(),
+                        chain: self.chain.clone(),
                     });
                 }
-                Err(Opaque) => self.items_declare(bank::OTHER, known, &name, None),
+                Err(Opaque) => self.items_declare(Tag::Other, known, &name, None),
             }
         }
     }
@@ -264,7 +267,7 @@ impl Walk {
     fn items_trait(&mut self, item: &syn::ItemTrait, state: State) {
         let name = item.ident.to_string();
         let qualified = self.items_qualify(&name);
-        self.items_declare(bank::OTHER, state == State::Known, &name, None);
+        self.items_declare(Tag::Other, state == State::Known, &name, None);
         item.items.iter().for_each(|member| {
             let TraitItem::Fn(method) = member else { return };
             let (open, Some(block)) = (State::of(&method.attrs).min(state), &method.default) else {
@@ -298,24 +301,24 @@ impl Walk {
                     let name = one.sig.ident.to_string();
                     let qualified = self.items_qualify(&name);
                     self.items_function(qualified, &one.vis, &one.sig, &one.block);
-                    self.items_declare(bank::FN, known, &name, None);
+                    self.items_declare(Tag::Function, known, &name, None);
                 }
                 (_, Item::Use(one)) => self.items_use(one, state),
                 (_, Item::Mod(one)) => self.items_mod(one, state),
                 (_, Item::Trait(one)) => self.items_trait(one, state),
                 (_, Item::Impl(one)) => self.items_impl(one, state),
                 (_, Item::Struct(one)) => {
-                    let tag = if known { bank::TYPE } else { bank::OTHER };
+                    let tag = if known { Tag::Type } else { Tag::Other };
                     self.items_declare(tag, known, &one.ident.to_string(), None);
                 }
                 (_, Item::Enum(one)) => {
-                    let tag = if known { bank::TYPE } else { bank::OTHER };
+                    let tag = if known { Tag::Type } else { Tag::Other };
                     self.items_declare(tag, known, &one.ident.to_string(), None);
                 }
-                (_, Item::Union(one)) => self.items_declare(bank::OTHER, known, &one.ident.to_string(), None),
-                (_, Item::Type(one)) => self.items_declare(bank::OTHER, known, &one.ident.to_string(), None),
-                (_, Item::Const(one)) => self.items_declare(bank::OTHER, known, &one.ident.to_string(), None),
-                (_, Item::Static(one)) => self.items_declare(bank::OTHER, known, &one.ident.to_string(), None),
+                (_, Item::Union(one)) => self.items_declare(Tag::Other, known, &one.ident.to_string(), None),
+                (_, Item::Type(one)) => self.items_declare(Tag::Other, known, &one.ident.to_string(), None),
+                (_, Item::Const(one)) => self.items_declare(Tag::Other, known, &one.ident.to_string(), None),
+                (_, Item::Static(one)) => self.items_declare(Tag::Other, known, &one.ident.to_string(), None),
                 _ => {}
             }
         }
@@ -332,11 +335,15 @@ impl Walk {
                 loc: Facts::loc_of(&source.text),
                 ..Facts::default()
             },
+            rust: RustFacts::default(),
         };
         if let Ok(file) = syn::parse_file(&source.text) {
             walk.items(&file.items, State::Known);
         }
-        walk.facts
+        Facts {
+            extra: Extra::Rust(walk.rust),
+            ..walk.facts
+        }
     }
 
     /// The module path a file has in its crate, by where it lies: `src/a/mod.rs` and `src/a.rs` are `a`.

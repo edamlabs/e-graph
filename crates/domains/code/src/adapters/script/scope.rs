@@ -7,7 +7,7 @@ use crate::adapters::script::Script;
 use crate::adapters::script::config::Options;
 use crate::adapters::{Scope, Tree};
 use crate::bank::script as bank;
-use crate::facts::Import;
+use crate::facts::Facts;
 
 /// Which family of files a resolution pass looks for: TypeScript sources first, plain scripts after.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -183,12 +183,16 @@ impl Scope for Project<'_> {
         Script::scope_source(path).map(|key| (key.to_owned(), key.to_owned()))
     }
 
-    /// The one file a specifier names, trying TypeScript sources before plain scripts.
-    fn resolve(&self, import: &Import, from: &str) -> Vec<String> {
-        [Pass::Typed, Pass::Plain]
-            .into_iter()
-            .find_map(|pass| self.resolve_pass(&import.module, from, pass))
-            .into_iter()
+    /// The one file each specifier names, trying TypeScript sources before plain scripts.
+    fn resolve(&self, facts: &Facts, from: &str) -> Vec<String> {
+        facts
+            .imports
+            .iter()
+            .filter_map(|import| {
+                [Pass::Typed, Pass::Plain]
+                    .into_iter()
+                    .find_map(|pass| self.resolve_pass(&import.module, from, pass))
+            })
             .collect()
     }
 }

@@ -19,11 +19,6 @@ pub struct Table {
     pub extensions: &'static [&'static str],
 }
 
-/// An include written with quotes is relative to its file first: `Import::level` 1; with angles, 0.
-pub const QUOTED: u32 = 1;
-pub const ANGLED: u32 = 0;
-/// `Import::names` of an include: the whole file.
-pub const WHOLE: &str = "*";
 /// The parameter list that is no parameter: `f(void)`.
 pub const VOID: &str = "void";
 pub const SEPARATOR: &str = "::";

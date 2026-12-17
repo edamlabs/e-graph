@@ -1,10 +1,8 @@
 //! Java, parsed by `tree-sitter-java`. Functions, measures, modules and import resolution follow Archify's Java
 //! extractor (`extract/java/{functions,imports}.mjs`, `graphs/module.mjs` @ 694919b8) so the two graphs compare.
 //!
-//! An edge is a resolved type reference, not an import statement, so `parse` records what resolution needs and
-//! `scope` resolves it once the whole project is known: the package and the declared types (with their supertypes,
-//! static members and visibility) travel in `Facts::declares`; import statements (levels 1 to 3) and every type
-//! reference (level 0, its scope context in `names`) in `Facts::imports`.
+//! An edge is a resolved type reference, not an import statement, so `parse` records what resolution needs in
+//! [`crate::facts::java::JavaFacts`] and `scope` resolves it once the whole project is known.
 
 mod functions;
 mod modules;
@@ -20,7 +18,7 @@ use crate::adapters::java::parse::Declare;
 use crate::adapters::java::scope::Project;
 use crate::adapters::{Entry, Language, Scope, Tree};
 use crate::bank::java as bank;
-use crate::facts::Facts;
+use crate::facts::{Extra, Facts};
 
 /// The Java language adapter.
 #[derive(Debug, Clone, Copy)]
@@ -53,7 +51,7 @@ impl Language for Java {
         let root = tree.root_node();
         let mut declare = Declare::of(bytes);
         declare.visit(root, &mut Vec::new(), false);
-        let (package, declared, imports) = declare.finish();
+        let java = declare.finish();
         let mut collect = Collect {
             bytes,
             functions: Vec::new(),
@@ -69,8 +67,7 @@ impl Language for Java {
             .sort_by(|a, b| (a.line, &a.name).cmp(&(b.line, &b.name)));
         Facts {
             functions: collect.functions,
-            imports,
-            declares: vec![package, serde_json::to_string(&declared).unwrap_or_default()],
+            extra: Extra::Java(java),
             ..facts
         }
     }

@@ -5,25 +5,13 @@ use std::cell::RefCell;
 use foldhash::{HashMap, HashMapExt, HashSet};
 
 use crate::adapters::java::Java;
-use crate::adapters::java::parse::{Decl, Declared, Level, Shape, Site};
 use crate::adapters::{Entry, Scope, Tree};
 use crate::bank::java as bank;
-use crate::facts::Import;
+use crate::facts::java::{Decl, Form, JavaFacts, Shape, Site, Statement};
+use crate::facts::{Extra, Facts};
 
 /// A declared type: the file it sits in and its index there.
 pub(crate) type At = (usize, usize);
-
-/// A statement of a file, as `import` or `import static`.
-pub(crate) struct Statement {
-    pub(crate) name: String,
-    pub(crate) level: Level,
-}
-
-impl Statement {
-    fn last(&self) -> &str {
-        self.name.rsplit('.').next().unwrap_or(&self.name)
-    }
-}
 
 /// One file as the project reads it.
 pub(crate) struct Unit {
@@ -47,7 +35,7 @@ pub(crate) struct Inherited {
 pub(crate) struct Project {
     units: Vec<Unit>,
     by_path: HashMap<String, usize>,
-    pub(crate) index: HashMap<String, Vec<At>>,
+    index: HashMap<String, Vec<At>>,
     pub(crate) members: HashMap<String, HashSet<String>>,
     pub(crate) modules: HashMap<String, (String, String)>,
     inherited: RefCell<HashMap<At, Inherited>>,
@@ -58,25 +46,16 @@ impl Project {
         let units = files
             .iter()
             .map(|(source, facts)| {
-                let declared = facts
-                    .declares
-                    .get(1)
-                    .and_then(|json| serde_json::from_str::<Declared>(json).ok())
-                    .unwrap_or_default();
+                let java = match &facts.extra {
+                    Extra::Java(java) => java.clone(),
+                    _ => JavaFacts::default(),
+                };
                 Unit {
                     path: source.path.clone(),
-                    package: facts.declares.first().cloned().unwrap_or_default(),
-                    shadowed: declared.shadowed.into_iter().collect(),
-                    types: declared.types,
-                    statements: facts
-                        .imports
-                        .iter()
-                        .filter(|import| Level::of(import.level) != Level::Reference)
-                        .map(|import| Statement {
-                            name: import.module.clone(),
-                            level: Level::of(import.level),
-                        })
-                        .collect(),
+                    package: java.package,
+                    shadowed: java.shadowed.into_iter().collect(),
+                    types: java.types,
+                    statements: java.statements,
                 }
             })
             .collect::<Vec<_>>();
@@ -172,7 +151,7 @@ impl Project {
         let single = unit
             .statements
             .iter()
-            .find(|statement| statement.level == Level::Single && statement.last() == first)?;
+            .find(|statement| statement.form == Form::Single && statement.last() == first)?;
         let name = format!("{}{}", single.name, &site.name[first.len()..]);
         bank::JDK_MEMBERS
             .iter()
@@ -293,7 +272,7 @@ impl Project {
         for statement in unit
             .statements
             .iter()
-            .filter(|statement| statement.level == Level::Static && statement.last() == first)
+            .filter(|statement| statement.form == Form::Static && statement.last() == first)
         {
             let owners = statement
                 .name
@@ -329,7 +308,7 @@ impl Project {
         let singles = unit
             .statements
             .iter()
-            .filter(|statement| statement.level == Level::Single && statement.last() == first)
+            .filter(|statement| statement.form == Form::Single && statement.last() == first)
             .collect::<Vec<_>>();
         if let [single] = singles.as_slice() {
             return self.resolve_lookup(&format!("{}{}", single.name, &name[first.len()..]));
@@ -346,7 +325,7 @@ impl Project {
         }
         let hidden = self.index.contains_key(&Self::join(&unit.package, first))
             || unit.statements.iter().any(|statement| {
-                statement.level == Level::Wildcard && self.index.contains_key(&format!("{}.{first}", statement.name))
+                statement.form == Form::Wildcard && self.index.contains_key(&format!("{}.{first}", statement.name))
             });
         if qualified && !hidden {
             self.resolve_lookup(name)
@@ -361,19 +340,15 @@ impl Scope for Project {
         self.modules.get(path).cloned()
     }
 
-    fn resolve(&self, import: &Import, from: &str) -> Vec<String> {
-        let Some(&unit) = self.by_path.get(from) else {
+    fn resolve(&self, facts: &Facts, from: &str) -> Vec<String> {
+        let (Some(&unit), Extra::Java(java)) = (self.by_path.get(from), &facts.extra) else {
             return Vec::new();
         };
-        let candidates = match Level::of(import.level) {
-            Level::Reference => import
-                .names
-                .first()
-                .and_then(|json| serde_json::from_str::<Site>(json).ok())
-                .map_or_default(|site| self.resolve_targets(unit, &site)),
-            Level::Single => self.resolve_lookup(&import.module),
-            Level::Static => import
-                .module
+        let references = java.references.iter().map(|site| self.resolve_targets(unit, site));
+        let statements = java.statements.iter().map(|statement| match statement.form {
+            Form::Single => self.resolve_lookup(&statement.name),
+            Form::Static => statement
+                .name
                 .rsplit_once('.')
                 .and_then(|(owner, member)| {
                     let owners = self.resolve_lookup(owner);
@@ -381,11 +356,14 @@ impl Scope for Project {
                         .then_some(owners)
                 })
                 .unwrap_or_default(),
-            Level::Wildcard => Vec::new(),
-        };
-        match candidates.as_slice() {
-            [only] if only.0 != unit => vec![self.units[only.0].path.clone()],
-            _ => Vec::new(),
-        }
+            Form::Wildcard => Vec::new(),
+        });
+        statements
+            .chain(references)
+            .filter_map(|candidates| match candidates.as_slice() {
+                [only] if only.0 != unit => Some(self.units[only.0].path.clone()),
+                _ => None,
+            })
+            .collect()
     }
 }

@@ -255,17 +255,13 @@ impl<'h> Model<'h> {
             .filter_map(|(from, (source, facts))| scope(&source.path).map(|scope| (from, source, facts, scope)))
             .flat_map(|(from, source, facts, scope)| {
                 let index = &index;
-                facts
-                    .imports
-                    .iter()
-                    .flat_map(move |import| scope.resolve(import, &source.path))
-                    .filter_map(move |to| {
-                        index
-                            .get(to.as_str())
-                            .copied()
-                            .filter(|&to| to != from)
-                            .map(|to| (from, to))
-                    })
+                scope.resolve(facts, &source.path).into_iter().filter_map(move |to| {
+                    index
+                        .get(to.as_str())
+                        .copied()
+                        .filter(|&to| to != from)
+                        .map(|to| (from, to))
+                })
             })
             .collect::<BTreeSet<_>>();
         Self {

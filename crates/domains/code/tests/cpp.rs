@@ -4,7 +4,8 @@
 
 use egraph_code::adapters::cpp::Cpp;
 use egraph_code::adapters::{Language, Tree};
-use egraph_code::facts::{Facts, Import};
+use egraph_code::facts::cpp::{CppFacts, Include};
+use egraph_code::facts::{Extra, Facts};
 use egraph_engine::Source;
 
 fn parse(text: &str) -> Facts {
@@ -97,26 +98,32 @@ fn a_macro_that_opens_a_namespace_does_not_hide_the_functions_inside_it() {
 fn includes_and_an_else_if_chain_follow_the_c_rules() {
     let facts =
         parse("#include \"a.hpp\"\n#include <vector>\nint f(int a) { if (a) {} else if (a + 1) {} return 0; }\n");
+    let Extra::Cpp(cpp) = &facts.extra else {
+        panic!("a C++ file carries C++ facts");
+    };
     assert_eq!(
-        facts
-            .imports
+        cpp.includes
             .iter()
-            .map(|i| (i.level, i.module.as_str()))
+            .map(|i| (i.quoted, i.module.as_str()))
             .collect::<Vec<_>>(),
-        [(1, "a.hpp"), (0, "vector")]
+        [(true, "a.hpp"), (false, "vector")]
     );
     assert_eq!((facts.functions[0].complexity, facts.functions[0].nesting), (3, 2));
 }
 
 #[test]
 fn an_include_resolves_to_a_header_of_any_c_or_c_plus_plus_extension() {
-    let import = Import {
-        level: 1,
-        module: "x.hpp".to_owned(),
-        names: vec!["*".to_owned()],
+    let facts = Facts {
+        extra: Extra::Cpp(CppFacts {
+            includes: vec![Include {
+                module: "x.hpp".to_owned(),
+                quoted: true,
+            }],
+        }),
+        ..Facts::default()
     };
     let tree = Tree::of(["a/x.hpp", "a/m.cpp"].into_iter(), &[]);
-    assert_eq!(Cpp.scope(&tree, &[]).resolve(&import, "a/m.cpp"), ["a/x.hpp"]);
+    assert_eq!(Cpp.scope(&tree, &[]).resolve(&facts, "a/m.cpp"), ["a/x.hpp"]);
     assert_eq!(Cpp.scope(&tree, &[]).module("a/m.cpp"), None);
 }
 

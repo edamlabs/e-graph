@@ -11,7 +11,7 @@ pub mod script;
 use egraph_engine::Source;
 use foldhash::{HashMap, HashMapExt, HashSet, HashSetExt};
 
-use crate::facts::{Facts, Import};
+use crate::facts::Facts;
 
 /// One parsed file: its source and what its language found in it.
 pub type Entry = (Source, Facts);
@@ -87,8 +87,8 @@ pub trait Scope {
     fn keeps(&self, _path: &str) -> bool {
         true
     }
-    /// Files an import of `from` lands on, inside the tree.
-    fn resolve(&self, import: &Import, from: &str) -> Vec<String>;
+    /// Files the imports of `from`, whose facts these are, land on, inside the tree.
+    fn resolve(&self, facts: &Facts, from: &str) -> Vec<String>;
 }
 
 /// Every language the domain reads: the registry, one row each.

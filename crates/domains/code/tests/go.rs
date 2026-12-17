@@ -185,14 +185,15 @@ fn resolve(path: &str, from: &str, files: &[&str]) -> Vec<String> {
         .map(|p| (source(p, "package a"), Facts::default()))
         .collect::<Vec<_>>();
     let refs = parsed.iter().collect::<Vec<_>>();
-    Go.scope(&tree, &refs).resolve(
-        &Import {
+    let facts = Facts {
+        imports: vec![Import {
             level: 0,
             module: path.to_owned(),
             names: vec!["*".to_owned()],
-        },
-        from,
-    )
+        }],
+        ..Facts::default()
+    };
+    Go.scope(&tree, &refs).resolve(&facts, from)
 }
 
 #[test]

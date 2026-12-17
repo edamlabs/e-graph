@@ -98,17 +98,3 @@ pub const ATTRIBUTES: &[&str] = &[
     "rustfmt",
     "diagnostic",
 ];
-
-/// Tags of the records a file declares (`<tag> <known> <path> [extra]`, see `adapters::rust`).
-pub const FN: &str = "fn";
-pub const TYPE: &str = "type";
-pub const OTHER: &str = "other";
-pub const MOD: &str = "mod";
-pub const FILE: &str = "file";
-pub const USE: &str = "use";
-pub const GLOB: &str = "glob";
-
-/// Where an import came from: a `use` item of a module, of a function body, or a `mod x;`.
-pub const LEVEL_USE: u32 = 0;
-pub const LEVEL_BODY: u32 = 1;
-pub const LEVEL_MOD: u32 = 2;
