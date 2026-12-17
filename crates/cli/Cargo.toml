@@ -16,6 +16,7 @@ path = "src/main.rs"
 axum.workspace = true
 clap.workspace = true
 egraph-code.workspace = true
+egraph-content.workspace = true
 egraph-core.workspace = true
 egraph-engine.workspace = true
 egraph-jobs.workspace = true

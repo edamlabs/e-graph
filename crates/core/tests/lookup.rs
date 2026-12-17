@@ -137,3 +137,19 @@ fn an_invalid_graph_is_refused_at_build() {
 fn the_lookup_keeps_the_graph_it_indexes() {
     assert_eq!(lookup().graph().nodes.len(), 6);
 }
+
+#[test]
+fn a_node_reaches_itself_or_everything_under_it_depth_first() {
+    let lookup = lookup();
+    let ids = |node: &str, depth| {
+        lookup
+            .reach(node, depth)
+            .unwrap()
+            .iter()
+            .map(|n| n.id.as_str())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(ids("d", Depth::Node), ["d"]);
+    assert_eq!(ids("c", Depth::Subtree), ["c", "d", "u2", "e2", "u1", "e1"]);
+    assert_eq!(lookup.reach("nope", Depth::Node).unwrap_err().code, Code::UnknownNode);
+}

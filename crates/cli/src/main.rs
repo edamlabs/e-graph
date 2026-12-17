@@ -12,6 +12,8 @@ use std::time::Instant;
 
 use clap::{Parser, Subcommand};
 use egraph_code::rules::config::Settings;
+use egraph_content::file::FilePort;
+use egraph_content::resolver::Resolver;
 use egraph_core::lookup::Lookup;
 use egraph_core::model::annotation::Document;
 use egraph_core::model::graph::Graph;
@@ -106,6 +108,9 @@ enum Command {
         /// `0` takes any free port; the bound address is the first line on stdout.
         #[arg(long, default_value_t = PORT)]
         port: u16,
+        /// The directory the nodes' files are read from for `/content`; without it that door answers `no-root`.
+        #[arg(long)]
+        root: Option<PathBuf>,
     },
     /// Submit, poll, fetch and cancel annotator jobs.
     #[command(subcommand)]
@@ -261,6 +266,7 @@ fn run(command: Command) -> Result<(), Failure> {
             docs,
             host,
             port,
+            root,
         } => {
             let graph = read::<Graph>(&graph, &mut clock, false)?;
             let view = read::<View>(&view, &mut clock, false)?;
@@ -273,7 +279,14 @@ fn run(command: Command) -> Result<(), Failure> {
             let mut bytes = serde_json::to_vec_pretty(&projection).map_err(|e| Failure("serialize", e.to_string()))?;
             bytes.push(b'\n');
             let lookup = Lookup::build(graph, &view).map_err(core)?;
-            serve::run(lookup, bytes, SocketAddr::new(host, port))
+            let resolver = root
+                .map(|root| {
+                    FilePort::rooted(&root)
+                        .map(|port| Resolver::new().with(egraph_content::bank::FILE, port))
+                        .map_err(|e| Failure("io", format!("{}: {e}", root.display())))
+                })
+                .transpose()?;
+            serve::run(lookup, bytes, resolver, SocketAddr::new(host, port))
         }
         Command::Project {
             graph,

@@ -7,6 +7,10 @@ roots = ["crates"]
 crates = "crates/core"
 depends = []
 
+[layout.content]
+crates = "crates/content"
+depends = ["egraph-core"]
+
 [layout.engine]
 crates = "crates/engine"
 depends = ["egraph-core"]

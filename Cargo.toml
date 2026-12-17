@@ -1,7 +1,7 @@
 ##### WORKSPACE #####
 [workspace]
 resolver = "3"
-members = ["crates/cli", "crates/core", "crates/domains/*", "crates/engine", "crates/jobs", "crates/sdk", "crates/wasm"]
+members = ["crates/cli", "crates/content", "crates/core", "crates/domains/*", "crates/engine", "crates/jobs", "crates/sdk", "crates/wasm"]
 ### Downloaded repositories carry their own manifests; cargo must never take them for members.
 exclude = ["tests/resources/repos"]
 
@@ -14,6 +14,7 @@ rust-version = "1.100.0"
 publish = false
 
 [workspace.dependencies]
+egraph-content = { path = "crates/content", version = "0.1.0" }
 egraph-core = { path = "crates/core", version = "0.1.0" }
 egraph-engine = { path = "crates/engine", version = "0.1.0" }
 egraph-jobs = { path = "crates/jobs", version = "0.1.0" }
