@@ -1,0 +1,115 @@
+//! The lazy door's index: a graph validated once, then asked per node for the extrinsic layers the projection left out.
+
+use std::collections::{BTreeMap, HashMap};
+
+use foldhash::fast::RandomState;
+
+use crate::error::{Code, Error};
+use crate::model::annotation::{Depth, Layers, Slice};
+use crate::model::graph::Graph;
+use crate::model::view::View;
+use crate::rollup::Rollup;
+use crate::tree::Tree;
+
+/// A graph with its ids, its children and the roll-up of every declared namespace, built once and read per request.
+#[derive(Debug)]
+pub struct Lookup {
+    graph: Graph,
+    index: HashMap<String, usize, RandomState>,
+    start: Vec<usize>,
+    below: Vec<usize>,
+    rollup: Rollup,
+}
+
+impl Lookup {
+    fn run_check(&self, namespaces: &[String]) -> Result<(), Error> {
+        namespaces
+            .iter()
+            .find(|name| !self.graph.namespaces.iter().any(|ns| &ns.name == *name))
+            .map_or(Ok(()), |name| {
+                Err(Error::new(
+                    Code::UndeclaredNamespace,
+                    format!("namespace `{name}` is not declared by the graph"),
+                ))
+            })
+    }
+
+    fn run_keep(layers: &Layers, namespaces: &[String]) -> Layers {
+        layers
+            .iter()
+            .filter(|(name, _)| namespaces.is_empty() || namespaces.contains(name))
+            .map(|(name, values)| (name.clone(), values.clone()))
+            .collect()
+    }
+
+    /// The node and everything under it, the node first, depth first.
+    fn run_subtree(&self, node: usize) -> Vec<usize> {
+        let mut stack = vec![node];
+        let mut seen = Vec::new();
+        while let Some(at) = stack.pop() {
+            seen.push(at);
+            stack.extend(self.below[self.start[at]..self.start[at + 1]].iter().rev());
+        }
+        seen
+    }
+
+    /// Validate the graph through its view and index it.
+    ///
+    /// # Errors
+    /// Every violation [`crate::validate`] reports.
+    pub fn build(graph: Graph, view: &View) -> Result<Self, Error> {
+        let (index, (start, below), rollup) = {
+            let tree = Tree::build(&graph, view)?;
+            let index = tree.index.iter().map(|(&id, &i)| (id.to_owned(), i)).collect();
+            (index, tree.children(), Rollup::all(&graph, &tree))
+        };
+        Ok(Self {
+            graph,
+            index,
+            start,
+            below,
+            rollup,
+        })
+    }
+
+    /// The graph this lookup indexes.
+    #[must_use]
+    pub const fn graph(&self) -> &Graph {
+        &self.graph
+    }
+
+    /// The extrinsic layers of `node`, or of every annotated node under it with its roll-up, kept to `namespaces`
+    /// (all when empty).
+    ///
+    /// # Errors
+    /// A node the graph does not hold, a namespace it does not declare.
+    pub fn run(&self, node: &str, depth: Depth, namespaces: &[String]) -> Result<Slice, Error> {
+        self.run_check(namespaces)?;
+        let &at = self
+            .index
+            .get(node)
+            .ok_or_else(|| Error::new(Code::UnknownNode, format!("node `{node}` is not in the graph")))?;
+        let reached = match depth {
+            Depth::Node => vec![at],
+            Depth::Subtree => self.run_subtree(at),
+        };
+        let own = &self.graph.annotations.nodes;
+        let layers: BTreeMap<String, Layers> = reached
+            .into_iter()
+            .filter_map(|i| {
+                let id = &self.graph.nodes[i].id;
+                let kept = Self::run_keep(own.get(id)?, namespaces);
+                (!kept.is_empty()).then(|| (id.clone(), kept))
+            })
+            .collect();
+        let rollup = match depth {
+            Depth::Node => Layers::new(),
+            Depth::Subtree => Self::run_keep(&self.rollup.of(at), namespaces),
+        };
+        Ok(Slice {
+            node: node.to_owned(),
+            layers,
+            rollup,
+        })
+    }
+}

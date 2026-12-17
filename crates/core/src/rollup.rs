@@ -144,17 +144,7 @@ impl Rollup {
     /// Node indices with every parent after its children: breadth first from the roots, reversed by the caller.
     fn build_order(tree: &Tree) -> Vec<usize> {
         let n = tree.parent.len();
-        let mut start = vec![0_usize; n + 1];
-        tree.parent.iter().flatten().for_each(|&p| start[p + 1] += 1);
-        (0..n).for_each(|i| start[i + 1] += start[i]);
-        let mut fill = start.clone();
-        let mut below = vec![0_usize; start[n]];
-        tree.parent.iter().enumerate().for_each(|(child, parent)| {
-            if let Some(p) = *parent {
-                below[fill[p]] = child;
-                fill[p] += 1;
-            }
-        });
+        let (start, below) = tree.children();
         let mut order: Vec<usize> = (0..n).filter(|&i| tree.parent[i].is_none()).collect();
         let mut at = 0;
         while let Some(&node) = order.get(at) {
@@ -167,10 +157,19 @@ impl Rollup {
     /// Roll up every key a preloaded namespace declares an aggregation for. Nothing declared, preloaded or annotated
     /// costs nothing.
     pub fn build(graph: &Graph, view: &View, tree: &Tree) -> Self {
+        Self::build_wanted(graph, tree, |name| view.preloads(name))
+    }
+
+    /// Roll up every key every declared namespace aggregates, preloaded or not: what the lazy door answers.
+    pub fn all(graph: &Graph, tree: &Tree) -> Self {
+        Self::build_wanted(graph, tree, |_| true)
+    }
+
+    fn build_wanted(graph: &Graph, tree: &Tree, wanted: impl Fn(&str) -> bool) -> Self {
         let specs: Vec<_> = graph
             .namespaces
             .iter()
-            .filter(|ns| view.preloads(&ns.name))
+            .filter(|ns| wanted(&ns.name))
             .flat_map(|ns| {
                 ns.rollup
                     .iter()

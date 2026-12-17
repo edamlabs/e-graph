@@ -1,15 +1,18 @@
 //! `egraph` binary: the only place that reads and writes files around the core.
 
 mod jobs;
+mod serve;
 
 use std::fs::{self, File};
 use std::io::{BufWriter, Write};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Instant;
 
 use clap::{Parser, Subcommand};
 use egraph_code::rules::config::Settings;
+use egraph_core::lookup::Lookup;
 use egraph_core::model::annotation::Document;
 use egraph_core::model::graph::Graph;
 use egraph_core::model::view::{Cut, Preload, View};
@@ -89,10 +92,28 @@ enum Command {
         #[arg(long)]
         config: Option<PathBuf>,
     },
+    /// Answer a graph over HTTP: its projection, and per node or subtree the annotation layers the view leaves out.
+    Serve {
+        #[arg(long)]
+        graph: PathBuf,
+        #[arg(long)]
+        view: PathBuf,
+        /// An `annotation/0.1` document merged before serving; repeat for several.
+        #[arg(long = "doc")]
+        docs: Vec<PathBuf>,
+        #[arg(long, default_value_t = IpAddr::V4(Ipv4Addr::LOCALHOST))]
+        host: IpAddr,
+        /// `0` takes any free port; the bound address is the first line on stdout.
+        #[arg(long, default_value_t = PORT)]
+        port: u16,
+    },
     /// Submit, poll, fetch and cancel annotator jobs.
     #[command(subcommand)]
     Jobs(jobs::Jobs),
 }
+
+/// Where `egraph serve` listens unless told otherwise: the 45xxx family, beside the viewer's 45175.
+const PORT: u16 = 45176;
 
 /// The domains this binary was built with: the composition root's registry.
 #[derive(Debug, Clone, Copy, clap::ValueEnum)]
@@ -234,6 +255,26 @@ fn run(command: Command) -> Result<(), Failure> {
             config: config.as_deref(),
         }),
         Command::Jobs(command) => command.run(),
+        Command::Serve {
+            graph,
+            view,
+            docs,
+            host,
+            port,
+        } => {
+            let graph = read::<Graph>(&graph, &mut clock, false)?;
+            let view = read::<View>(&view, &mut clock, false)?;
+            let docs = docs
+                .iter()
+                .map(|path| read::<Document>(path, &mut clock, false))
+                .collect::<Result<Vec<_>, _>>()?;
+            let graph = egraph_core::merge(graph, &docs).map_err(core)?;
+            let projection = egraph_core::project(&graph, &view, &Cut::default()).map_err(core)?;
+            let mut bytes = serde_json::to_vec_pretty(&projection).map_err(|e| Failure("serialize", e.to_string()))?;
+            bytes.push(b'\n');
+            let lookup = Lookup::build(graph, &view).map_err(core)?;
+            serve::run(lookup, bytes, SocketAddr::new(host, port))
+        }
         Command::Project {
             graph,
             view,
