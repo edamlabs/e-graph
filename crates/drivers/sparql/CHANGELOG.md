@@ -14,3 +14,5 @@ Tags: `egraph-sparql-vX.Y.Z`.
 - `compat.toml` and its gate (`tests/compat.rs`): image names, client and engine crate versions, contract and live tests
   held equal to the code.
 - Own version, apart from the core's.
+- The engines' own bulk paths (`egraph-sparql-import`): Oxigraph's bulk loader over N-Quads, Fuseki `tdb.tdbloader`
+  (TDB1, offline, refuses a non-empty directory); QLever's index build is its only path.

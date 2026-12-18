@@ -15,3 +15,6 @@ Tags: `egraph-cypher-vX.Y.Z`.
 - `egraph-cypher-arm`, the `bench/1` arm; the server version probe refuses an unpinned prefix.
 - `compat.toml` and its gate (`tests/compat.rs`): pins, client versions, images and live tests held equal to the code.
 - Own version, apart from the core's.
+- The engine's own bulk path beside the load (`egraph-cypher-import`): Neo4j `neo4j-admin database import full` (offline,
+  refuses a non-empty target), Memgraph `LOAD CSV` in analytical mode (online, scoped; refuses line breaks in values),
+  Ladybug `COPY FROM` (already its path). SNB SF1: Neo4j 406 → 38 s, Memgraph 341 → 99 s.
