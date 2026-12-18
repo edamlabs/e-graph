@@ -71,18 +71,23 @@ fn compat_contract_is_what_the_core_emits() {
     );
 }
 
+/// An image by digest: what the manifest tested is what the bank runs and Make pulls, never a floating tag.
+fn pinned(found: &toml::Table) -> String {
+    format!("{}@{}", text(found, "image"), text(found, "digest"))
+}
+
 #[test]
 fn compat_images_are_the_banks() {
     let manifest = manifest();
-    assert_eq!(text(engine(&manifest, "qlever"), "image"), QLEVER_IMAGE);
-    assert_eq!(text(engine(&manifest, "fuseki"), "image"), FUSEKI_IMAGE);
+    assert_eq!(pinned(engine(&manifest, "qlever")), QLEVER_IMAGE);
+    assert_eq!(pinned(engine(&manifest, "fuseki")), FUSEKI_IMAGE);
 }
 
 #[test]
 fn compat_images_are_the_ones_make_pulls() {
     let makefile = fs::read_to_string(root().join("../../../Makefile")).unwrap();
     for found in engines(&manifest()).into_iter().filter(|e| e.contains_key("image")) {
-        let pull = format!("docker pull {}", text(found, "image"));
+        let pull = format!("docker pull {}", pinned(found));
         assert!(makefile.contains(&pull), "`{pull}` is not in the Makefile");
     }
 }

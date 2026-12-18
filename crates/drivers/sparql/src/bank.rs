@@ -275,9 +275,11 @@ impl Algorithm {
 }
 
 /// The container image of `QLever` (index builder and server share it).
-pub const QLEVER_IMAGE: &str = "adfreiburg/qlever";
+pub const QLEVER_IMAGE: &str =
+    "adfreiburg/qlever@sha256:0feb9ac22d7b8651e98ef3323fcae7db64a35fd13669124352d4374a8d944991";
 /// The container image of Apache Jena Fuseki.
-pub const FUSEKI_IMAGE: &str = "secoresearch/fuseki";
+pub const FUSEKI_IMAGE: &str =
+    "secoresearch/fuseki@sha256:bf22125520cd0141555413cbf8bfc9273967235ee78c74e811621b996058b8a1";
 /// The host port `QLever` answers on; 45xxx is this project's range.
 pub const QLEVER_PORT: u16 = 45701;
 /// The host port Fuseki answers on.

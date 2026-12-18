@@ -64,8 +64,8 @@ verified = "2026-12-18"
 name = "qlever"
 status = "tested"
 image = "adfreiburg/qlever"
-# The driver pulls the floating tag: the bank holds no version. The tested build is recorded by its source revision
-# (OCI label org.opencontainers.image.revision) and image digest, both read from the local image.
+# The bank and Make run the image by digest (`image@digest`, gated); the source revision is its OCI label
+# org.opencontainers.image.revision. `tag` is the tag the digest was pulled under.
 tag = "latest"
 server = "865503d"
 tested = ["865503d5bc3066dc26407697c74d80830652517a"]

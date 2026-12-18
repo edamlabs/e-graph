@@ -92,9 +92,9 @@ drivers-down: ## stop and remove the containers `drivers-up` started, by the ids
 drivers-test: ## every live test of the Cypher drivers against the servers (make drivers-up first); one thread, the servers hold one graph
 	@cargo test -q --locked -p egraph-cypher -- --ignored --test-threads=1 $(ARGS)
 
-sparql-up: ## pull the QLever and Jena Fuseki images the SPARQL driver starts (the driver itself starts and removes its containers)
-	@docker pull adfreiburg/qlever
-	@docker pull secoresearch/fuseki
+sparql-up: ## pull the QLever and Jena Fuseki images the SPARQL driver starts by digest (the driver itself starts and removes its containers)
+	@docker pull adfreiburg/qlever@sha256:0feb9ac22d7b8651e98ef3323fcae7db64a35fd13669124352d4374a8d944991
+	@docker pull secoresearch/fuseki@sha256:bf22125520cd0141555413cbf8bfc9273967235ee78c74e811621b996058b8a1
 
 sparql-down: ## remove, by the container id recorded at start, every container the SPARQL driver left behind
 	@for f in target/sparql/records/*.cid target/tmp/sparql/records/*.cid; do [ -f "$$f" ] || continue; docker rm -f "$$(cat $$f)" >/dev/null 2>&1 || true; done
