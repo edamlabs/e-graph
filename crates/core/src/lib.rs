@@ -5,6 +5,7 @@
 pub mod algo;
 pub mod error;
 pub mod hash;
+pub mod load;
 pub mod lookup;
 pub mod model;
 

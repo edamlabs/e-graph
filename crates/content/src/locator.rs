@@ -22,6 +22,16 @@ struct Range {
 }
 
 impl Locator {
+    /// The locator of a whole file, checked against `hash` when one is given.
+    #[must_use]
+    pub fn whole(uri: &str, hash: Option<String>) -> Self {
+        Self {
+            uri: uri.to_owned(),
+            range: Range::default(),
+            hash,
+        }
+    }
+
     /// The locator a node's `source` holds, or `None` when it names no file.
     #[must_use]
     pub fn of(source: &Value) -> Option<Self> {

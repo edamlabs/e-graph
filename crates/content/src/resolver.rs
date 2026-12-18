@@ -6,6 +6,7 @@ use egraph_core::error::Error;
 use egraph_core::hash::sha256;
 use egraph_core::lookup::Lookup;
 use egraph_core::model::annotation::Depth;
+use egraph_core::model::graph::{Graph, Node};
 
 use crate::bank;
 use crate::content::{Content, State, Text};
@@ -42,8 +43,8 @@ impl Resolver {
     }
 
     /// The digest the file node of each of `uris` names: one pass over the graph, none when no node asks.
-    fn resolve_digests(lookup: &Lookup, uris: &HashSet<&str>) -> HashMap<String, String> {
-        let nodes = lookup.graph().nodes.as_slice();
+    fn resolve_digests(graph: &Graph, uris: &HashSet<&str>) -> HashMap<String, String> {
+        let nodes = graph.nodes.as_slice();
         let scanned = if uris.is_empty() { &nodes[..0] } else { nodes };
         scanned
             .iter()
@@ -100,12 +101,22 @@ impl Resolver {
     /// # Errors
     /// A node the graph does not hold.
     pub fn resolve(&self, lookup: &Lookup, nodes: &[&str], depth: Depth) -> Result<Resolved, Error> {
-        let located = nodes
+        let reached = nodes
             .iter()
             .map(|node| lookup.reach(node, depth))
             .collect::<Result<Vec<_>, _>>()?
             .into_iter()
             .flatten()
+            .collect::<Vec<_>>();
+        Ok(self.resolve_nodes(lookup.graph(), &reached))
+    }
+
+    /// [`Self::resolve`] for nodes already in hand, of a graph that need not be validated: `nodes` may be a slice of
+    /// `graph`, whose file nodes are still where a node without a digest of its own finds the one it is checked by.
+    #[must_use]
+    pub fn resolve_nodes(&self, graph: &Graph, nodes: &[&Node]) -> Resolved {
+        let located = nodes
+            .iter()
             .filter_map(|node| Some((node.id.as_str(), Locator::of(node.source.as_ref()?)?)))
             .collect::<BTreeMap<_, _>>();
         let wanted = located
@@ -113,7 +124,7 @@ impl Resolver {
             .filter(|locator| locator.hash.is_none())
             .map(|locator| locator.uri.as_str())
             .collect::<HashSet<_>>();
-        let digests = Self::resolve_digests(lookup, &wanted);
+        let digests = Self::resolve_digests(graph, &wanted);
         let files = located.into_iter().fold(
             BTreeMap::<String, Vec<(&str, Locator)>>::new(),
             |mut files, (id, mut locator)| {
@@ -122,9 +133,22 @@ impl Resolver {
                 files
             },
         );
-        Ok(files
+        files
             .into_iter()
             .flat_map(|(uri, nodes)| self.resolve_file(&uri, nodes).collect::<Vec<_>>())
-            .collect())
+            .collect()
+    }
+
+    /// What each of `uris` answers whole, each file read once and checked against the digest the graph's file node
+    /// names (none named, none checked). Keyed by uri: what a consumer that slices the text itself is handed.
+    #[must_use]
+    pub fn resolve_files(&self, graph: &Graph, uris: &[&str]) -> BTreeMap<String, Content> {
+        let digests = Self::resolve_digests(graph, &uris.iter().copied().collect());
+        uris.iter()
+            .flat_map(|&uri| {
+                let whole = Locator::whole(uri, digests.get(uri).cloned());
+                self.resolve_file(uri, vec![(uri, whole)]).collect::<Vec<_>>()
+            })
+            .collect()
     }
 }

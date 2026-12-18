@@ -1,4 +1,4 @@
-//! The job store: `<dir>/jobs/<id>/{spec.json, state.json, pid, result.json}`, plain files, so any process of any
+//! The job store: `<dir>/jobs/<id>/{spec.json, state.json, pid, result.json | content.json}`, plain files, so any process of any
 //! language can poll a job another process runs.
 
 use std::fs;
@@ -10,8 +10,13 @@ use std::time::{Duration, Instant};
 use egraph_core::model::annotation::Document;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
+use serde_json::Value;
 
 use crate::state::{JobId, Spec, State, Status};
+
+/// What an annotator job leaves, and what a content job leaves.
+const RESULT: &str = "result.json";
+const CONTENT: &str = "content.json";
 
 /// How long `cancel` waits for a worker to end by itself before it kills it.
 const GRACE: Duration = Duration::from_secs(5);
@@ -92,15 +97,30 @@ impl Store {
             .map_err(|e| Error::Io(path.to_owned(), e))
     }
 
-    /// Accept a job. The same id again is the same job: nothing is rewritten and the flag says it already existed.
+    /// Accept a job. The same id again is the same job: nothing is rewritten and the flag says it already existed,
+    /// unless it ended `cancelled` or `failed`: asking again is asking to run it again, so it starts over, queued, and
+    /// the flag says it is new. A job that is `done` is never run twice.
     ///
     /// # Errors
     /// A directory or file that cannot be written.
     pub fn submit(&self, spec: &Spec) -> Result<(Status, bool), Error> {
-        let id = JobId::of(&spec.manifest, &spec.digest);
+        let id = JobId::for_spec(spec);
         let dir = self.at(&id);
         if dir.join("state.json").exists() {
-            return Ok((self.status(&id)?, false));
+            let status = self.status(&id)?;
+            if !matches!(status.state, State::Cancelled | State::Failed) {
+                return Ok((status, false));
+            }
+            ["pid", RESULT, CONTENT].iter().try_for_each(|name| {
+                let path = dir.join(name);
+                match fs::remove_file(&path) {
+                    Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(Error::Io(path, e)),
+                    _ => Ok(()),
+                }
+            })?;
+            let queued = Status::queued(id, &status.namespace);
+            self.write(&queued)?;
+            return Ok((queued, true));
         }
         fs::create_dir_all(&dir).map_err(|e| Error::Io(dir.clone(), e))?;
         Self::put(&dir.join("spec.json"), spec)?;
@@ -171,7 +191,23 @@ impl Store {
     /// # Errors
     /// A file that cannot be written.
     pub fn keep(&self, id: &JobId, document: &Document) -> Result<(), Error> {
-        Self::put(&self.at(id).join("result.json"), document)
+        Self::put(&self.at(id).join(RESULT), document)
+    }
+
+    /// Keep what a content job read: the answer `/content` gives, as it gives it.
+    ///
+    /// # Errors
+    /// A file that cannot be written.
+    pub fn keep_content(&self, id: &JobId, content: &Value) -> Result<(), Error> {
+        Self::put(&self.at(id).join(CONTENT), content)
+    }
+
+    fn ended<T: DeserializeOwned>(&self, id: &JobId, file: &str) -> Result<T, Error> {
+        let status = self.status(id)?;
+        match status.state {
+            State::Done | State::Failed if self.at(id).join(file).exists() => Self::read(&self.at(id).join(file)),
+            state => Err(Error::NotReady { id: id.clone(), state }),
+        }
     }
 
     /// The `annotation/0.1` document of a finished job: what `egraph annotate` merges.
@@ -179,13 +215,15 @@ impl Store {
     /// # Errors
     /// An id that names no job, a job that has not ended, or a result that cannot be read.
     pub fn result(&self, id: &JobId) -> Result<Document, Error> {
-        let status = self.status(id)?;
-        match status.state {
-            State::Done | State::Failed if self.at(id).join("result.json").exists() => {
-                Self::read(&self.at(id).join("result.json"))
-            }
-            state => Err(Error::NotReady { id: id.clone(), state }),
-        }
+        self.ended(id, RESULT)
+    }
+
+    /// What a finished content job read.
+    ///
+    /// # Errors
+    /// As [`Store::result`].
+    pub fn content(&self, id: &JobId) -> Result<Value, Error> {
+        self.ended(id, CONTENT)
     }
 
     /// Cancel a job: its worker is asked to stop and given a few seconds to be gone, then killed; the state ends

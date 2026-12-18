@@ -4,7 +4,8 @@ from enum import StrEnum
 
 import msgspec
 
-from egraph_sdk.models.graph import Layers
+from egraph_sdk.models.graph import Edge, Layers, Node
+from egraph_sdk.models.job import JobStatus
 
 
 class Depth(StrEnum):
@@ -19,6 +20,29 @@ class Staleness(StrEnum):
 
     STALE = "stale"
     MISSING = "missing"
+
+
+class Load(msgspec.Struct, frozen=True):
+    """What a node, or its subtree, weighs before anything runs: nodes, nodes per level, bytes of source."""
+
+    nodes: int
+    levels: tuple[int, ...]
+    bytes: int
+
+
+class Cut(msgspec.Struct, frozen=True):
+    """The structure of a slice: its nodes (the node first) and the edges between them."""
+
+    node: str
+    nodes: tuple[Node, ...]
+    edges: tuple[Edge, ...]
+
+
+class Submitted(msgspec.Struct, frozen=True):
+    """An async ask accepted (202): the job's id and where it stands."""
+
+    job: str
+    status: JobStatus
 
 
 class Slice(msgspec.Struct, frozen=True):

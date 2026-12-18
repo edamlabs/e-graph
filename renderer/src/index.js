@@ -6,6 +6,7 @@ import { el, fmt } from './interaction/dom.js';
 import { annotationKeysOf, compileFilter, labelsOf, particleMask, severitiesOf } from './interaction/filter.js';
 import { createFinder } from './interaction/finder.js';
 import { createLazy } from './interaction/lazy.js';
+import { createWork } from './interaction/work.js';
 import { createLabels } from './interaction/labels.js';
 import { advance, createMotion } from './interaction/motion.js';
 import { createPanel } from './interaction/panel.js';
@@ -48,6 +49,9 @@ const themeSpec = (projection, option) => (typeof option === 'string' ? { name: 
  * The root's `data-egraph-lazy` reads `loading`, `ready` or `failed` while the door is asked.
  * A selected node that carries a `source` also asks the door's `/content` for its text, once, and the panel shows it in a
  * `<pre>` block cut at `config.content.maxChars`; `data-egraph-content` reads `loading`, `ready` or `failed`.
+ * With a door that offers annotators (`/annotators`), a selected node's panel lists them, each with "run on subtree": the
+ * door sizes the subtree, runs it as a job, the panel follows its progress (and cancels it) and, once done, draws what it
+ * left as it draws the lazy layers. The root's `data-egraph-job` reads `running`, `done`, `failed` or `cancelled`.
  * Returns `{ setProjection, select, clearSelection, setFilter, on, resetCamera, dispose }`; `on('select', fn)` hands `{ type, index }` or null.
  * `setFilter({ labels, severities, query, annotation: { namespace, key, value }, mode })` dims (`mode: 'dim'`, default) or hides (`'hide'`) what fails the filter, at draw time only.
  * Honours `prefers-reduced-motion` live: no growth animation and no idle rotation while it is on.
@@ -106,6 +110,7 @@ export const createRenderer = (host, projection, options = {}) => {
     );
 
   const teardown = () => {
+    live?.work?.stop();
     live?.scene.dispose();
     live = null;
     compiled = null;
@@ -159,6 +164,17 @@ export const createRenderer = (host, projection, options = {}) => {
     );
   };
 
+  /** A job moved: the root says how it stands, the panel redraws its work, and a finished one brings its layers to the filter and the panel. */
+  const watch = (at, entry) => {
+    if (live !== at) return;
+    root.dataset.egraphJob = entry.state;
+    if (entry.state !== 'done') return at.panel.refresh();
+    finder = makeFinder(at.projection);
+    finder.sync(filter);
+    applyFilter();
+    at.panel.show(state.sel);
+  };
+
   /** Wait for the door's text of the selected node, then redraw the panel with it: `data-egraph-content` reads `loading`, `ready` or `failed`. */
   const askText = (asking) => {
     const at = live;
@@ -210,8 +226,9 @@ export const createRenderer = (host, projection, options = {}) => {
         onPick: (index) => select({ type: 'container', index }),
       });
     finder = makeFinder(next);
-    const panel = createPanel({ root: body, projection: next, unitNames, t, theme, consistent, limit: config.content.maxChars, onSelect: select, onFold: (index) => emit('expand', { index, id: next.containers[index].id, open: next.containers[index].collapsed }) });
     const lazy = options.door ? createLazy({ door: options.door, projection: next }) : null;
+    const work = lazy ? createWork({ door: options.door, land: lazy.land }) : null;
+    const panel = createPanel({ root: body, projection: next, unitNames, t, theme, consistent, limit: config.content.maxChars, work, onSelect: select, onFold: (index) => emit('expand', { index, id: next.containers[index].id, open: next.containers[index].collapsed }) });
     if (!hasWebgl2()) {
       stage.prepend(el('p', { class: 'egraph-fallback', text: t('noWebgl') }));
       panel.show(null);
@@ -223,10 +240,13 @@ export const createRenderer = (host, projection, options = {}) => {
       layer: labelLayer, projection: next, layoutResult, scene, t, theme, config,
       onSelect: (index) => (state.sel?.type === 'container' && state.sel.index === index ? select(null) : select({ type: 'container', index })),
     });
-    live = { projection: next, names, unitNames, layoutResult, built, scene, orbit, labels, panel, lazy, matches: null };
+    live = { projection: next, names, unitNames, layoutResult, built, scene, orbit, labels, panel, lazy, work, matches: null };
     panel.show(null);
     applyFilter();
     resize();
+    const at = live;
+    work?.on((ns, id, entry) => watch(at, entry));
+    work?.offer().then(() => live === at && panel.show(state.sel));
     if (lazy && options.under?.length) ask(Promise.all(options.under.map((id) => lazy.load(id, 'subtree'))));
   };
 

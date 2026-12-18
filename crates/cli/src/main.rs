@@ -111,6 +111,12 @@ enum Command {
         /// The directory the nodes' files are read from for `/content`; without it that door answers `no-root`.
         #[arg(long)]
         root: Option<PathBuf>,
+        /// An `annotators.toml`: `/annotate` runs its annotators, and its `[tuning]` sizes what the door runs inline.
+        #[arg(long)]
+        annotators: Option<PathBuf>,
+        /// Where async asks keep their jobs (`<dir>/jobs`); without it they answer `no-jobs`.
+        #[arg(long)]
+        jobs: Option<PathBuf>,
     },
     /// Submit, poll, fetch and cancel annotator jobs.
     #[command(subcommand)]
@@ -202,7 +208,12 @@ fn scan(job: &Scan<'_>) -> Result<(), Failure> {
     };
     let mut emit = match registry {
         None => egraph_engine::run(&code, job.root),
-        Some(registry) => egraph_engine::run_with(&code, job.root, registry),
+        Some(registry) => egraph_engine::run_tuned(
+            &code,
+            job.root,
+            registry,
+            loaded.as_ref().map_or_else(Default::default, |l| l.tuning),
+        ),
     }
     .map_err(|e| Failure("io", format!("{}: {}", e.path.display(), e.source)))?;
     clock.lap(job.timing, "scan");
@@ -214,9 +225,68 @@ fn scan(job: &Scan<'_>) -> Result<(), Failure> {
     write(&emit.graph, &graph)?;
     write(&emit.view, &job.out.join("view.json"))?;
     clock.lap(job.timing, "write");
-    loaded
+    loaded.iter().try_for_each(|l| {
+        let root = fs::canonicalize(job.root).map_err(|e| Failure("io", format!("{}: {e}", job.root.display())))?;
+        let aim = egraph_jobs::state::Aim {
+            root: Some(root),
+            ..egraph_jobs::state::Aim::default()
+        };
+        jobs::submit(job.jobs.unwrap_or(job.out), &graph, l, &aim).map(drop)
+    })
+}
+
+/// What a door was asked: the graph and its view, the documents merged into it, and what it may run on demand.
+struct Serve<'a> {
+    graph: &'a Path,
+    view: &'a Path,
+    docs: &'a [PathBuf],
+    address: SocketAddr,
+    root: Option<&'a Path>,
+    annotators: Option<&'a Path>,
+    jobs: Option<PathBuf>,
+}
+
+fn serve(door: &Serve<'_>) -> Result<(), Failure> {
+    let core = |e: egraph_core::error::Error| Failure(e.code.as_str(), e.message);
+    let mut clock = Clock(Instant::now());
+    let graph = read::<Graph>(door.graph, &mut clock, false)?;
+    let view = read::<View>(door.view, &mut clock, false)?;
+    let docs = door
+        .docs
         .iter()
-        .try_for_each(|l| jobs::submit(job.jobs.unwrap_or(job.out), &graph, l).map(drop))
+        .map(|path| read::<Document>(path, &mut clock, false))
+        .collect::<Result<Vec<_>, _>>()?;
+    let graph = egraph_core::merge(graph, &docs).map_err(core)?;
+    let projection = egraph_core::project(&graph, &view, &Cut::default()).map_err(core)?;
+    let mut bytes = serde_json::to_vec_pretty(&projection).map_err(|e| Failure("serialize", e.to_string()))?;
+    bytes.push(b'\n');
+    let lookup = Lookup::build(graph, &view).map_err(core)?;
+    let resolver = door
+        .root
+        .map(|root| {
+            FilePort::rooted(root)
+                .map(|port| Resolver::new().with(egraph_content::bank::FILE, port))
+                .map_err(|e| Failure("io", format!("{}: {e}", root.display())))
+        })
+        .transpose()?;
+    let loaded = door
+        .annotators
+        .map(|path| Config::load(path).map(|config| config.registry()))
+        .transpose()
+        .map_err(|e| Failure("annotators", e.to_string()))?;
+    let root = door
+        .root
+        .map(|root| fs::canonicalize(root).map_err(|e| Failure("io", format!("{}: {e}", root.display()))))
+        .transpose()?;
+    let work = serve::Work::open(
+        loaded,
+        door.jobs.clone(),
+        root,
+        lookup.graph(),
+        door.graph,
+        !docs.is_empty(),
+    )?;
+    serve::run(lookup, bytes, resolver, work, door.address)
 }
 
 fn run(command: Command) -> Result<(), Failure> {
@@ -267,27 +337,17 @@ fn run(command: Command) -> Result<(), Failure> {
             host,
             port,
             root,
-        } => {
-            let graph = read::<Graph>(&graph, &mut clock, false)?;
-            let view = read::<View>(&view, &mut clock, false)?;
-            let docs = docs
-                .iter()
-                .map(|path| read::<Document>(path, &mut clock, false))
-                .collect::<Result<Vec<_>, _>>()?;
-            let graph = egraph_core::merge(graph, &docs).map_err(core)?;
-            let projection = egraph_core::project(&graph, &view, &Cut::default()).map_err(core)?;
-            let mut bytes = serde_json::to_vec_pretty(&projection).map_err(|e| Failure("serialize", e.to_string()))?;
-            bytes.push(b'\n');
-            let lookup = Lookup::build(graph, &view).map_err(core)?;
-            let resolver = root
-                .map(|root| {
-                    FilePort::rooted(&root)
-                        .map(|port| Resolver::new().with(egraph_content::bank::FILE, port))
-                        .map_err(|e| Failure("io", format!("{}: {e}", root.display())))
-                })
-                .transpose()?;
-            serve::run(lookup, bytes, resolver, SocketAddr::new(host, port))
-        }
+            annotators,
+            jobs,
+        } => serve(&Serve {
+            graph: &graph,
+            view: &view,
+            docs: &docs,
+            address: SocketAddr::new(host, port),
+            root: root.as_deref(),
+            annotators: annotators.as_deref(),
+            jobs,
+        }),
         Command::Project {
             graph,
             view,

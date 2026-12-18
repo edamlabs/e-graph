@@ -303,3 +303,106 @@ fn cancel_ends_the_job_cancelled_and_nothing_stays_alive() {
     assert!(!running_with("59.5"), "the probe is gone");
     assert_eq!(state(&dir, &id)["state"], json!("cancelled"));
 }
+
+fn submit(sandbox: &Sandbox, file: &str, extra: &[&str]) -> Vec<String> {
+    let (graph, dir) = (sandbox.arg("out/graph.json"), sandbox.arg("out"));
+    let mut args = vec!["jobs", "submit", "--graph", &graph, "--annotators", file, "--dir", &dir];
+    args.extend(extra);
+    job_ids(&ok(&egraph(&args, None)))
+}
+
+fn result(sandbox: &Sandbox, id: &str) -> Value {
+    let dir = sandbox.arg("out");
+    assert_eq!(until_ended(&dir, id)["state"], json!("done"));
+    serde_json::from_str(&ok(&egraph(&["jobs", "result", id, "--dir", &dir], None))).unwrap()
+}
+
+/// The id of the node that is the whole of the file named `name`.
+fn file_node(graph: &Value, name: &str) -> String {
+    graph["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|n| {
+            let source = &n["source"];
+            source["uri"].as_str().is_some_and(|uri| uri.ends_with(name)) && source.get("range").is_none()
+        })
+        .map(|n| n["id"].as_str().unwrap().to_owned())
+        .unwrap()
+}
+
+/// The node `top` and the nodes whose parent it is, as the graph lists them.
+fn under<'g>(graph: &'g Value, top: &str) -> Vec<&'g Value> {
+    graph["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|n| n["id"] == json!(top) || n["parent"] == json!(top))
+        .collect()
+}
+
+#[test]
+fn a_job_over_a_subtree_gets_exact_content_and_writes_only_its_nodes() {
+    let sandbox = Sandbox::new("slice");
+    let file = sandbox.annotators("a.toml", &[("text.py", &[], None)]);
+    ok(&sandbox.scan("out", None, None));
+    let graph = sandbox.graph("out");
+    let (b, root) = (file_node(&graph, "b.py"), sandbox.arg("tree"));
+    let slice = ["--node", &b, "--depth", "subtree", "--root", &root];
+    let ids = submit(&sandbox, &file, &slice);
+    assert_eq!(submit(&sandbox, &file, &slice), ids, "the same slice is one job");
+    assert_ne!(
+        submit(&sandbox, &file, &["--root", &root]),
+        ids,
+        "the whole graph is another"
+    );
+    let document = result(&sandbox, &ids[0]);
+    let nodes = document["nodes"].as_object().unwrap();
+    let below = under(&graph, &b);
+    assert!(below.len() > 1);
+    let mut wanted: Vec<&str> = below.iter().map(|n| n["id"].as_str().unwrap()).collect();
+    wanted.sort_unstable();
+    assert_eq!(nodes.keys().map(String::as_str).collect::<Vec<_>>(), wanted);
+    below
+        .iter()
+        .filter(|n| n["source"].get("range").is_some())
+        .for_each(|n| {
+            let range = &n["source"]["range"];
+            let size = range["end"].as_u64().unwrap() - range["start"].as_u64().unwrap();
+            assert_eq!(nodes[n["id"].as_str().unwrap()]["bytes"], json!(size), "{n}");
+        });
+}
+
+#[test]
+fn a_file_edited_after_the_scan_gives_no_content_and_a_record() {
+    let sandbox = Sandbox::new("stale");
+    let file = sandbox.annotators("a.toml", &[("text.py", &[], None)]);
+    ok(&sandbox.scan("out", None, None));
+    let graph = sandbox.graph("out");
+    fs::write(sandbox.path("tree/pkg/b.py"), "# edited\ndef two():\n    return 2\n").unwrap();
+    let ids = submit(&sandbox, &file, &["--root", &sandbox.arg("tree")]);
+    let document = result(&sandbox, &ids[0]);
+    let nodes = document["nodes"].as_object().unwrap();
+    assert!(nodes.contains_key(&file_node(&graph, "a.py")));
+    assert!(
+        under(&graph, &file_node(&graph, "b.py"))
+            .iter()
+            .all(|n| !nodes.contains_key(n["id"].as_str().unwrap()))
+    );
+    let record = &document["errors"][0];
+    assert_eq!(
+        (record["kind"].as_str(), record["target"].as_str()),
+        (Some("refused"), Some("source:pkg/b.py"))
+    );
+    assert!(record["message"].as_str().unwrap().contains("stale"));
+}
+
+#[test]
+fn a_scan_hands_its_root_to_the_jobs_it_submits() {
+    let sandbox = Sandbox::new("scanroot");
+    let file = sandbox.annotators("a.toml", &[("text.py", &[], None)]);
+    let ids = job_ids(&ok(&sandbox.scan("out", Some(&file), None)));
+    let document = result(&sandbox, &ids[0]);
+    assert!(document["errors"].as_array().is_none_or(Vec::is_empty), "{document}");
+    assert!(!document["nodes"].as_object().unwrap().is_empty());
+}

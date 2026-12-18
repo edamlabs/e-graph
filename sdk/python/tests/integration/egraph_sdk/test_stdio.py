@@ -68,3 +68,20 @@ async def test_scan_sdk_annotator_asking_for_content_reads_each_node_text(
     }
     assert sizes == spans
     assert "annotationErrors" not in graph
+
+
+async def test_scan_sdk_cascade_annotator_says_each_nodes_subtree_size(
+    scan: Callable[..., Path], annotators: Callable[..., Path]
+) -> None:
+    graph = graph_of(scan("cascade", annotators(("sdk_variants.py", "cascade"))))
+    children: dict[str, list[str]] = {}
+    for node in graph["nodes"]:
+        children.setdefault(node.get("parent", ""), []).append(node["id"])
+
+    def weight(id_: str) -> int:
+        return 1 + sum(weight(child) for child in children.get(id_, []))
+
+    sizes = {id_: layers["acme.cascade"]["size"] for id_, layers in graph["annotations"]["nodes"].items()}
+    assert sizes == {node["id"]: weight(node["id"]) for node in graph["nodes"]}
+    assert max(sizes.values()) > 2, "the scan must have a real hierarchy"
+    assert "annotationErrors" not in graph
