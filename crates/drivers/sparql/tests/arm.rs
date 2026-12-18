@@ -9,8 +9,21 @@ use std::process::Command;
 use serde_json::Value;
 
 fn arm(algorithm: &str, out: &Path) {
+    arm_in("flat", algorithm, out);
+}
+
+fn arm_in(mode: &str, algorithm: &str, out: &Path) {
     let status = Command::new(env!("CARGO_BIN_EXE_egraph-sparql-arm"))
-        .args(["--engine", "oxigraph", "--algorithm", algorithm, "--threads", "1"])
+        .args([
+            "--engine",
+            "oxigraph",
+            "--algorithm",
+            algorithm,
+            "--threads",
+            "1",
+            "--mode",
+            mode,
+        ])
         .arg("--dataset")
         .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/resources/tiny"))
         .arg("--out")
@@ -40,6 +53,17 @@ fn arm_bfs_writes_result_and_sorted_output() {
     assert_eq!(
         fs::read_to_string(dir.join("output.tsv")).unwrap(),
         "1\t0\n2\t1\n3\t1\n4\t2\n5\t3\n6\t9223372036854775807\n7\t9223372036854775807\n"
+    );
+}
+
+#[test]
+fn arm_typed_walks_the_same_depths_as_flat() {
+    let (flat, typed) = (out("arm-bfs-flat"), out("arm-bfs-typed"));
+    arm_in("flat", "bfs", &flat);
+    arm_in("typed", "bfs", &typed);
+    assert_eq!(
+        fs::read_to_string(typed.join("output.tsv")).unwrap(),
+        fs::read_to_string(flat.join("output.tsv")).unwrap()
     );
 }
 

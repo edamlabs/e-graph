@@ -2,6 +2,9 @@
 //!
 //! Where Cypher and GQL differ the text carries a marker, `{each}` or `{create}`, that the dialect fills.
 
+use egraph_core::naming::Ident;
+
+use crate::bank::typed::{Slot, bind};
 use crate::model::Dialect;
 
 /// One Neo4j statement, by what it does.
@@ -10,6 +13,14 @@ pub enum Neo4jStatement {
     Version,
     GdsVersion,
     Constraint,
+    ConstraintTyped,
+    ClearAllEdges,
+    ClearAllNodes,
+    LoadNodesTyped,
+    LoadEdgesTyped,
+    ProjectAll,
+    BfsTyped,
+    SsspTyped,
     ClearEdges,
     ClearNodes,
     LoadNodes,
@@ -43,6 +54,33 @@ impl Neo4jStatement {
             }
             Self::GdsVersion => "RETURN gds.version() AS version",
             Self::Constraint => "CREATE CONSTRAINT node_id IF NOT EXISTS FOR (n:Node) REQUIRE n.id IS UNIQUE",
+            Self::ConstraintTyped => "CREATE CONSTRAINT IF NOT EXISTS FOR (n:{label}) REQUIRE n.id IS UNIQUE",
+            Self::ClearAllEdges => "MATCH ()-[e]->() CALL (e) { DELETE e } IN TRANSACTIONS OF 50000 ROWS",
+            Self::ClearAllNodes => "MATCH (n) CALL (n) { DELETE n } IN TRANSACTIONS OF 50000 ROWS",
+            Self::LoadNodesTyped => {
+                "{each} {create} (:{label} {id: r.id, label: r.label, name: r.name, parent: r.parent, \
+                 metrics: r.metrics, props: r.props, source: r.source, traits: r.traits})"
+            }
+            Self::LoadEdgesTyped => {
+                "{each} MATCH (a:{from} {id: r.from}), (b:{to} {id: r.to}) \
+                 {create} (a)-[:{type} {label: r.label, weight: r.weight, props: r.props}]->(b)"
+            }
+            // ### Every label and every type, weights kept: the engine's own '*' projection.
+            Self::ProjectAll => {
+                "CALL gds.graph.project($graph, '*', {ALL: {type: '*', orientation: $orientation, \
+                 properties: ['weight']}}) YIELD nodeCount RETURN nodeCount"
+            }
+            Self::BfsTyped => {
+                "MATCH (s {id: $source}) \
+                 CALL gds.allShortestPaths.dijkstra.stream($graph, {sourceNode: s, concurrency: $threads}) \
+                 YIELD targetNode, totalCost RETURN gds.util.asNode(targetNode).id AS id, toInteger(totalCost) AS value"
+            }
+            Self::SsspTyped => {
+                "MATCH (s {id: $source}) \
+                 CALL gds.allShortestPaths.dijkstra.stream($graph, \
+                 {sourceNode: s, relationshipWeightProperty: 'weight', concurrency: $threads}) \
+                 YIELD targetNode, totalCost RETURN gds.util.asNode(targetNode).id AS id, totalCost AS value"
+            }
             // ### Edges first: a batch of hub nodes under DETACH DELETE drags millions of edges into one transaction.
             Self::ClearEdges => "MATCH ()-[e:EDGE]->() CALL (e) { DELETE e } IN TRANSACTIONS OF 50000 ROWS",
             Self::ClearNodes => "MATCH (n:Node) CALL (n) { DELETE n } IN TRANSACTIONS OF 50000 ROWS",
@@ -124,5 +162,11 @@ impl Neo4jStatement {
             "{prefix}{}",
             self.body().replace("{each}", each).replace("{create}", create)
         )
+    }
+
+    /// The statement as the dialect writes it, its slots bound to the identifiers of a mapping.
+    #[must_use]
+    pub fn bound(self, dialect: Dialect, slots: &[(Slot, &Ident)]) -> String {
+        bind(&self.text(dialect), slots)
     }
 }

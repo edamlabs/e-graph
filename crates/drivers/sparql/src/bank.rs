@@ -62,6 +62,9 @@ impl Term {
     }
 }
 
+/// The IRI base of the types a typed graph is written with: a class per node label, a predicate per edge type.
+pub const TYPE_BASE: &str = "https://github.com/edamlabs/e-graph/ns/type/";
+
 /// The named graph the Graph Store protocol writes into.
 pub const DATA_GRAPH: &str = "https://github.com/edamlabs/e-graph/ns/data";
 
@@ -110,6 +113,8 @@ pub enum Statement {
     Reach,
     /// How many triples the store holds.
     Count,
+    /// The ids joined by the predicate in `{kind}` between instances of the classes in `{from}` and `{to}`: IRIs.
+    Linked,
 }
 
 impl Statement {
@@ -140,6 +145,10 @@ impl Statement {
             }
             Self::Reach => "SELECT DISTINCT ?id WHERE { {slot} eg:link* ?o . ?o eg:id ?id }",
             Self::Count => "SELECT (COUNT(*) AS ?count) WHERE { ?s ?p ?o }",
+            Self::Linked => {
+                "SELECT DISTINCT ?from ?to WHERE { ?f a <{from}> ; eg:id ?from . ?f <{kind}> ?t . \
+                 ?t a <{to}> ; eg:id ?to }"
+            }
         }
     }
 
@@ -147,6 +156,16 @@ impl Statement {
     #[must_use]
     pub fn render(self, slot: &str) -> String {
         format!("PREFIX eg: <{NS}>\n{}", self.text().replace(SLOT, slot))
+    }
+
+    /// [`Statement::Linked`] ready to send, its three IRIs bound; they come from a mapping, never from raw text.
+    #[must_use]
+    pub fn linked(from: &str, kind: &str, to: &str) -> String {
+        Self::Linked
+            .render("")
+            .replace("{from}", from)
+            .replace("{kind}", kind)
+            .replace("{to}", to)
     }
 }
 

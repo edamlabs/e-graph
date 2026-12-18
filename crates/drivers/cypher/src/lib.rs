@@ -8,6 +8,7 @@ pub mod error;
 pub mod flat;
 pub mod graphalytics;
 pub mod ladybug;
+pub mod mapping;
 pub mod memgraph;
 pub mod memory;
 pub mod model;

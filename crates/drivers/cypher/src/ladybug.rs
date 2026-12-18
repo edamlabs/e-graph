@@ -2,6 +2,7 @@
 //!
 //! The calls block the thread they run on: the engine lives in the process.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::fs;
 use std::path::PathBuf;
@@ -9,19 +10,23 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use egraph_core::model::graph::Graph;
+use egraph_core::naming::{Ident, Mode};
 use lbug::{Connection, Database, SystemConfig, Value as Cell};
 
 use crate::bank::ladybug::LadybugStatement;
 use crate::bank::row::param;
 use crate::bank::server;
+use crate::bank::typed::{Slot, TypedStatement};
 use crate::bolt;
 use crate::error::{Error, Result};
 use crate::flat::{self, EdgeRow, NodeRow};
+use crate::mapping::Mapping;
 use crate::model::{Algorithm, Engine, Output, Params, Run, Value};
 
 /// The Ladybug provider.
 pub struct LadybugDriver {
     db: Database,
+    mapping: Mapping,
     version: String,
 }
 
@@ -69,17 +74,54 @@ fn needs_serial(values: &[Option<&str>]) -> bool {
     values.iter().flatten().any(|text| text.contains(['\n', '\r']))
 }
 
+/// The CSV of node rows, and whether a quoted line break needs the serial reader.
+fn node_csv(rows: &[NodeRow]) -> (String, bool) {
+    rows.iter().fold((String::new(), false), |(mut lines, serial), row| {
+        let cells = [
+            Some(row.id.as_str()),
+            Some(&row.label),
+            Some(&row.name),
+            row.parent.as_deref(),
+            Some(&row.metrics),
+            row.props.as_deref(),
+            row.source.as_deref(),
+            Some(&row.traits),
+        ];
+        lines += &cells.map(field).join(",");
+        lines.push('\n');
+        (lines, serial || needs_serial(&cells))
+    })
+}
+
+/// The CSV of edge rows: the ends first, as a relationship table takes them.
+fn edge_csv(rows: &[EdgeRow]) -> Result<(String, bool)> {
+    let mut lines = String::new();
+    let mut serial = false;
+    for row in rows {
+        let cells = [
+            Some(row.from.as_str()),
+            Some(&row.to),
+            Some(&row.label),
+            row.props.as_deref(),
+        ];
+        serial |= needs_serial(&cells);
+        let [from, to, label, props] = cells.map(field);
+        writeln!(lines, "{from},{to},{label},{},{props}", row.weight).map_err(|e| Error::Shape(e.to_string()))?;
+    }
+    Ok((lines, serial))
+}
+
 impl LadybugDriver {
     /// An empty in-memory database.
     ///
     /// # Errors
     /// The engine cannot start, or is another version than the statements were measured against.
-    pub fn open(threads: usize) -> Result<Self> {
+    pub fn open(threads: usize, mapping: Mapping) -> Result<Self> {
         let config = SystemConfig::default().max_num_threads(u64::try_from(threads.max(1)).unwrap_or(1));
         let db = Database::in_memory(config)?;
         let version = Self::first_text(&Connection::new(&db)?, &LadybugStatement::Version.text("", 0, false))?;
         bolt::pinned(Engine::Ladybug, &version, server::ladybug::PINNED)?;
-        Ok(Self { db, version })
+        Ok(Self { db, mapping, version })
     }
 
     /// The engine's version.
@@ -109,55 +151,75 @@ impl LadybugDriver {
         std::env::temp_dir().join(format!("egraph-ladybug-{}-{load}-{name}.csv", std::process::id()))
     }
 
-    fn copy(conn: &Connection<'_>, statement: LadybugStatement, lines: &str, serial: bool) -> Result<()> {
-        let path = Self::csv_path(&format!("{statement:?}"));
+    /// Writes `lines` to a file and runs the `COPY` the statement makes of its path.
+    fn copy(conn: &Connection<'_>, name: &str, lines: &str, statement: impl FnOnce(&str) -> String) -> Result<()> {
+        let path = Self::csv_path(name);
         fs::write(&path, lines)?;
-        let copied = conn.query(&statement.text(&path.to_string_lossy(), 0, serial));
+        let copied = conn.query(&statement(&path.to_string_lossy()));
         fs::remove_file(&path)?;
         copied.map(drop).map_err(Error::from)
     }
 
-    /// Creates the tables and bulk-copies the graph into them: nodes then edges, one CSV each.
+    /// Creates the tables and bulk-copies the graph into them: nodes then edges, one CSV each. Typed, a node table per
+    /// label and a relationship table group per type, one table per pair of end labels, each `COPY`ed from its own CSV.
     ///
     /// # Errors
-    /// The tables exist, a file cannot be written, or the engine refuses a statement.
+    /// The tables exist, a file cannot be written, the mapping cannot name the graph's labels, or the engine refuses a
+    /// statement.
     pub fn load(&self, graph: &Graph) -> Result<()> {
+        match self.mapping.mode {
+            Mode::Flat => self.load_flat(graph),
+            Mode::Typed => self.load_typed(graph),
+        }
+    }
+
+    fn load_flat(&self, graph: &Graph) -> Result<()> {
         let (nodes, edges) = flat::rows(graph)?;
         let conn = Connection::new(&self.db)?;
         conn.query(&LadybugStatement::NodeTable.text("", 0, false))?;
         conn.query(&LadybugStatement::EdgeTable.text("", 0, false))?;
-        let mut lines = String::new();
-        let mut serial = false;
-        for row in &nodes {
-            let cells = [
-                Some(row.id.as_str()),
-                Some(&row.label),
-                Some(&row.name),
-                row.parent.as_deref(),
-                Some(&row.metrics),
-                row.props.as_deref(),
-                row.source.as_deref(),
-                Some(&row.traits),
-            ];
-            serial |= needs_serial(&cells);
-            lines += &cells.map(field).join(",");
-            lines.push('\n');
+        let (lines, serial) = node_csv(&nodes);
+        Self::copy(&conn, "nodes", &lines, |path| {
+            LadybugStatement::CopyNodes.text(path, 0, serial)
+        })?;
+        let (lines, serial) = edge_csv(&edges)?;
+        Self::copy(&conn, "edges", &lines, |path| {
+            LadybugStatement::CopyEdges.text(path, 0, serial)
+        })
+    }
+
+    fn load_typed(&self, graph: &Graph) -> Result<()> {
+        let plan = self.mapping.plan(graph)?;
+        let conn = Connection::new(&self.db)?;
+        for group in &plan.nodes {
+            conn.query(&LadybugStatement::NodeTableTyped.bound(&[(Slot::Label, &group.label)], "", 0, false))?;
         }
-        Self::copy(&conn, LadybugStatement::CopyNodes, &lines, serial)?;
-        let mut lines = String::new();
-        let mut serial = false;
-        for row in &edges {
-            let cells = [
-                Some(row.from.as_str()),
-                Some(&row.to),
-                Some(&row.label),
-                row.props.as_deref(),
-            ];
-            serial |= needs_serial(&cells);
-            let [from, to, label, props] = cells.map(field);
-            writeln!(lines, "{from},{to},{label},{},{props}", row.weight).map_err(|e| Error::Shape(e.to_string()))?;
+        let kinds: BTreeMap<&Ident, Vec<(&Ident, &Ident)>> =
+            plan.edges.iter().fold(BTreeMap::new(), |mut kinds, group| {
+                kinds.entry(&group.kind).or_default().push((&group.from, &group.to));
+                kinds
+            });
+        for (kind, pairs) in &kinds {
+            conn.query(&LadybugStatement::group(kind, pairs))?;
         }
-        Self::copy(&conn, LadybugStatement::CopyEdges, &lines, serial)
+        for group in &plan.nodes {
+            let (lines, serial) = node_csv(&group.rows);
+            Self::copy(&conn, group.label.as_str(), &lines, |path| {
+                LadybugStatement::CopyNodesTyped.bound(&[(Slot::Label, &group.label)], path, 0, serial)
+            })?;
+        }
+        for group in &plan.edges {
+            let (lines, serial) = edge_csv(&group.rows)?;
+            let slots = [
+                (Slot::Type, &group.kind),
+                (Slot::FromBare, &group.from),
+                (Slot::ToBare, &group.to),
+            ];
+            Self::copy(&conn, group.kind.as_str(), &lines, |path| {
+                LadybugStatement::CopyEdgesTyped.bound(&slots, path, 0, serial)
+            })?;
+        }
+        Ok(())
     }
 
     /// The graph the database holds.
@@ -166,7 +228,17 @@ impl LadybugDriver {
     /// The engine refuses a statement, or a cell is not what the driver wrote.
     pub fn read(&self) -> Result<Graph> {
         let conn = Connection::new(&self.db)?;
-        let nodes = collect(conn.query(&LadybugStatement::ReadNodes.text("", 0, false))?)?
+        let (nodes, edges) = match self.mapping.mode {
+            Mode::Flat => (
+                LadybugStatement::ReadNodes.text("", 0, false),
+                LadybugStatement::ReadEdges.text("", 0, false),
+            ),
+            Mode::Typed => (
+                TypedStatement::ReadNodes.text().to_owned(),
+                TypedStatement::ReadEdges.text().to_owned(),
+            ),
+        };
+        let nodes = collect(conn.query(&nodes)?)?
             .into_iter()
             .map(|row| -> Result<NodeRow> {
                 Ok(NodeRow {
@@ -181,7 +253,7 @@ impl LadybugDriver {
                 })
             })
             .collect::<Result<_>>()?;
-        let edges = collect(conn.query(&LadybugStatement::ReadEdges.text("", 0, false))?)?
+        let edges = collect(conn.query(&edges)?)?
             .into_iter()
             .map(|row| -> Result<EdgeRow> {
                 Ok(EdgeRow {
@@ -196,14 +268,29 @@ impl LadybugDriver {
         flat::graph(nodes, edges)
     }
 
+    /// The pairs of ids joined by an edge of a type between nodes of two labels, as the document names them.
+    ///
+    /// # Errors
+    /// The mapping is flat, a label has no name, or the engine refuses the statement.
+    pub fn linked(&self, from: &str, kind: &str, to: &str) -> Result<BTreeSet<(String, String)>> {
+        let conn = Connection::new(&self.db)?;
+        collect(conn.query(&self.mapping.linked(from, kind, to)?)?)?
+            .iter()
+            .map(|row| Ok((cell_text(&row[0])?, cell_text(&row[1])?)))
+            .collect()
+    }
+
     /// Runs a traversal from the source on the store itself.
     ///
     /// # Errors
     /// The algorithm is one only the `algo` extension has, the source is missing, or the engine refuses the statement.
     pub fn run(&self, algorithm: Algorithm, params: &Params) -> Result<Run> {
-        let statement = match algorithm {
-            Algorithm::Bfs => LadybugStatement::Bfs,
-            Algorithm::Sssp => LadybugStatement::Sssp,
+        let typed = self.mapping.mode == Mode::Typed;
+        let statement = match (algorithm, typed) {
+            (Algorithm::Bfs, false) => LadybugStatement::Bfs,
+            (Algorithm::Bfs, true) => LadybugStatement::BfsTyped,
+            (Algorithm::Sssp, false) => LadybugStatement::Sssp,
+            (Algorithm::Sssp, true) => LadybugStatement::SsspTyped,
             _ => {
                 return Err(Error::Unsupported {
                     engine: Engine::Ladybug,
@@ -214,7 +301,12 @@ impl LadybugDriver {
         };
         let source = params.source.clone().ok_or(Error::Source { algorithm })?;
         let conn = Connection::new(&self.db)?;
-        let nodes = match collect(conn.query(&LadybugStatement::Count.text("", 0, false))?)?
+        let count = if typed {
+            LadybugStatement::CountTyped
+        } else {
+            LadybugStatement::Count
+        };
+        let nodes = match collect(conn.query(&count.text("", 0, false))?)?
             .first()
             .map(Vec::as_slice)
         {

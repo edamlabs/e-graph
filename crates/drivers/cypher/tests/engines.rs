@@ -1,4 +1,5 @@
-//! The engines against the fixture graph: Ladybug runs by default, the servers behind `make drivers-test`.
+//! The engines against the fixture graph, flat as the bench loads it: Ladybug runs by default, the servers behind
+//! `make drivers-test`. `typed.rs` holds the same engines loaded with real labels and types.
 
 #![allow(clippy::unwrap_used, reason = "a failed write or lookup is the test failing")]
 
@@ -6,9 +7,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use egraph_core::model::graph::Graph;
+use egraph_core::naming::Mode;
 use egraph_cypher::arm::{self, Args};
 use egraph_cypher::error::Error;
 use egraph_cypher::flat;
+use egraph_cypher::mapping::Mapping;
 use egraph_cypher::model::{Algorithm, Dialect, Engine, Output, Params, Value};
 use egraph_cypher::provider::Provider;
 use serde_json::{Value as Json, json};
@@ -63,7 +66,9 @@ fn wcc_partition() -> BTreeSet<BTreeSet<String>> {
 }
 
 async fn loaded(engine: Engine, dialect: Dialect, graph: &Graph) -> Provider {
-    let provider = Provider::open(engine, dialect, 2).await.unwrap();
+    let provider = Provider::open(engine, dialect, 2, Mapping::new(Mode::Flat))
+        .await
+        .unwrap();
     provider.load(graph).await.unwrap();
     provider
 }
@@ -120,6 +125,7 @@ async fn arm_writes(engine: Engine, algorithm: Algorithm) -> (PathBuf, Json) {
         out: out.clone(),
         threads: 2,
         dialect: Dialect::Cypher,
+        mode: Mode::Flat,
     };
     arm::run(&args).await.unwrap();
     let result = serde_json::from_str(&std::fs::read_to_string(out.join("result.json")).unwrap()).unwrap();

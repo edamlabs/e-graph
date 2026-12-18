@@ -1,0 +1,25 @@
+{
+  "schema": "graph/0.1",
+  "domain": "code",
+  "title": "Typed driver fixture",
+  "nodes": [
+    { "id": "m1", "label": "Module", "name": "core \"quoted\"", "parent": null, "metrics": { "loc": 10 } },
+    { "id": "m2", "label": "Module", "name": "util", "parent": null },
+    { "id": "a/ü.rs", "label": "File", "name": "line\nbreak.rs", "parent": "m1", "metrics": { "loc": 200.5 },
+      "source": { "uri": "core/a.rs", "range": [1, 9] }, "props": { "lang": "rust", "tags": ["a", "b"] } },
+    { "id": "b.rs", "label": "File", "name": "b.rs", "parent": "m2" },
+    { "id": "f1", "label": "Function", "name": "one", "parent": "a/ü.rs", "metrics": { "complexity": 14 } },
+    { "id": "f2", "label": "Function", "name": "", "parent": "a/ü.rs" },
+    { "id": "d1", "label": "data-class", "name": "Point", "parent": "b.rs" }
+  ],
+  "edges": [
+    { "from": "m1", "to": "m2", "label": "imports", "weight": 1.0 },
+    { "from": "m2", "to": "m1", "label": "imports", "weight": 2.5, "props": { "line": 3 } },
+    { "from": "a/ü.rs", "to": "m2", "label": "imports", "weight": 1.0 },
+    { "from": "f1", "to": "f2", "label": "calls", "weight": 2.0 },
+    { "from": "f2", "to": "f1", "label": "calls", "weight": 0.5 },
+    { "from": "f1", "to": "f2", "label": "calls", "weight": 4.0 },
+    { "from": "d1", "to": "b.rs", "label": "defined in", "weight": 1.0 },
+    { "from": "f1", "to": "d1", "label": "defined in", "weight": 1.0 }
+  ]
+}

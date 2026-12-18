@@ -4,6 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
+use egraph_core::naming::Mode;
 use serde_json::{Value, json};
 
 use crate::algo;
@@ -13,6 +14,7 @@ use crate::engine::fuseki::FusekiStore;
 use crate::engine::memory::MemoryStore;
 use crate::engine::qlever::QleverStore;
 use crate::error::{Error, Result};
+use crate::mapping::Mapping;
 use crate::rdf;
 use crate::store::Triplestore;
 
@@ -24,6 +26,8 @@ pub struct Run {
     pub algorithm: Algorithm,
     pub out: PathBuf,
     pub threads: usize,
+    /// How the graph is written: the bench measures `Flat`.
+    pub mode: Mode,
     /// Where container files and `*.cid` records live.
     pub work: PathBuf,
 }
@@ -82,7 +86,7 @@ pub fn run(run: &Run) -> Result<()> {
     let mut store = open(run.engine, &run.work)?;
 
     let project = Instant::now();
-    let triples = rdf::encode(&data.graph())?;
+    let triples = rdf::encode(&data.graph(), &Mapping::new(run.mode))?;
     let project_ms = millis(project);
     let load = Instant::now();
     store.load(triples)?;

@@ -8,11 +8,13 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use egraph_core::model::graph::Graph;
+use egraph_core::naming::Mode;
 use egraph_sparql::algo::{bfs, reach};
 use egraph_sparql::arm::open;
 use egraph_sparql::bank::{Engine, UNREACHED};
 use egraph_sparql::dataset;
 use egraph_sparql::error::Error;
+use egraph_sparql::mapping::Mapping;
 use egraph_sparql::rdf::{decode, encode};
 use egraph_sparql::store::Triplestore;
 use serde_json::json;
@@ -49,13 +51,15 @@ fn fixture() -> Graph {
 
 fn roundtrip(store: &mut dyn Triplestore) {
     let graph = fixture();
-    store.load(encode(&graph).unwrap()).unwrap();
+    store.load(encode(&graph, &Mapping::new(Mode::Flat)).unwrap()).unwrap();
     assert_eq!(decode(store).unwrap(), graph);
 }
 
 fn depths(store: &mut dyn Triplestore, name: &str) -> HashMap<String, i64> {
     let data = dataset::read(&resources(name)).unwrap();
-    store.load(encode(&data.graph()).unwrap()).unwrap();
+    store
+        .load(encode(&data.graph(), &Mapping::new(Mode::Flat)).unwrap())
+        .unwrap();
     bfs(store, data.source.as_deref().unwrap(), data.directed, &data.vertices).unwrap()
 }
 
@@ -137,7 +141,10 @@ fn encode_refuses_what_the_vocabulary_cannot_carry() {
     graph
         .signals
         .push(serde_json::from_value(json!({ "id": "s", "kind": "k", "severity": "info", "nodes": ["z"] })).unwrap());
-    assert!(matches!(encode(&graph), Err(Error::Unsupported(_))));
+    assert!(matches!(
+        encode(&graph, &Mapping::default()),
+        Err(Error::Unsupported(_))
+    ));
 }
 
 #[test]

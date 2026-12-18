@@ -2,15 +2,20 @@
 
 use std::time::Instant;
 
+use std::collections::BTreeSet;
+
 use egraph_core::model::graph::Graph;
+use egraph_core::naming::Mode;
 use neo4rs::BoltType;
 
 use crate::bank::neo4j::{NATURAL, Neo4jStatement, UNDIRECTED};
 use crate::bank::row::param;
 use crate::bank::server::{self, BATCH, PROJECTION};
+use crate::bank::typed::{Slot, TypedStatement};
 use crate::bolt::{self, Bolt, Endpoint};
 use crate::error::{Error, Result};
 use crate::flat;
+use crate::mapping::Mapping;
 use crate::model::{Algorithm, Dialect, Engine, Params, Run};
 
 const ENDPOINT: Endpoint = Endpoint {
@@ -24,6 +29,7 @@ const ENDPOINT: Endpoint = Endpoint {
 pub struct Neo4jDriver {
     bolt: Bolt,
     dialect: Dialect,
+    mapping: Mapping,
     version: String,
 }
 
@@ -32,11 +38,16 @@ impl Neo4jDriver {
     ///
     /// # Errors
     /// The server does not answer, or is another version.
-    pub async fn connect(dialect: Dialect) -> Result<Self> {
+    pub async fn connect(dialect: Dialect, mapping: Mapping) -> Result<Self> {
         let bolt = Bolt::connect(ENDPOINT).await?;
         let version = bolt.version(&Neo4jStatement::Version.text(dialect)).await?;
         bolt::pinned(Engine::Neo4j, &version, server::neo4j::PINNED)?;
-        Ok(Self { bolt, dialect, version })
+        Ok(Self {
+            bolt,
+            dialect,
+            mapping,
+            version,
+        })
     }
 
     /// The server's version.
@@ -59,10 +70,52 @@ impl Neo4jDriver {
     }
 
     /// Replaces what the server holds with the graph: constraint first, then nodes, then edges, in batches.
+    /// Typed, one batched statement per label and per type with its end labels, each constrained on `id`.
     ///
     /// # Errors
-    /// The server refuses a statement.
+    /// The server refuses a statement, or the mapping cannot name the graph's labels.
     pub async fn load(&self, graph: &Graph) -> Result<()> {
+        match self.mapping.mode {
+            Mode::Flat => self.load_flat(graph).await,
+            Mode::Typed => self.load_typed(graph).await,
+        }
+    }
+
+    async fn load_typed(&self, graph: &Graph) -> Result<()> {
+        let plan = self.mapping.plan(graph)?;
+        self.load_run(Neo4jStatement::ClearAllEdges, Vec::new()).await?;
+        self.load_run(Neo4jStatement::ClearAllNodes, Vec::new()).await?;
+        for group in &plan.nodes {
+            let slots = [(Slot::Label, &group.label)];
+            self.bolt
+                .run(&Neo4jStatement::ConstraintTyped.bound(self.dialect, &slots), Vec::new())
+                .await?;
+            self.bolt
+                .batches(
+                    &Neo4jStatement::LoadNodesTyped.bound(self.dialect, &slots),
+                    group.rows.iter().map(bolt::node_param).collect(),
+                    BATCH,
+                )
+                .await?;
+        }
+        for group in &plan.edges {
+            let slots = [
+                (Slot::From, &group.from),
+                (Slot::To, &group.to),
+                (Slot::Type, &group.kind),
+            ];
+            self.bolt
+                .batches(
+                    &Neo4jStatement::LoadEdgesTyped.bound(self.dialect, &slots),
+                    group.rows.iter().map(bolt::edge_param).collect(),
+                    BATCH,
+                )
+                .await?;
+        }
+        Ok(())
+    }
+
+    async fn load_flat(&self, graph: &Graph) -> Result<()> {
         let (nodes, edges) = flat::rows(graph)?;
         self.load_run(Neo4jStatement::ClearEdges, Vec::new()).await?;
         self.load_run(Neo4jStatement::ClearNodes, Vec::new()).await?;
@@ -82,21 +135,49 @@ impl Neo4jDriver {
     /// # Errors
     /// The server refuses a statement, or a property is not what the driver wrote.
     pub async fn read(&self) -> Result<Graph> {
-        let nodes = self
-            .bolt
-            .rows(&Neo4jStatement::ReadNodes.text(self.dialect), Vec::new())
-            .await?;
-        let edges = self
-            .bolt
-            .rows(&Neo4jStatement::ReadEdges.text(self.dialect), Vec::new())
-            .await?;
+        let (nodes, edges) = match self.mapping.mode {
+            Mode::Flat => (
+                Neo4jStatement::ReadNodes.text(self.dialect),
+                Neo4jStatement::ReadEdges.text(self.dialect),
+            ),
+            Mode::Typed => (
+                TypedStatement::ReadNodes.text().to_owned(),
+                TypedStatement::ReadEdges.text().to_owned(),
+            ),
+        };
+        let nodes = self.bolt.rows(&nodes, Vec::new()).await?;
+        let edges = self.bolt.rows(&edges, Vec::new()).await?;
         flat::graph(
             nodes.iter().map(bolt::node_row).collect::<Result<_>>()?,
             edges.iter().map(bolt::edge_row).collect::<Result<_>>()?,
         )
     }
 
-    fn statement(algorithm: Algorithm) -> Neo4jStatement {
+    /// The pairs of ids joined by an edge of a type between nodes of two labels, as the document names them.
+    ///
+    /// # Errors
+    /// The mapping is flat, a label has no name, or the server refuses the statement.
+    pub async fn linked(&self, from: &str, kind: &str, to: &str) -> Result<BTreeSet<(String, String)>> {
+        let text = self.mapping.linked(from, kind, to)?;
+        bolt::pairs(&self.bolt.rows(&text, Vec::new()).await?)
+    }
+
+    fn projection(mode: Mode) -> Neo4jStatement {
+        match mode {
+            Mode::Flat => Neo4jStatement::Project,
+            Mode::Typed => Neo4jStatement::ProjectAll,
+        }
+    }
+
+    fn statement(algorithm: Algorithm, mode: Mode) -> Neo4jStatement {
+        match (algorithm, mode) {
+            (Algorithm::Bfs, Mode::Typed) => Neo4jStatement::BfsTyped,
+            (Algorithm::Sssp, Mode::Typed) => Neo4jStatement::SsspTyped,
+            _ => Self::flat_statement(algorithm),
+        }
+    }
+
+    fn flat_statement(algorithm: Algorithm) -> Neo4jStatement {
         match algorithm {
             Algorithm::Bfs => Neo4jStatement::Bfs,
             Algorithm::Scc => Neo4jStatement::Scc,
@@ -144,7 +225,7 @@ impl Neo4jDriver {
         let started = Instant::now();
         self.bolt
             .rows(
-                &Neo4jStatement::Project.text(self.dialect),
+                &Self::projection(self.mapping.mode).text(self.dialect),
                 vec![
                     (param::GRAPH, BoltType::from(PROJECTION)),
                     (param::ORIENTATION, BoltType::from(orientation)),
@@ -155,7 +236,10 @@ impl Neo4jDriver {
         let started = Instant::now();
         let rows = self
             .bolt
-            .rows(&Self::statement(algorithm).text(self.dialect), arguments)
+            .rows(
+                &Self::statement(algorithm, self.mapping.mode).text(self.dialect),
+                arguments,
+            )
             .await;
         let elapsed = started.elapsed();
         self.drop_projection().await?;

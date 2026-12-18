@@ -1,9 +1,12 @@
 //! The three engines behind one door: open one, load a graph, read it back, run an algorithm.
 
+use std::collections::BTreeSet;
+
 use egraph_core::model::graph::Graph;
 
 use crate::error::Result;
 use crate::ladybug::LadybugDriver;
+use crate::mapping::Mapping;
 use crate::memgraph::MemgraphDriver;
 use crate::model::{Algorithm, Dialect, Engine, Params, Run};
 use crate::neo4j::Neo4jDriver;
@@ -20,11 +23,11 @@ impl Provider {
     ///
     /// # Errors
     /// The engine does not answer or is another version than the statements were measured against.
-    pub async fn open(engine: Engine, dialect: Dialect, threads: usize) -> Result<Self> {
+    pub async fn open(engine: Engine, dialect: Dialect, threads: usize, mapping: Mapping) -> Result<Self> {
         match engine {
-            Engine::Neo4j => Neo4jDriver::connect(dialect).await.map(Self::Neo4j),
-            Engine::Memgraph => MemgraphDriver::connect().await.map(Self::Memgraph),
-            Engine::Ladybug => LadybugDriver::open(threads).map(Self::Ladybug),
+            Engine::Neo4j => Neo4jDriver::connect(dialect, mapping).await.map(Self::Neo4j),
+            Engine::Memgraph => MemgraphDriver::connect(mapping).await.map(Self::Memgraph),
+            Engine::Ladybug => LadybugDriver::open(threads, mapping).map(Self::Ladybug),
         }
     }
 
@@ -79,6 +82,19 @@ impl Provider {
             Self::Neo4j(driver) => driver.read().await,
             Self::Memgraph(driver) => driver.read().await,
             Self::Ladybug(driver) => driver.read(),
+        }
+    }
+
+    /// The pairs of ids joined by an edge of a type between nodes of two labels, as the document names them: the
+    /// basic retrieval that shows what an ingest wrote.
+    ///
+    /// # Errors
+    /// The mapping is flat, a label has no name, or the engine refuses the statement.
+    pub async fn linked(&self, from: &str, kind: &str, to: &str) -> Result<BTreeSet<(String, String)>> {
+        match self {
+            Self::Neo4j(driver) => driver.linked(from, kind, to).await,
+            Self::Memgraph(driver) => driver.linked(from, kind, to).await,
+            Self::Ladybug(driver) => driver.linked(from, kind, to),
         }
     }
 

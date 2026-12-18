@@ -23,6 +23,8 @@ pub enum Error {
     Dataset(String),
     #[error("unsupported: {0}")]
     Unsupported(String),
+    #[error("naming: {0}")]
+    Naming(#[from] egraph_core::naming::NamingError),
     #[error("graph: {0}")]
     Graph(String),
 }

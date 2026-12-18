@@ -4,9 +4,10 @@
 //! plain resource per edge (`eg:from`, `eg:to`, `eg:label`, `eg:weight`) with a plain `eg:link` triple beside it.
 //! Metrics, props and source ride as JSON text. Signals, annotations and intrinsics are refused, never dropped.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use egraph_core::model::graph::{Edge, Graph, Node, SCHEMA};
+use egraph_core::naming::{Mode, Names};
 use oxigraph::model::vocab::rdf;
 use oxigraph::model::{Literal, NamedNode, Triple};
 use serde_json::Value;
@@ -14,6 +15,7 @@ use serde_json::Value;
 use crate::bank::{self, Statement, Term};
 use crate::build;
 use crate::error::{Error, Result};
+use crate::mapping::Mapping;
 use crate::store::{Row, Triplestore};
 
 fn named(iri: &str) -> Result<NamedNode> {
@@ -77,12 +79,18 @@ impl Sink {
 }
 
 /// The triples of `graph`: a graph resource, a node resource per node, an edge resource and an `eg:link` per edge.
+/// Typed, each node is also an instance of its label's class and each edge also a triple of its type's predicate.
 ///
 /// # Errors
-/// The graph carries what the vocabulary has no term for, or an id is not an IRI once encoded.
-pub fn encode(graph: &Graph) -> Result<Vec<Triple>> {
+/// The graph carries what the vocabulary has no term for, an id is not an IRI once encoded, or typed, two labels
+/// share a name (a node and an edge too, as one base holds both) or the base is not an IRI.
+pub fn encode(graph: &Graph, mapping: &Mapping) -> Result<Vec<Triple>> {
     refuse(graph)?;
-    let mut out = Sink(Vec::with_capacity(graph.nodes.len() * 8 + graph.edges.len() * 9 + 4));
+    let typed = mapping.mode == Mode::Typed;
+    typed
+        .then(|| Names::of(graph, None).and_then(|names| names.disjoint()))
+        .transpose()?;
+    let mut out = Sink(Vec::with_capacity(graph.nodes.len() * 9 + graph.edges.len() * 10 + 4));
     let root = named(&bank::graph_iri())?;
     out.class(&root, Term::Graph)?;
     out.text(&root, Term::Schema, &graph.schema)?;
@@ -91,6 +99,11 @@ pub fn encode(graph: &Graph) -> Result<Vec<Triple>> {
     for (seq, node) in graph.nodes.iter().enumerate() {
         let n = named(&bank::node_iri(&node.id))?;
         out.class(&n, Term::Node)?;
+        typed
+            .then(|| mapping.class(&node.label).and_then(|class| named(&class)))
+            .transpose()?
+            .into_iter()
+            .for_each(|class| out.0.push(Triple::new(n.clone(), rdf::TYPE, class)));
         out.text(&n, Term::Id, &node.id)?;
         out.int(&n, Term::Seq, seq)?;
         out.text(&n, Term::Label, &node.label)?;
@@ -114,9 +127,36 @@ pub fn encode(graph: &Graph) -> Result<Vec<Triple>> {
         out.text(&e, Term::Label, &edge.label)?;
         out.put(&e, Term::Weight, Literal::from(edge.weight))?;
         edge.props.iter().try_for_each(|v| out.json(&e, Term::Props, v))?;
+        typed
+            .then(|| mapping.predicate(&edge.label).and_then(|predicate| named(&predicate)))
+            .transpose()?
+            .into_iter()
+            .for_each(|predicate| out.0.push(Triple::new(from.clone(), predicate, to.clone())));
         out.put(&from, Term::Link, to)?;
     }
     Ok(out.0)
+}
+
+/// The pairs of ids joined by an edge of a type between nodes of two labels, as the document names them.
+///
+/// # Errors
+/// The mapping is flat, a label has no name, or the store failed the statement.
+pub fn linked(
+    store: &dyn Triplestore,
+    mapping: &Mapping,
+    from: &str,
+    kind: &str,
+    to: &str,
+) -> Result<BTreeSet<(String, String)>> {
+    (mapping.mode == Mode::Typed)
+        .then_some(())
+        .ok_or_else(|| Error::Unsupported("the flat mapping has no classes or predicates to ask for".into()))?;
+    let statement = Statement::linked(&mapping.class(from)?, &mapping.predicate(kind)?, &mapping.class(to)?);
+    store
+        .select(&statement)?
+        .iter()
+        .map(|row| Ok((text(row, "from")?.to_owned(), text(row, "to")?.to_owned())))
+        .collect()
 }
 
 fn text<'a>(row: &'a Row, key: &str) -> Result<&'a str> {

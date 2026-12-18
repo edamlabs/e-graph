@@ -1,11 +1,21 @@
 //! Memgraph statements: schema, load, read back and MAGE calls.
 
+use egraph_core::naming::Ident;
+
+use crate::bank::typed::{Slot, bind};
+
 /// One Memgraph statement, by what it does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MemgraphStatement {
     Version,
     DropIndex,
     CreateIndex,
+    DropIndexTyped,
+    CreateIndexTyped,
+    LoadNodesTyped,
+    LoadEdgesTyped,
+    BfsTyped,
+    SsspTyped,
     Clear,
     LoadNodes,
     LoadEdges,
@@ -28,6 +38,21 @@ impl MemgraphStatement {
             Self::Version => "SHOW VERSION",
             Self::DropIndex => "DROP INDEX ON :Node(id)",
             Self::CreateIndex => "CREATE INDEX ON :Node(id)",
+            Self::DropIndexTyped => "DROP INDEX ON :{label}(id)",
+            Self::CreateIndexTyped => "CREATE INDEX ON :{label}(id)",
+            Self::LoadNodesTyped => {
+                "UNWIND $rows AS r CREATE (:{label} {id: r.id, label: r.label, name: r.name, parent: r.parent, \
+                 metrics: r.metrics, props: r.props, source: r.source, traits: r.traits})"
+            }
+            Self::LoadEdgesTyped => {
+                "UNWIND $rows AS r MATCH (a:{from} {id: r.from}), (b:{to} {id: r.to}) \
+                 CREATE (a)-[:{type} {label: r.label, weight: r.weight, props: r.props}]->(b)"
+            }
+            Self::BfsTyped => "MATCH p = (s {id: $source})-[*BFS]->(t) RETURN t.id AS id, size(p) AS value",
+            Self::SsspTyped => {
+                "MATCH (s {id: $source})-[r *WSHORTEST (r, n | r.weight) total]->(t) \
+                 RETURN t.id AS id, total AS value"
+            }
             Self::Clear => "MATCH (n) DETACH DELETE n",
             Self::LoadNodes => {
                 "UNWIND $rows AS r CREATE (:Node {id: r.id, label: r.label, name: r.name, parent: r.parent, \
@@ -71,5 +96,11 @@ impl MemgraphStatement {
             }
             Self::Lcc => "CALL nxalg.clustering() YIELD node, clustering RETURN node.id AS id, clustering AS value",
         }
+    }
+
+    /// The statement text, its slots bound to the identifiers of a mapping.
+    #[must_use]
+    pub fn bound(self, slots: &[(Slot, &Ident)]) -> String {
+        bind(self.text(), slots)
     }
 }

@@ -6,10 +6,12 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use clap::Parser;
+use egraph_core::naming::Mode;
 use serde::Serialize;
 
 use crate::error::Result;
 use crate::graphalytics::Dataset;
+use crate::mapping::Mapping;
 use crate::memory;
 use crate::model::{Algorithm, Dialect, Engine, Output, Value};
 use crate::provider::Provider;
@@ -38,6 +40,9 @@ pub struct Args {
     pub threads: usize,
     #[arg(long, value_enum, default_value_t = Dialect::Cypher)]
     pub dialect: Dialect,
+    /// How the graph is written: `flat` is what the bench measures, `typed` gives the store real labels and types.
+    #[arg(long, default_value_t = Mode::Flat)]
+    pub mode: Mode,
 }
 
 /// `result.json` of `bench/1`.
@@ -99,7 +104,7 @@ fn tsv(output: &Output) -> String {
 /// The dataset is unreadable, the engine fails, or the output cannot be written.
 pub async fn run(args: &Args) -> Result<Report> {
     let dataset = Dataset::read(&args.dataset)?;
-    let provider = Provider::open(args.engine, args.dialect, args.threads).await?;
+    let provider = Provider::open(args.engine, args.dialect, args.threads, Mapping::new(args.mode)).await?;
     let mut report = Report {
         schema: SCHEMA,
         arm: format!("egraph-cypher-{}", args.engine),

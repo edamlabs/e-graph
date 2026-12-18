@@ -22,7 +22,44 @@ driver therefore owns two things: **ingest** — the load, bulk and exact, measu
 and a **basic retrieval** in its dialect (point lookup, neighbours, a filtered pattern, a path, a subgraph), there for
 testing and verifying what was imported, not to rival the engine's own clients. The native algorithms serve the bench.
 
-## The mapping
+## Typed and flat
+
+`Mode` (`egraph_core::naming`) is `Typed` (the default) or `Flat`. **Typed** is what a system downstream wants: the store
+holds `(:Module)-[:IMPORTS]->(:Module)`, a label per node label, a type per edge label, and `id` is unique per label
+(constraint on Neo4j, index on Memgraph, primary key of the node table on Ladybug). **Flat** is the mapping below, one
+label and one type for all, which the bench measures: the arms set it explicitly (`--mode flat` is their default), so
+`make bench` numbers do not move. Neither mode relabels: the graph's labels are written as they come, renamed only to
+fit the dialect, and relabelling is the core's job upstream (`relabel/0.1`).
+
+**The identifier rule** (`egraph_core::naming`, the same for every driver):
+
+- A node label is `PascalCase`, an edge label `UPPER_SNAKE`. A label is cut into words at every character that is not
+  an ASCII letter or digit and at every lower-to-upper step (`HTTPServer` is `HTTP`, `Server`); `my-label`, `my_label`
+  and `my label` are the same two words.
+- What survives is `[A-Za-z0-9_]` starting with a letter, so no Cypher, GQL or IRI local name needs escaping. Cypher
+  still writes every label and type in backticks, because a label may equal a keyword. A label with no such name
+  (empty, `ü`, `1st`) is refused: `NamingError::Unnameable`.
+- **Injective or refused.** Two labels of one kind with one name (`my-label` and `my_label`, both `MyLabel`) fail before
+  anything is written: `NamingError::Collision` names the name and the labels. Where one namespace holds nodes and
+  edges (an IRI base) a node and an edge with one name fail too: `NamingError::Overlap`.
+- An optional prefix goes before each name in its case (`code`: `CodeModule`, `CODE_IMPORTS`); in SPARQL the namespace is
+  the IRI base instead (`Mapping::base`, default `https://github.com/edamlabs/e-graph/ns/type/`).
+- The document's own label stays as the `label` property of every node and edge, so `read` returns the graph unchanged
+  in both modes (`flat::canon` is the comparison).
+
+A label or a type cannot be a Cypher parameter, so a typed load groups the rows (`mapping::Mapping::plan`): one batched
+statement per node label and per (type, from-label, to-label), from a template of `bank::typed` whose slots are filled
+only with the names the mapping made. Neo4j and Memgraph run those statements; Ladybug creates a node table per label
+and one `REL TABLE GROUP` per type (a table per pair of end labels, all answering to `-[:IMPORTS]->`) and `COPY`s each
+from its own CSV. Algorithms keep working: GDS projects `'*'` nodes and `'*'` types with the weights, MAGE runs on the
+store as is, Ladybug's traversals match unlabelled. Two costs of typed mode: a BFS or SSSP source is found by `id`
+without a label, a scan where flat used the index; and a typed load clears the whole database (flat clears only `Node`
+and `EDGE`), so a typed load after a flat one, or the reverse, starts clean.
+
+`Provider::linked(from_label, edge_label, to_label)` is the retrieval that shows what a typed ingest wrote: the id pairs
+the type joins between two labels, in the document's words.
+
+## The mapping (flat)
 
 One model for the three engines, so one fixture, one test and one arm serve them all:
 
@@ -106,7 +143,7 @@ the node count before a traversal.
 
 ## The arm
 
-`egraph-cypher-arm --engine neo4j|memgraph|ladybug --dataset <dir> --algorithm <name> --out <dir> [--threads N] [--dialect cypher|gql]`
+`egraph-cypher-arm --engine neo4j|memgraph|ladybug --dataset <dir> --algorithm <name> --out <dir> [--threads N] [--dialect cypher|gql] [--mode flat|typed]`
 reads `<dir>/<name>.v`, `.e` and `.properties` (Graphalytics: source vertices, PageRank and CDLP iterations, damping,
 directedness), loads, runs, and writes `bench/1`: `result.json` (`load_ms`, `project_ms`, `algorithm_ms`, `rss_kb`,
 `output`, `notes`) and `output.tsv`, one `vertex<TAB>value` per line, numeric ids in numeric order. An engine that lacks

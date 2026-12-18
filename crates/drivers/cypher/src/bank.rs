@@ -5,3 +5,4 @@ pub mod memgraph;
 pub mod neo4j;
 pub mod row;
 pub mod server;
+pub mod typed;

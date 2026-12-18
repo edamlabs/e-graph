@@ -7,6 +7,7 @@ pub mod build;
 pub mod dataset;
 pub mod engine;
 pub mod error;
+pub mod mapping;
 pub mod ontology;
 pub mod rdf;
 pub mod resource;

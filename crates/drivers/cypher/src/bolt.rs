@@ -1,5 +1,7 @@
 //! The Bolt session both server engines share: a connection, statements with parameters, rows in batches.
 
+use std::collections::BTreeSet;
+
 use neo4rs::{BoltList, BoltMap, BoltString, BoltType, ConfigBuilder, Graph, Row, query};
 
 use crate::bank::row::{ID, VALUE, edge, node, param};
@@ -191,6 +193,16 @@ impl Bolt {
         }
         Ok(())
     }
+}
+
+/// The `from` and `to` ids of the rows a `Linked` statement returns.
+///
+/// # Errors
+/// A row without its `from` or `to`.
+pub fn pairs(rows: &[Row]) -> Result<BTreeSet<(String, String)>> {
+    rows.iter()
+        .map(|row| Ok((row.get(edge::FROM)?, row.get(edge::TO)?)))
+        .collect()
 }
 
 /// The sorted output of algorithm rows.

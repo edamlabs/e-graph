@@ -38,6 +38,18 @@ Signals, intrinsics, namespaces, annotations and node traits have no term: `enco
 Every statement is a member of `bank::Statement`; the only text built at run time is the list of node IRIs a statement
 takes in its `{slot}`.
 
+### Typed and flat
+
+`encode(graph, &Mapping)`: **flat** writes the table above and nothing else, the bench's form. **Typed** (the default
+of `Mapping`) adds, under the IRI base (`Mapping::base`, default `https://github.com/edamlabs/e-graph/ns/type/`):
+`eg:node/<id> a <base>Module` from the node's label, and `eg:node/<from> <base>IMPORTS eg:node/<to>` from the edge's
+type. The `eg:` triples stay (round trip is exact in both modes, `eg:label` is the document's own, BFS keeps walking
+`eg:link`), so typed is flat plus the types, at the cost of a second triple per node and per edge. A parallel edge is
+one typed triple; the edge resources keep the count. Names follow the rule of `docs/spec/14-DRIVERS.md` (`PascalCase`
+classes, `UPPER_SNAKE` predicates, injective or refused), and because one base holds classes and predicates alike a
+node label and an edge label with one name are refused too (`NamingError::Overlap`). `rdf::linked` is the retrieval:
+the id pairs a type joins between two labels (`Statement::Linked`).
+
 ## BFS
 
 SPARQL 1.1 has no graph algorithms, and a property path (`eg:link+`, `eg:link*`) returns the set a path reaches, never
@@ -49,7 +61,7 @@ vertices BFS gives a depth. Every other algorithm of `bench/1` has no SPARQL for
 ## The arm
 
 ```
-egraph-sparql-arm --engine oxigraph|qlever|fuseki --dataset <dir> --algorithm <name> --out <dir> [--threads N] [--work <dir>]
+egraph-sparql-arm --engine oxigraph|qlever|fuseki --dataset <dir> --algorithm <name> --out <dir> [--threads N] [--work <dir>] [--mode flat|typed]
 ```
 
 Writes `result.json` (`bench/1`) and `output.tsv` (`vertex<TAB>depth`, sorted by numeric vertex id; a vertex the search
