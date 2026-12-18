@@ -64,7 +64,8 @@ impl Neo4jDriver {
     /// The server refuses a statement.
     pub async fn load(&self, graph: &Graph) -> Result<()> {
         let (nodes, edges) = flat::rows(graph)?;
-        self.load_run(Neo4jStatement::Clear, Vec::new()).await?;
+        self.load_run(Neo4jStatement::ClearEdges, Vec::new()).await?;
+        self.load_run(Neo4jStatement::ClearNodes, Vec::new()).await?;
         self.load_run(Neo4jStatement::Constraint, Vec::new()).await?;
         let nodes = nodes.iter().map(bolt::node_param).collect();
         let edges = edges.iter().map(bolt::edge_param).collect();

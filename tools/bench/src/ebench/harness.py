@@ -150,7 +150,8 @@ class Harness:
                 runs[n].append(run)
             done += 1
             rounds = self._rounds or (self._pilot([runs[n] for n in live]) if done == MIN_ROUNDS else rounds)
-        live = [n for n in live if any(_live(r) for r in runs[n])]
+        lost = {n: runs[n][-1].error or "" for n in live if not any(_live(r) for r in runs[n])}
+        live = [n for n in live if n not in lost]
         base = BASELINE if BASELINE in live else (live[0] if live else "")
         verdicts = self._run_verify(dataset, algorithm, live, base) if live else {}
         self._run_prune(dataset, algorithm, names)
@@ -161,7 +162,7 @@ class Harness:
             rounds=done,
             baseline=base,
             unsupported={n: r.notes for n in names if (r := probe[n].result) is not None and r.unsupported},
-            failed={n: probe[n].error or "" for n in names if probe[n].result is None},
+            failed={n: probe[n].error or "" for n in names if probe[n].result is None} | lost,
             arms={n: self._arm_report(runs[n], None if n == base else runs[base], verdicts[n]) for n in live},
         )
 

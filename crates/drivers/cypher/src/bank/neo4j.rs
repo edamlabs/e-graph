@@ -10,7 +10,8 @@ pub enum Neo4jStatement {
     Version,
     GdsVersion,
     Constraint,
-    Clear,
+    ClearEdges,
+    ClearNodes,
     LoadNodes,
     LoadEdges,
     ReadNodes,
@@ -42,7 +43,9 @@ impl Neo4jStatement {
             }
             Self::GdsVersion => "RETURN gds.version() AS version",
             Self::Constraint => "CREATE CONSTRAINT node_id IF NOT EXISTS FOR (n:Node) REQUIRE n.id IS UNIQUE",
-            Self::Clear => "MATCH (n:Node) CALL (n) { DETACH DELETE n } IN TRANSACTIONS OF 50000 ROWS",
+            // ### Edges first: a batch of hub nodes under DETACH DELETE drags millions of edges into one transaction.
+            Self::ClearEdges => "MATCH ()-[e:EDGE]->() CALL (e) { DELETE e } IN TRANSACTIONS OF 50000 ROWS",
+            Self::ClearNodes => "MATCH (n:Node) CALL (n) { DELETE n } IN TRANSACTIONS OF 50000 ROWS",
             Self::LoadNodes => {
                 "{each} {create} (:Node {id: r.id, label: r.label, name: r.name, parent: r.parent, \
                  metrics: r.metrics, props: r.props, source: r.source, traits: r.traits})"
