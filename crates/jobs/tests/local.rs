@@ -12,13 +12,13 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use egraph_core::model::annotation::{ErrorKind, Namespace};
+use egraph_core::model::annotation::{Depth, ErrorKind, Namespace};
 use egraph_core::model::graph::Graph;
 use egraph_engine::annotator::{
     API_VERSION, Annotator, Cascade, Content, Failure, Input, Manifest, Mode, Patch, Put, Scope,
 };
 use egraph_jobs::local::Jobs;
-use egraph_jobs::state::{JobId, State, Status};
+use egraph_jobs::state::{Aim, JobId, State, Status};
 use egraph_jobs::store::{Error, Store};
 use serde_json::json;
 
@@ -111,6 +111,51 @@ async fn submit_answers_at_once_and_the_result_merges_into_the_graph() {
     let merged = egraph_core::merge(graph(), &[document]).unwrap();
     assert_eq!(merged.annotations.graph["probe.slow"]["nodes"], json!(2));
     fs::remove_dir_all(&dir).unwrap();
+}
+
+#[tokio::test]
+async fn a_job_over_a_slice_reads_only_the_slice_and_is_its_own_job() {
+    let dir = dir("slice");
+    let jobs = Jobs::new(&dir, 2);
+    let tree: Graph = serde_json::from_value(json!({
+        "schema": "graph/0.1",
+        "nodes": [
+            { "id": "a", "label": "C", "name": "a" },
+            { "id": "b", "label": "C", "name": "b", "parent": "a" },
+            { "id": "c", "label": "C", "name": "c" }
+        ],
+        "edges": []
+    }))
+    .unwrap();
+    let aim = |depth| Aim {
+        node: Some("a".into()),
+        depth: Some(depth),
+        root: None,
+    };
+    let alone = jobs
+        .submit_over(tree.clone(), probe("probe.slow", 0, false), aim(Depth::Node))
+        .await
+        .unwrap();
+    let below = jobs
+        .submit_over(tree.clone(), probe("probe.slow", 0, false), aim(Depth::Subtree))
+        .await
+        .unwrap();
+    let whole = jobs.submit(tree, probe("probe.slow", 0, false)).await.unwrap();
+    let ids = [&alone.id, &below.id, &whole.id];
+    assert_eq!(ids.iter().collect::<std::collections::BTreeSet<_>>().len(), 3);
+    let counts: Vec<_> = futures_nodes(&jobs, &ids).await;
+    assert_eq!(counts, [json!(1), json!(2), json!(3)]);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+/// What each job counted: the nodes of the graph its annotator was handed.
+async fn futures_nodes(jobs: &Jobs, ids: &[&JobId]) -> Vec<serde_json::Value> {
+    let mut counts = Vec::new();
+    for id in ids {
+        assert_eq!(settle(jobs, id).await.state, State::Done);
+        counts.push(jobs.result(id).unwrap().graph["nodes"].clone());
+    }
+    counts
 }
 
 #[tokio::test]

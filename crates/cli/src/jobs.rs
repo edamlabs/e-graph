@@ -9,7 +9,7 @@ use egraph_core::model::annotation::Depth;
 use egraph_core::model::graph::Graph;
 use egraph_engine::annotator::Mode;
 use egraph_engine::config::{Config, Loaded};
-use egraph_jobs::state::{JobId, Spec, Status};
+use egraph_jobs::state::{Aim, JobId, Spec, Status};
 use egraph_jobs::store::Store;
 use egraph_jobs::worker::Worker;
 use serde::Serialize;
@@ -30,14 +30,6 @@ impl From<Reach> for Depth {
             Reach::Subtree => Self::Subtree,
         }
     }
-}
-
-/// What a submit narrows its jobs to, and where their content is read from.
-#[derive(Debug, Default, Clone)]
-pub struct Aim {
-    pub node: Option<String>,
-    pub depth: Option<Depth>,
-    pub root: Option<PathBuf>,
 }
 
 /// The job API.
@@ -113,15 +105,14 @@ pub fn submit(dir: &Path, graph: &Path, loaded: &Loaded, aim: &Aim) -> Result<Ve
         .map(|entry| entry.annotator.manifest())
         .filter(|manifest| manifest.mode == Mode::Job)
         .map(|manifest| {
-            let spec = Spec {
-                graph: path.clone(),
-                digest: digest.clone(),
-                manifest: manifest.clone(),
-                launch: loaded.specs.get(&manifest.namespace.name).cloned(),
-                node: aim.node.clone(),
-                depth: aim.node.as_ref().and(aim.depth),
-                root: aim.root.clone(),
-            };
+            let spec = Spec::annotate(
+                path.clone(),
+                digest.clone(),
+                manifest.clone(),
+                loaded.specs.get(&manifest.namespace.name).cloned(),
+                aim.clone(),
+                loaded.tuning,
+            );
             let (status, created) = store.submit(&spec).map_err(|e| job(&e))?;
             if created {
                 Worker::spawn(&exe, dir, &store, &status.id).map_err(|e| job(&e))?;

@@ -82,6 +82,7 @@ Extrinsic layers the view did not preload are asked of `egraph serve`, a door ov
 
 ```text
 egraph serve --graph G --view V [--doc annotation.json …] [--host 127.0.0.1] [--port 45176]   # 0: any free port
+             [--root TREE] [--annotators annotators.toml] [--jobs DIR]
 GET /projection                                   # byte for byte what `egraph project` writes
 GET /annotations?node=<id>&depth=node|subtree&ns=<a,b>
     → { "node": id, "layers": { id: { ns: { key: value } } }, "rollups": { id: { ns: { key: value } } } }
@@ -100,6 +101,45 @@ GET /load?node=<id>&depth=node|subtree
   answers from tables built once with the index (O(n)), in O(levels · log n) per ask: it never walks the subtree.
   Gate: `crates/core/tests/load.rs` (against a naive walk, every node), `crates/cli/tests/serve.rs`.
 - Refusals are the core's codes: `unknown-node` (404), `undeclared-namespace` and a malformed query (400).
+
+### Work on demand
+
+With `--annotators` the door loads the registry (its stdio annotators) and the file's `[tuning]`; with `--jobs DIR` it
+keeps async asks as jobs (`DIR/jobs/<id>`, the store of `10-ENGINE.md`). Every refusal is `{code, message}`.
+
+```text
+POST /annotate?node=<id>&depth=node|subtree&ns=<annotator>[&async=true]
+    inline → the annotation/0.1 document of that run                 async → 202 { "job": id, "status": {state, progress, pid, …} }
+GET  /content?node=<id>&depth=node|subtree[&async=true]             (needs --root)
+    inline → { node, content }                                       async → 202, the same shape
+GET    /jobs/<id>            → the status: state queued|running|done|failed|cancelled, progress 0..1, pid
+GET    /jobs/<id>/result     → the document of an annotator job, or `{ node, content }` of a content job
+DELETE /jobs/<id>            → cancel: the worker is signalled by pid and kills its annotator; ends `cancelled`, nothing left running
+```
+
+- `ns` names the annotator by its namespace; it runs over the slice the node and depth cut, whatever its scope (node,
+  partition or graph) and its mode (`direct` or `job`). A `cascade` annotator runs bottom-up and each parent sees only
+  its direct children. Source-scope annotators read files beside the parse: they have nothing to read in a finished graph
+  (`source-scope`, 400).
+- **Inline or job is the caller's, the limit the door's.** `async=true` always answers a job id (202), even for one node.
+  Without it the door runs inline, but a load above the tuning's `inline_limit` nodes (the `nodes` of `/load`) is refused
+  `too-large` (413), for `/content` too. An inline run is not a job: nothing is kept.
+- An async ask is one detached worker process per job (`egraph jobs work`), the annotator started again from its
+  `annotators.toml` entry; a job survives the door, and the same ask is the same job (its id hashes manifest, graph
+  digest, scope, node and depth). Inline and async runs of the same ask give byte-identical documents: both are the
+  document pretty-printed with a trailing newline. A run that failed still answers 200 inline; the failure is in the
+  document's `errors`, as in a job that ends `failed` with its result kept.
+- **A content job's result** is a sibling file, `content.json`, holding exactly what inline `/content` answers. Content
+  is not an annotation (merging a file's text into a graph is not what anyone wants), and a content job has no
+  namespace to write; it lists as `egraph.content` and `/jobs/<id>/result` picks the file by the job's kind.
+- The worker reads the graph from a file: the one given to `--graph`, or, when `--doc`s were merged first, a copy
+  (`DIR/graphs/<sha256>.json`) so the annotator sees the same layers the door does.
+- Codes: `too-large` 413, `unknown-annotator` 404, `no-annotators` 404 (no `--annotators`), `no-jobs` 404 (async, or
+  `/jobs`, without `--jobs`: there is no hidden default directory), `no-root` 404, `unknown-job` 404, `not-ready` 409 (a
+  result asked of a job that has not ended), `source-scope` 400.
+
+Gate: `crates/cli/tests/work.rs` (a live door, a stdio cascade probe `tests/resources/annotators/tally.py`, real
+workers).
 - The graph is validated and indexed once (`egraph_core::lookup::Lookup`); a request walks only the subtree asked.
   Answers are open to any origin: the door is local, the viewer is served elsewhere.
 - The renderer takes `door` (the door's URL: a selected container, unit or element is asked for once, then cached)

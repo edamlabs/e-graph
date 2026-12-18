@@ -17,8 +17,9 @@ use egraph_core::model::graph::Graph;
 use egraph_engine::annotator::{
     API_VERSION, Annotator, Cascade, Content, Failure, Input, Manifest, Mode, Patch, Put, Scope,
 };
+use egraph_engine::tuning::Tuning;
 use egraph_jobs::exec::Exec;
-use egraph_jobs::state::{JobId, Spec};
+use egraph_jobs::state::{Aim, JobId, Spec};
 use egraph_jobs::store::Store;
 use serde_json::json;
 
@@ -109,19 +110,22 @@ fn tree(name: &str) -> PathBuf {
 }
 
 fn spec(annotator: &dyn Annotator, node: Option<&str>, depth: Option<Depth>, root: Option<&PathBuf>) -> Spec {
-    Spec {
-        graph: PathBuf::new(),
-        digest: egraph_core::digest(&graph()),
-        manifest: annotator.manifest().clone(),
-        launch: None,
-        node: node.map(str::to_owned),
-        depth,
-        root: root.cloned(),
-    }
+    Spec::annotate(
+        PathBuf::new(),
+        egraph_core::digest(&graph()),
+        annotator.manifest().clone(),
+        None,
+        Aim {
+            node: node.map(str::to_owned),
+            depth,
+            root: root.cloned(),
+        },
+        Tuning::default(),
+    )
 }
 
 fn run(annotator: &Arc<dyn Annotator>, spec: &Spec) -> egraph_core::model::annotation::Document {
-    Exec::run(graph(), Arc::clone(annotator), spec, &|_| ())
+    Exec::run(&graph(), Arc::clone(annotator), spec, &|_| ())
         .unwrap()
         .document
 }
@@ -151,7 +155,7 @@ fn a_job_over_a_node_writes_that_node_alone() {
 fn a_node_the_graph_lacks_fails_the_job() {
     let annotator = reader(Content::None);
     let refused = Exec::run(
-        graph(),
+        &graph(),
         Arc::clone(&annotator),
         &spec(&*annotator, Some("zz"), None, None),
         &|_| (),

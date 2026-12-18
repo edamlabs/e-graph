@@ -9,10 +9,11 @@ use std::sync::{Arc, Mutex, PoisonError};
 use egraph_core::model::annotation::Document;
 use egraph_core::model::graph::Graph;
 use egraph_engine::annotator::Annotator;
+use egraph_engine::tuning::Tuning;
 use tokio::sync::Semaphore;
 
 use crate::exec::Exec;
-use crate::state::{JobId, Spec, State, Status};
+use crate::state::{Aim, JobId, Spec, State, Status};
 use crate::store::{Error, Store};
 
 /// What a running job lets its canceller reach.
@@ -45,19 +46,27 @@ impl Jobs {
     /// # Errors
     /// The store cannot be written.
     pub async fn submit(&self, graph: Graph, annotator: Arc<dyn Annotator>) -> Result<Status, Error> {
+        self.submit_over(graph, annotator, Aim::default()).await
+    }
+
+    /// [`Jobs::submit`] over the part of the graph `aim` names: a node, or a node and what is under it, with the root its
+    /// files are read from. A different aim is a different job.
+    ///
+    /// # Errors
+    /// The store cannot be written.
+    pub async fn submit_over(&self, graph: Graph, annotator: Arc<dyn Annotator>, aim: Aim) -> Result<Status, Error> {
         let digest_graph = graph.clone();
         let digest = tokio::task::spawn_blocking(move || egraph_core::digest(&digest_graph))
             .await
             .map_err(|e| Error::Engine(e.to_string()))?;
-        let spec = Spec {
-            graph: PathBuf::new(),
+        let spec = Spec::annotate(
+            PathBuf::new(),
             digest,
-            manifest: annotator.manifest().clone(),
-            launch: None,
-            node: None,
-            depth: None,
-            root: None,
-        };
+            annotator.manifest().clone(),
+            None,
+            aim,
+            Tuning::default(),
+        );
         let (status, created) = self.store.submit(&spec)?;
         if !created {
             return Ok(status);
@@ -80,7 +89,7 @@ impl Jobs {
             let outcome = if started {
                 let (progress, base) = (store.clone(), running.clone());
                 tokio::task::spawn_blocking(move || {
-                    Exec::run(graph, annotator, &job, &|fraction| {
+                    Exec::run(&graph, annotator, &job, &|fraction| {
                         let _ = progress.write(&Status {
                             progress: fraction,
                             ..base.clone()

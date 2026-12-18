@@ -2,10 +2,10 @@
 //! answers inline. Every default is what the engine did before it could be tuned.
 
 use rayon::ThreadPool;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 /// The engine's tuning; `annotators.toml` may carry it as a `[tuning]` table.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Tuning {
     /// The most nodes one message to a node annotator carries.

@@ -14,7 +14,8 @@ use egraph_engine::stdio::StdioAnnotator;
 use tokio::signal::unix::{SignalKind, signal};
 
 use crate::exec::Exec;
-use crate::state::{JobId, State, Status};
+use crate::fetch::Fetch;
+use crate::state::{JobId, Spec, State, Status, Work};
 use crate::store::{Error, Store};
 
 /// A job that gives its annotator no timeout may keep it silent this long: seven days.
@@ -50,12 +51,48 @@ impl Worker {
         Ok(state)
     }
 
+    /// The graph a job reads, as it was when the job was submitted.
+    fn run_graph(spec: &Spec) -> Result<Graph, Error> {
+        let bytes = fs::read(&spec.graph).map_err(|e| Error::Io(spec.graph.clone(), e))?;
+        let graph: Graph = serde_json::from_slice(&bytes).map_err(|e| Error::Json(spec.graph.clone(), e))?;
+        (egraph_core::digest(&graph) == spec.digest)
+            .then_some(graph)
+            .ok_or_else(|| Error::Engine("the graph changed since the job was submitted".to_owned()))
+    }
+
     async fn run_work(store: &Store, id: &JobId) -> Result<State, Error> {
         let spec = store.spec(id)?;
         let pid = std::process::id();
         store.note(id, pid)?;
         let status = store.status(id)?.running(Some(pid));
         store.write(&status)?;
+        match spec.work {
+            Work::Annotate => Self::run_annotate(store, id, spec, status).await,
+            Work::Fetch => Self::run_fetch(store, id, spec, status).await,
+        }
+    }
+
+    async fn run_fetch(store: &Store, id: &JobId, spec: Spec, status: Status) -> Result<State, Error> {
+        let fail = |message: String| Self::run_end(store, status.clone(), State::Failed, Some(message));
+        let graph = match Self::run_graph(&spec) {
+            Ok(graph) => graph,
+            Err(error) => return fail(error.to_string()),
+        };
+        let mut task = tokio::task::spawn_blocking(move || Fetch::run(&graph, &spec));
+        let mut term = signal(SignalKind::terminate()).map_err(|e| Error::Launch(e.to_string()))?;
+        tokio::select! {
+            _ = term.recv() => Self::run_end(store, status, State::Cancelled, None),
+            done = &mut task => match done.map_err(|e| Error::Engine(e.to_string())).and_then(|run| run) {
+                Err(error) => fail(error.to_string()),
+                Ok(content) => {
+                    store.keep_content(id, &content)?;
+                    Self::run_end(store, status, State::Done, None)
+                }
+            },
+        }
+    }
+
+    async fn run_annotate(store: &Store, id: &JobId, spec: Spec, status: Status) -> Result<State, Error> {
         let fail = |message: String| Self::run_end(store, status.clone(), State::Failed, Some(message));
         let Some(mut launch) = spec.launch.clone() else {
             return fail("the job has no annotator to start".to_owned());
@@ -66,16 +103,10 @@ impl Worker {
             Err(failure) => return fail(failure.message),
         };
         let stop: Arc<dyn Annotator> = annotator.clone();
-        let read = fs::read(&spec.graph).map_err(|e| Error::Io(spec.graph.clone(), e));
-        let graph: Graph = match read
-            .and_then(|bytes| serde_json::from_slice(&bytes).map_err(|e| Error::Json(spec.graph.clone(), e)))
-        {
+        let graph = match Self::run_graph(&spec) {
             Ok(graph) => graph,
             Err(error) => return fail(error.to_string()),
         };
-        if egraph_core::digest(&graph) != spec.digest {
-            return fail("the graph changed since the job was submitted".to_owned());
-        }
         if annotator.manifest() != &spec.manifest {
             return fail("the annotator's manifest changed since the job was submitted".to_owned());
         }
@@ -83,7 +114,7 @@ impl Worker {
         let running = status.clone();
         let writer = store.clone();
         let mut task = tokio::task::spawn_blocking(move || {
-            Exec::run(graph, annotator, &spec, &|fraction| {
+            Exec::run(&graph, annotator, &spec, &|fraction| {
                 let mut seen = last.lock().unwrap_or_else(PoisonError::into_inner);
                 if fraction - *seen >= STEP {
                     *seen = fraction;

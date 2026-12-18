@@ -68,8 +68,8 @@ impl Exec {
         Ok((texts, refusals))
     }
 
-    /// The `annotation/0.1` document of `annotator` over the graph of `spec` (or the slice of it `spec` names), stamped
-    /// with the digest of the graph it read.
+    /// The `annotation/0.1` document of `annotator` over `graph`, the graph of `spec` (or the slice of it `spec` names),
+    /// stamped with the digest of the graph it read.
     ///
     /// A manifest asking for content gets each node's text read from `spec.root`; a file that changed since the scan,
     /// or is gone, gives its nodes none and is recorded `refused`, as is a job with no root to read from.
@@ -78,7 +78,7 @@ impl Exec {
     /// The annotator is refused by a registry, a node the graph does not hold, a root that cannot be read, or the
     /// core refuses its document: a bug of the engine.
     pub fn run(
-        graph: Graph,
+        graph: &Graph,
         annotator: Arc<dyn Annotator>,
         spec: &Spec,
         progress: &(dyn Fn(f64) + Sync),
@@ -88,11 +88,11 @@ impl Exec {
         let slice = spec
             .node
             .as_deref()
-            .map(|node| Slice::cut(&graph, node, spec.depth.unwrap_or(Depth::Node)))
+            .map(|node| Slice::cut(graph, node, spec.depth.unwrap_or(Depth::Node)))
             .transpose()?;
         let asks = manifest.content == Content::Node;
         let (texts, mut refusals) = match (asks, spec.root.as_deref()) {
-            (true, Some(root)) => Self::run_texts(&graph, slice.as_ref().unwrap_or(&graph), root, &name)?,
+            (true, Some(root)) => Self::run_texts(graph, slice.as_ref().unwrap_or(graph), root, &name)?,
             (true, None) => (
                 Texts::new(),
                 vec![AnnotationError {
@@ -109,8 +109,9 @@ impl Exec {
             .add_within(annotator, Duration::MAX)
             .map_err(|refusal| Error::Engine(refusal.to_string()))?;
         let mut annotated = Schedule::new(&registry, mode)
+            .tuned(spec.tuning)
             .reading(&texts)
-            .run(slice.unwrap_or(graph), Vec::new(), progress)
+            .run(slice.unwrap_or_else(|| graph.clone()), Vec::new(), progress)
             .map_err(|e| Error::Engine(format!("{}: {}", e.path.display(), e.source)))?;
         let mut document = annotated
             .documents

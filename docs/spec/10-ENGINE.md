@@ -228,7 +228,13 @@ pid, timestamps), `pid`, and `result.json`, an `annotation/0.1` document carryin
 `egraph annotate` merges (and refuses against another graph). `egraph jobs submit` starts a detached worker, `egraph jobs
 work <id>`, in its own process group and records its pid; a `TERM` to that pid makes the worker kill its annotator and end
 `cancelled`; a worker that dies without ending its job is reported `failed`. Rust callers have the same API in process,
-async: `Jobs::new(dir, concurrency)`, `submit(graph, annotator)`, `status`, `result`, `cancel`.
+async: `Jobs::new(dir, concurrency)`, `submit(graph, annotator)`, `submit_over(graph, annotator, Aim)` (a slice and its
+root), `status`, `result`, `cancel`. `egraph serve` runs jobs on demand over HTTP (`12-INTRINSICS.md`, Work on demand).
+
+**Two kinds of job.** `spec.work` is `annotate` (the default, and left out) or `fetch`: a content job reads the content
+of `node`/`depth` from `root` and leaves `content.json`, the answer `/content` gives, beside `state.json` (`Store::content`;
+`result.json` stays the annotator's document). A fetch job carries the fixed manifest `egraph.content`, so its id is its
+own. `spec.tuning` carries the `[tuning]` the job runs under (batch and workers; the bytes do not depend on it).
 
 **A job over a slice, with content.** `spec.json` may also name `node`, `depth` (`node` | `subtree`, `node` when absent)
 and `root` (the directory the graph was scanned from). The id then hashes the node and the depth too, so the same slice
