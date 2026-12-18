@@ -13,8 +13,11 @@ use std::sync::Arc;
 
 use axum::Router;
 use axum::extract::{Query, State};
-use axum::http::header::{ACCESS_CONTROL_ALLOW_ORIGIN, CONTENT_TYPE};
-use axum::http::{HeaderValue, StatusCode};
+use axum::http::header::{
+    ACCESS_CONTROL_ALLOW_HEADERS, ACCESS_CONTROL_ALLOW_METHODS, ACCESS_CONTROL_ALLOW_ORIGIN, CONTENT_TYPE,
+};
+use axum::http::{HeaderValue, Method, Request, StatusCode};
+use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use egraph_content::resolver::Resolver;
@@ -33,11 +36,14 @@ const ANNOTATIONS: &str = "/annotations";
 const CONTENT: &str = "/content";
 const LOAD: &str = "/load";
 const SLICE: &str = "/slice";
+const ANNOTATORS: &str = "/annotators";
 const ANNOTATE: &str = "/annotate";
 const JOB: &str = "/jobs/{id}";
 const JOB_RESULT: &str = "/jobs/{id}/result";
 const JSON: &str = "application/json";
 const ANY: &str = "*";
+const ALLOWED_METHODS: &str = "GET, POST, DELETE";
+const ALLOWED_HEADERS: &str = "content-type";
 const LISTENING: &str = "listening http://";
 const SEPARATOR: char = ',';
 
@@ -146,7 +152,26 @@ async fn content(State(door): State<Arc<Door>>, Query(fetch): Query<Fetch>) -> R
     }
 }
 
-async fn open(mut response: Response) -> Response {
+/// `/annotators`: what the door can run, so a viewer knows which actions to offer.
+async fn annotators(State(door): State<Arc<Door>>) -> Response {
+    axum::Json(door.work.offered()).into_response()
+}
+
+/// Every answer is open to any origin, and a browser's preflight `OPTIONS` is answered before routing: a cross-origin
+/// `POST` or `DELETE` is only sent once it is.
+async fn open(request: Request<axum::body::Body>, next: Next) -> Response {
+    let mut response = if request.method() == Method::OPTIONS {
+        (
+            StatusCode::NO_CONTENT,
+            [
+                (ACCESS_CONTROL_ALLOW_METHODS, ALLOWED_METHODS),
+                (ACCESS_CONTROL_ALLOW_HEADERS, ALLOWED_HEADERS),
+            ],
+        )
+            .into_response()
+    } else {
+        next.run(request).await
+    };
     response
         .headers_mut()
         .insert(ACCESS_CONTROL_ALLOW_ORIGIN, HeaderValue::from_static(ANY));
@@ -160,10 +185,11 @@ async fn listen(door: Door, address: SocketAddr) -> io::Result<()> {
         .route(CONTENT, get(content))
         .route(LOAD, get(load))
         .route(SLICE, get(slice))
+        .route(ANNOTATORS, get(annotators))
         .route(ANNOTATE, post(annotate::annotate))
         .route(JOB, get(job::status).delete(job::cancel))
         .route(JOB_RESULT, get(job::result))
-        .layer(axum::middleware::map_response(open))
+        .layer(axum::middleware::from_fn(open))
         .with_state(Arc::new(door));
     let listener = tokio::net::TcpListener::bind(address).await?;
     let mut stdout = io::stdout().lock();

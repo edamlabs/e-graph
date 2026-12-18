@@ -84,6 +84,27 @@ impl Work {
         })
     }
 
+    /// What the door offers to run: each annotator's namespace, scope, cascade and content, and whether it keeps jobs.
+    /// Source-scope annotators read files beside the parse and have nothing to read here, so they are not offered.
+    pub fn offered(&self) -> serde_json::Value {
+        let annotators: Vec<_> = self
+            .loaded
+            .iter()
+            .flat_map(|loaded| loaded.registry.entries())
+            .map(|entry| entry.annotator.manifest())
+            .filter(|manifest| manifest.scope != Scope::Source)
+            .map(|manifest| {
+                json!({
+                    "name": manifest.namespace.name,
+                    "scope": manifest.scope,
+                    "cascade": manifest.cascade,
+                    "content": manifest.content,
+                })
+            })
+            .collect();
+        json!({ "annotators": annotators, "jobs": self.queue.is_some() })
+    }
+
     /// How a run of this door is spread.
     pub fn tuning(&self) -> Tuning {
         self.loaded.as_ref().map_or_default(|loaded| loaded.tuning)

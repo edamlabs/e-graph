@@ -118,11 +118,15 @@ POST /annotate?node=<id>&depth=node|subtree&ns=<annotator>[&async=true]
     inline → the annotation/0.1 document of that run                 async → 202 { "job": id, "status": {state, progress, pid, …} }
 GET  /content?node=<id>&depth=node|subtree[&async=true]             (needs --root)
     inline → { node, content }                                       async → 202, the same shape
+GET  /annotators                                                    → { annotators: [{name, scope, cascade, content}], jobs }
+                                                                    what the door can run (never a source-scope one), and whether it keeps jobs; empty without --annotators
 GET    /jobs/<id>            → the status: state queued|running|done|failed|cancelled, progress 0..1, pid
 GET    /jobs/<id>/result     → the document of an annotator job, or `{ node, content }` of a content job
 DELETE /jobs/<id>            → cancel: the worker is signalled by pid and kills its annotator; ends `cancelled`, nothing left running
 ```
 
+- Every answer carries `Access-Control-Allow-Origin: *`, and a preflight `OPTIONS` on any path answers `204` with
+  `Allow-Methods: GET, POST, DELETE` and `Allow-Headers: content-type`, so a viewer served elsewhere can `POST` and `DELETE`.
 - `ns` names the annotator by its namespace; it runs over the slice the node and depth cut, whatever its scope (node,
   partition or graph) and its mode (`direct` or `job`). A `cascade` annotator runs bottom-up and each parent sees only
   its direct children. Source-scope annotators read files beside the parse: they have nothing to read in a finished graph
@@ -144,7 +148,7 @@ DELETE /jobs/<id>            → cancel: the worker is signalled by pid and kill
   `/jobs`, without `--jobs`: there is no hidden default directory), `no-root` 404, `unknown-job` 404, `not-ready` 409 (a
   result asked of a job that has not ended), `source-scope` 400.
 
-Gate: `crates/cli/tests/work.rs` (a live door, a stdio cascade probe `tests/resources/annotators/tally.py`, real
+Gate: `crates/cli/tests/work.rs` (`/annotators`, the preflight, a live door, a stdio cascade probe `tests/resources/annotators/tally.py`, real
 workers).
 - The graph is validated and indexed once (`egraph_core::lookup::Lookup`); a request walks only the subtree asked.
   Answers are open to any origin: the door is local, the viewer is served elsewhere.

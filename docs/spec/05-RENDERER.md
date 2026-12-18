@@ -96,7 +96,7 @@ ES module package `@edamlabs/egraph-renderer`. Indicative names:
 ```js
 import { createRenderer } from '@edamlabs/egraph-renderer';
 
-const renderer = createRenderer(hostElement, projection, { theme, locale, config, door, under }); // door, under: 12-INTRINSICS.md
+const renderer = createRenderer(hostElement, projection, { theme, locale, config, door, under }); // door, under: 12-INTRINSICS.md; a door's annotators run from the panel, 13-CONTENT.md (The viewer)
 
 renderer.setProjection(next);                 // replaces the data
 renderer.select({ type: 'container', index }); // also 'unit', 'element', 'signal'

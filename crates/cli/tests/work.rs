@@ -128,6 +128,24 @@ impl Door {
         (head.split(' ').nth(1).unwrap().parse().unwrap(), body.to_owned())
     }
 
+    /// Status and lowercased headers of the `OPTIONS` a browser sends before a cross-origin `POST` or `DELETE`.
+    fn preflight(&self, target: &str) -> (u16, String) {
+        let mut stream = TcpStream::connect(&self.address).unwrap();
+        write!(
+            stream,
+            "OPTIONS {target} HTTP/1.1\r\nHost: {}\r\nOrigin: http://viewer.test\r\nAccess-Control-Request-Method: POST\r\nAccess-Control-Request-Headers: content-type\r\nConnection: close\r\n\r\n",
+            self.address
+        )
+        .unwrap();
+        let mut raw = String::new();
+        stream.read_to_string(&mut raw).unwrap();
+        let (head, _) = raw.split_once("\r\n\r\n").unwrap();
+        (
+            head.split(' ').nth(1).unwrap().parse().unwrap(),
+            head.to_ascii_lowercase(),
+        )
+    }
+
     fn json(&self, method: &str, target: &str) -> (u16, Value) {
         let (status, body) = self.request(method, target);
         (status, serde_json::from_str(&body).expect(&body))
@@ -402,4 +420,42 @@ fn async_content_without_a_root_is_refused() {
     );
     let (code, refusal) = door.json("GET", &format!("/content?node={TOP}&async=true"));
     assert_eq!((code, refusal["code"].as_str()), (404, Some("no-root")), "{refusal}");
+}
+
+#[test]
+fn a_door_lists_the_annotators_it_offers_and_whether_it_keeps_jobs() {
+    let sandbox = Sandbox::new("list");
+    let full = sandbox.door(&["--annotators", &sandbox.annotators("0", ""), "--jobs", &sandbox.jobs()]);
+    let (code, offered) = full.json("GET", "/annotators");
+    assert_eq!(code, 200, "{offered}");
+    assert_eq!(
+        offered,
+        json!({
+            "annotators": [{ "name": "probe.tally", "scope": "node", "cascade": "up", "content": "none" }],
+            "jobs": true,
+        })
+    );
+    let bare = sandbox.door(&[]);
+    assert_eq!(
+        bare.json("GET", "/annotators").1,
+        json!({ "annotators": [], "jobs": false })
+    );
+}
+
+#[test]
+fn a_browser_may_preflight_a_post_and_a_delete() {
+    let sandbox = Sandbox::new("cors");
+    let door = sandbox.door(&[]);
+    let (code, head) = door.preflight(ASK);
+    assert_eq!(code, 204, "{head}");
+    assert!(head.contains("access-control-allow-origin: *"), "{head}");
+    assert!(head.contains("access-control-allow-headers: content-type"), "{head}");
+    let methods = head
+        .lines()
+        .find_map(|line| line.strip_prefix("access-control-allow-methods: "))
+        .unwrap();
+    assert_eq!(
+        methods.split(", ").collect::<std::collections::BTreeSet<_>>(),
+        ["delete", "get", "post"].into_iter().collect()
+    );
 }

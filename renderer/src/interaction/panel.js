@@ -12,7 +12,7 @@ const tiles = (list) => el('div', { class: 'egraph-tiles' }, list.map(([v, k]) =
 const heading = (title, note) => el('h5', { class: 'egraph-h' }, title, note ? el('small', { text: note }) : null);
 
 /** Everything the panel needs to know about one projection; `show(sel)` renders the selection into `root`. */
-export const createPanel = ({ root, projection, unitNames, t, theme, consistent, limit = Infinity, onSelect, onFold }) => {
+export const createPanel = ({ root, projection, unitNames, t, theme, consistent, limit = Infinity, work = null, onSelect, onFold }) => {
   const { containers, units, elements, signals, namespaces = [], intrinsics } = projection;
   const declared = intrinsics ? [intrinsics, ...namespaces] : namespaces;
   const notes = (item, rolled) => sectionsOf(layersOf(item, intrinsics), declared, rolled, t);
@@ -36,6 +36,39 @@ export const createPanel = ({ root, projection, unitNames, t, theme, consistent,
     if (content.text === undefined) return [heading(t('content')), el('p', { class: 'egraph-note', text: t(REFUSED[content.state] ?? REFUSED.missing) })];
     const cut = content.text.length > limit;
     return [heading(t('content'), cut ? t('contentCut', { n: fmt(limit), all: fmt(content.text.length) }) : null), el('pre', { class: 'egraph-code', text: content.text.slice(0, limit) })];
+  };
+  const JOB_STATES = Object.freeze({ running: 'jobRunning', done: 'jobDone', failed: 'jobFailed', cancelled: 'jobCancelled' });
+  const action = (name, text, onClick, attrs = {}) => {
+    const b = el('button', { type: 'button', class: 'egraph-fold', 'data-egraph-action': name, text, ...attrs });
+    b.addEventListener('click', onClick);
+    return b;
+  };
+  /** One annotator's row for a node: the action over its subtree, then how the last run stands (count, bar, words, cancel). */
+  const jobRow = (annotator, id) => {
+    const entry = work.entry(annotator.name, id);
+    const running = entry?.state === 'running';
+    return el(
+      'div',
+      { class: 'egraph-job', 'data-egraph-annotator': annotator.name, 'data-state': entry?.state ?? 'idle' },
+      el('b', { text: annotator.name }),
+      el('em', { text: annotator.cascade === 'up' ? `${annotator.scope} · ${t('cascade')}` : annotator.scope }),
+      action('run', t('runSubtree'), () => work.run(annotator.name, id), running ? { disabled: '' } : {}),
+      entry?.nodes != null ? el('span', { class: 'egraph-note', text: t('workNodes', { n: fmt(entry.nodes) }) }) : null,
+      entry ? el('progress', { max: '1', value: String(entry.progress ?? 0) }) : null,
+      entry ? el('span', { class: 'egraph-note', text: t(JOB_STATES[entry.state]) }) : null,
+      running ? action('cancel', t('cancel'), () => work.cancel(annotator.name, id)) : null,
+      entry?.message ? el('p', { class: 'egraph-err', text: entry.message }) : null,
+    );
+  };
+  /** What the door offers to run on a node, redrawn in place by `refresh()` while a job moves; nothing when it offers none. */
+  let refill = null;
+  const workOf = (item) => {
+    const offered = work?.offered()?.annotators ?? [];
+    if (!offered.length) return [];
+    const box = el('div', { class: 'egraph-work' });
+    refill = () => box.replaceChildren(...offered.map((annotator) => jobRow(annotator, item.id)));
+    refill();
+    return [heading(t('work'), fmt(offered.length)), box];
   };
   const kick = (text, severity) => el('p', { class: 'egraph-kick' }, dot(severity), text);
   const title = (text, sub) => [el('h4', { class: 'egraph-title', text }), sub ? el('p', { class: 'egraph-sub', text: sub }) : null];
@@ -65,6 +98,7 @@ export const createPanel = ({ root, projection, unitNames, t, theme, consistent,
         ...fold(c),
         tiles([[k.totals.units, t('units')], [k.totals.elements, t('elements')], [k.totals.size, t('size')]]),
         ...notes(k, true),
+        ...workOf(k),
         ...signalList(list),
         ...(related.length ? [heading(t('related'), fmt(related.length)), ...related.map(([i, kind, w]) => row({ type: 'container', index: i }, undefined, names[i], `${kind} · ${fmt(w)}`))] : []),
       ];
@@ -78,6 +112,7 @@ export const createPanel = ({ root, projection, unitNames, t, theme, consistent,
         ...title(unitNames[u], k.name),
         tiles([[k.size, t('size')], [own.length, t('elements')]]),
         ...notes(k, true),
+        ...workOf(k),
         heading(t('belongsTo')),
         row({ type: 'container', index: k.container }, undefined, names[k.container], containers[k.container].path),
         ...signalList(list),
@@ -94,6 +129,7 @@ export const createPanel = ({ root, projection, unitNames, t, theme, consistent,
         ...title(k.name, `${t('belongsTo')} ${unitNames[k.unit]}`),
         tiles([[k.size, t('size')]]),
         ...notes(k, false),
+        ...workOf(k),
         ...signalList(k.signal === -1 ? [] : [k.signal]),
         ...sourceOf(k),
         ...contentOf(k),
@@ -129,8 +165,13 @@ export const createPanel = ({ root, projection, unitNames, t, theme, consistent,
   return {
     /** Render `sel` ({ type, index }) or, with a falsy `sel`, the overview. */
     show(sel) {
+      refill = null;
       root.replaceChildren(...(views[sel?.type]?.(sel.index) ?? overview()).filter(Boolean));
       root.scrollTop = 0;
+    },
+    /** Redraw the work section of what is shown, and nothing else: a job moves while the reader scrolls. */
+    refresh() {
+      refill?.();
     },
   };
 };
