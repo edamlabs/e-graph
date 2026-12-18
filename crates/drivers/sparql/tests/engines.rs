@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use egraph_core::model::graph::Graph;
-use egraph_core::naming::Mode;
+use egraph_naming::Mode;
 use egraph_sparql::algo::{bfs, reach};
 use egraph_sparql::arm::open;
 use egraph_sparql::bank::{Engine, UNREACHED};

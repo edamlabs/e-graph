@@ -1,13 +1,13 @@
 //! What a graph becomes in a typed store: its nodes grouped by label, its edges by type and the labels at their ends.
 //!
-//! The names come from [`egraph_core::naming`]: `PascalCase` labels, `UPPER_SNAKE` types, one rule, injective or
+//! The names come from [`egraph_naming`]: `PascalCase` labels, `UPPER_SNAKE` types, one rule, injective or
 //! refused. Every identifier a statement carries is one of these, escaped in backticks; the document's own labels stay
 //! as the `label` property, so a read back returns the graph unchanged. `id` is the identity key of every label.
 
 use std::collections::{BTreeMap, HashMap};
 
 use egraph_core::model::graph::Graph;
-use egraph_core::naming::{Ident, Kind, Mode, Names};
+use egraph_naming::{Ident, Kind, Mode, Names};
 
 use crate::bank::typed::{Slot, TypedStatement, bind};
 use crate::error::{Error, Result};

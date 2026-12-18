@@ -1,0 +1,19 @@
+[package]
+name = "egraph-naming"
+description = "egraph driver naming: the identifier rule and the scope every driver shares, kept out of the core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+egraph-core.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

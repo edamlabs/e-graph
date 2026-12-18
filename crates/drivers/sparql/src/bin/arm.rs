@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::Parser;
-use egraph_core::naming::Mode;
+use egraph_naming::Mode;
 use egraph_sparql::arm::{Run, run};
 use egraph_sparql::bank::{Algorithm, Engine};
 

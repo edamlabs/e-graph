@@ -24,7 +24,7 @@ pub enum Error {
     #[error("unsupported: {0}")]
     Unsupported(String),
     #[error("naming: {0}")]
-    Naming(#[from] egraph_core::naming::NamingError),
+    Naming(#[from] egraph_naming::NamingError),
     #[error("graph: {0}")]
     Graph(String),
 }

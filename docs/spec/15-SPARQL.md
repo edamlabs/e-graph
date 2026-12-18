@@ -1,6 +1,6 @@
 # The SPARQL driver
 
-`crates/drivers/sparql` (`egraph-sparql`, depends on `egraph-core` only) carries a `graph/0.1` document to a triple
+`crates/drivers/sparql` (`egraph-sparql`, depends on `egraph-core` and `egraph-naming`) carries a `graph/0.1` document to a triple
 store as RDF, reads it back unchanged, asks the store a question SPARQL can answer, and turns an RDF ontology into a
 graph. It is the SPARQL family of the query plan (`TODO_query`, step 6). Layer: a driver — it talks to something outside
 the process (two of the three engines run in containers).

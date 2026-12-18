@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::str::FromStr;
 
-use crate::model::graph::Graph;
+use egraph_core::model::graph::Graph;
 
 /// How a driver writes a graph into a store.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]

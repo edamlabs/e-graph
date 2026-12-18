@@ -2,7 +2,7 @@
 //!
 //! Where Cypher and GQL differ the text carries a marker, `{each}` or `{create}`, that the dialect fills.
 
-use egraph_core::naming::Ident;
+use egraph_naming::Ident;
 
 use crate::bank::typed::{Slot, bind};
 use crate::model::Dialect;

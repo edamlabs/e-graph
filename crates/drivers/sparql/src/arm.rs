@@ -4,7 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use egraph_core::naming::Mode;
+use egraph_naming::Mode;
 use serde_json::{Value, json};
 
 use crate::algo;

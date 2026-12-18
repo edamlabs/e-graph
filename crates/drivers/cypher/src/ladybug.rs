@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use egraph_core::model::graph::Graph;
-use egraph_core::naming::{Ident, Mode};
+use egraph_naming::{Ident, Mode};
 use lbug::{Connection, Database, SystemConfig, Value as Cell};
 
 use crate::bank::ladybug::LadybugStatement;

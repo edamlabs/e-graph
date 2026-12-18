@@ -1,6 +1,6 @@
 //! Memgraph statements: schema, load, read back and MAGE calls.
 
-use egraph_core::naming::Ident;
+use egraph_naming::Ident;
 
 use crate::bank::typed::{Slot, bind};
 

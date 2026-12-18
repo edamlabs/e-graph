@@ -34,7 +34,7 @@ pub enum Error {
     #[error("unexpected result: {0}")]
     Shape(String),
     #[error("naming: {0}")]
-    Naming(#[from] egraph_core::naming::NamingError),
+    Naming(#[from] egraph_naming::NamingError),
     #[error("an edge names `{0}`, which the graph does not hold")]
     Dangling(String),
     #[error("the flat mapping has no typed labels or types to ask for")]

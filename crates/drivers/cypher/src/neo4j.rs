@@ -5,7 +5,7 @@ use std::time::Instant;
 use std::collections::BTreeSet;
 
 use egraph_core::model::graph::Graph;
-use egraph_core::naming::Mode;
+use egraph_naming::Mode;
 use neo4rs::BoltType;
 
 use crate::bank::neo4j::{NATURAL, Neo4jStatement, UNDIRECTED};

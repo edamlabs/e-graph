@@ -7,13 +7,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use egraph_core::model::graph::Graph;
-use egraph_core::naming::Mode;
 use egraph_cypher::arm::{self, Args};
 use egraph_cypher::error::Error;
 use egraph_cypher::flat;
 use egraph_cypher::mapping::Mapping;
 use egraph_cypher::model::{Algorithm, Dialect, Engine, Output, Params, Value};
 use egraph_cypher::provider::Provider;
+use egraph_naming::Mode;
 use serde_json::{Value as Json, json};
 
 fn resources() -> PathBuf {

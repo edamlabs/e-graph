@@ -2,8 +2,9 @@
 
 A **driver** takes a `graph/0.1` document to an engine outside (or inside) the process, reads it back, and runs the
 engine's **native** algorithm on it, returning `vertex → value`. The crate is `egraph-cypher` (`crates/drivers/cypher`),
-layer `drivers`: it depends on `egraph-core` only, and the engine clients are reachable only through it
-(`[bans]` in `deny.toml`). One provider per engine, each with its **statement bank** (`src/bank/<engine>.rs`, a typed enum:
+layer `drivers`: it depends on `egraph-core` and `egraph-naming`, and the engine clients are reachable only through it
+(`[bans]` in `deny.toml`). The identifier rule and the scope live in `egraph-naming` (`crates/drivers/naming`), not in the core: a driver is an
+external element, and having none must change nothing the core does; `[bans]` lets only the drivers link it. One provider per engine, each with its **statement bank** (`src/bank/<engine>.rs`, a typed enum:
 schema, load, read back, projection, algorithm calls): no Cypher text lives in logic.
 
 | Engine | Pinned | Client | Algorithms | Run by |
@@ -24,14 +25,14 @@ testing and verifying what was imported, not to rival the engine's own clients. 
 
 ## Typed and flat
 
-`Mode` (`egraph_core::naming`) is `Typed` (the default) or `Flat`. **Typed** is what a system downstream wants: the store
+`Mode` (`egraph_naming`) is `Typed` (the default) or `Flat`. **Typed** is what a system downstream wants: the store
 holds `(:Module)-[:IMPORTS]->(:Module)`, a label per node label, a type per edge label, and `id` is unique per label
 (constraint on Neo4j, index on Memgraph, primary key of the node table on Ladybug). **Flat** is the mapping below, one
 label and one type for all, which the bench measures: the arms set it explicitly (`--mode flat` is their default), so
 `make bench` numbers do not move. Neither mode relabels: the graph's labels are written as they come, renamed only to
 fit the dialect, and relabelling is the core's job upstream (`relabel/0.1`).
 
-**The identifier rule** (`egraph_core::naming`, the same for every driver):
+**The identifier rule** (`egraph_naming`, the same for every driver):
 
 - A node label is `PascalCase`, an edge label `UPPER_SNAKE`. A label is cut into words at every character that is not
   an ASCII letter or digit and at every lower-to-upper step (`HTTPServer` is `HTTP`, `Server`); `my-label`, `my_label`

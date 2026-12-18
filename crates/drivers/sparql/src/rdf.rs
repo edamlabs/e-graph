@@ -7,7 +7,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use egraph_core::model::graph::{Edge, Graph, Node, SCHEMA};
-use egraph_core::naming::{Mode, Names};
+use egraph_naming::{Mode, Names};
 use oxigraph::model::vocab::rdf;
 use oxigraph::model::{Literal, NamedNode, Triple};
 use serde_json::Value;

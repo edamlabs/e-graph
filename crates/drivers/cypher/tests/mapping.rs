@@ -5,12 +5,12 @@
 use std::path::{Path, PathBuf};
 
 use egraph_core::model::graph::Graph;
-use egraph_core::naming::{Kind, Mode, NamingError};
 use egraph_cypher::bank::neo4j::Neo4jStatement;
 use egraph_cypher::bank::typed::Slot;
 use egraph_cypher::error::Error;
 use egraph_cypher::mapping::Mapping;
 use egraph_cypher::model::Dialect;
+use egraph_naming::{Kind, Mode, NamingError};
 use serde_json::json;
 
 fn typed_fixture() -> Graph {

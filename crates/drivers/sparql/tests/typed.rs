@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use egraph_core::model::graph::Graph;
-use egraph_core::naming::{Kind, Mode, NamingError};
+use egraph_naming::{Kind, Mode, NamingError};
 use egraph_sparql::algo::bfs;
 use egraph_sparql::arm::open;
 use egraph_sparql::bank::{Engine, TYPE_BASE, UNREACHED};

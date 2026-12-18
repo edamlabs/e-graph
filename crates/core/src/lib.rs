@@ -8,7 +8,6 @@ pub mod hash;
 pub mod load;
 pub mod lookup;
 pub mod model;
-pub mod naming;
 
 mod catalog;
 mod check;

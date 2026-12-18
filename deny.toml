@@ -39,6 +39,8 @@ deny = [
     { crate = "ureq", wrappers = ["egraph-sparql"] },
     { crate = "neo4rs", wrappers = ["egraph-cypher"] },
     { crate = "lbug", wrappers = ["egraph-cypher"] },
+    # The naming rule belongs to the drivers: nothing else may link it, the core never knows a database identifier.
+    { crate = "egraph-naming", wrappers = ["egraph-cypher", "egraph-sparql"] },
 ]
 
 ##### SOURCES #####

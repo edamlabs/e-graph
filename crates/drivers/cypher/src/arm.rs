@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use clap::Parser;
-use egraph_core::naming::Mode;
+use egraph_naming::Mode;
 use serde::Serialize;
 
 use crate::error::Result;

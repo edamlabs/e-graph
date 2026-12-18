@@ -3,7 +3,7 @@
 #![allow(clippy::unwrap_used, reason = "a failed lookup is the test failing")]
 
 use egraph_core::model::graph::Graph;
-use egraph_core::naming::{Ident, Kind, Mode, Names, NamingError, pascal, upper_snake};
+use egraph_naming::{Ident, Kind, Mode, Names, NamingError, pascal, upper_snake};
 use serde_json::json;
 
 fn graph(nodes: &[&str], edges: &[&str]) -> Graph {

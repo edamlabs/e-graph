@@ -82,6 +82,7 @@ egraph/
     core/                    egraph-core: model, validation, strategies, projection
     cli/                     egraph-cli (binary egraph): validate, project, scan
     wasm/                    egraph-wasm: WebAssembly wrapper
+    drivers/<engine>/        one crate per store (egraph-cypher, egraph-sparql); drivers/naming: egraph-naming, the identifier rule they share
     engine/                  egraph-engine: the generic mechanism a domain runs through (walk, parse, emit)
     domains/<domain>/        one crate per domain: facts, adapters/, model, rules/, view, bank, engine
       code/                  egraph-code: source code; one adapter per language under adapters/

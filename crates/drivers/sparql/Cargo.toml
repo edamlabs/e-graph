@@ -19,6 +19,7 @@ path = "src/bin/ontology.rs"
 [dependencies]
 clap.workspace = true
 egraph-core.workspace = true
+egraph-naming.workspace = true
 oxigraph.workspace = true
 serde.workspace = true
 serde_json.workspace = true

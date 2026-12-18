@@ -746,6 +746,7 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "egraph-core",
+ "egraph-naming",
  "lbug",
  "neo4rs",
  "serde",
@@ -781,6 +782,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "egraph-naming"
+version = "0.1.0"
+dependencies = [
+ "egraph-core",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "egraph-sdk"
 version = "0.1.0"
 dependencies = [
@@ -797,6 +807,7 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "egraph-core",
+ "egraph-naming",
  "oxigraph",
  "serde",
  "serde_json",
