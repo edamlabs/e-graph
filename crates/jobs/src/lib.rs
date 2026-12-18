@@ -5,6 +5,7 @@
 
 pub mod exec;
 pub mod local;
+pub mod slice;
 pub mod state;
 pub mod store;
 pub mod worker;

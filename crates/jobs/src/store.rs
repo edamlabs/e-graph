@@ -97,7 +97,7 @@ impl Store {
     /// # Errors
     /// A directory or file that cannot be written.
     pub fn submit(&self, spec: &Spec) -> Result<(Status, bool), Error> {
-        let id = JobId::of(&spec.manifest, &spec.digest);
+        let id = JobId::for_spec(spec);
         let dir = self.at(&id);
         if dir.join("state.json").exists() {
             return Ok((self.status(&id)?, false));

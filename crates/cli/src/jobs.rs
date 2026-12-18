@@ -4,7 +4,8 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-use clap::Subcommand;
+use clap::{Subcommand, ValueEnum};
+use egraph_core::model::annotation::Depth;
 use egraph_core::model::graph::Graph;
 use egraph_engine::annotator::Mode;
 use egraph_engine::config::{Config, Loaded};
@@ -14,6 +15,30 @@ use egraph_jobs::worker::Worker;
 use serde::Serialize;
 
 use crate::Failure;
+
+/// How far below its node a job reaches.
+#[derive(Debug, Clone, Copy, ValueEnum)]
+pub enum Reach {
+    Node,
+    Subtree,
+}
+
+impl From<Reach> for Depth {
+    fn from(reach: Reach) -> Self {
+        match reach {
+            Reach::Node => Self::Node,
+            Reach::Subtree => Self::Subtree,
+        }
+    }
+}
+
+/// What a submit narrows its jobs to, and where their content is read from.
+#[derive(Debug, Default, Clone)]
+pub struct Aim {
+    pub node: Option<String>,
+    pub depth: Option<Depth>,
+    pub root: Option<PathBuf>,
+}
 
 /// The job API.
 #[derive(Debug, Subcommand)]
@@ -27,6 +52,15 @@ pub enum Jobs {
         /// Where jobs are kept (`<dir>/jobs`).
         #[arg(long)]
         dir: PathBuf,
+        /// Run over this node only, not the whole graph.
+        #[arg(long)]
+        node: Option<String>,
+        /// With `--node`: the node alone, or everything under it.
+        #[arg(long, requires = "node", default_value = "node")]
+        depth: Reach,
+        /// The directory the graph was scanned from: where annotators that ask for content read the files.
+        #[arg(long)]
+        root: Option<PathBuf>,
     },
     /// Where a job is: its state, progress and pid.
     Status {
@@ -64,7 +98,7 @@ fn job(error: &egraph_jobs::store::Error) -> Failure {
 }
 
 /// Submit every job-mode annotator of `loaded` over the graph at `graph`, start a worker for each new one, print them.
-pub fn submit(dir: &Path, graph: &Path, loaded: &Loaded) -> Result<Vec<Status>, Failure> {
+pub fn submit(dir: &Path, graph: &Path, loaded: &Loaded, aim: &Aim) -> Result<Vec<Status>, Failure> {
     let path = fs::canonicalize(graph).map_err(|e| Failure("io", format!("{}: {e}", graph.display())))?;
     let bytes = fs::read(&path).map_err(|e| Failure("io", format!("{}: {e}", path.display())))?;
     let digest = egraph_core::digest(
@@ -84,6 +118,9 @@ pub fn submit(dir: &Path, graph: &Path, loaded: &Loaded) -> Result<Vec<Status>, 
                 digest: digest.clone(),
                 manifest: manifest.clone(),
                 launch: loaded.specs.get(&manifest.namespace.name).cloned(),
+                node: aim.node.clone(),
+                depth: aim.node.as_ref().and(aim.depth),
+                root: aim.root.clone(),
             };
             let (status, created) = store.submit(&spec).map_err(|e| job(&e))?;
             if created {
@@ -99,11 +136,26 @@ impl Jobs {
     /// Run the command.
     pub fn run(self) -> Result<(), Failure> {
         match self {
-            Self::Submit { graph, annotators, dir } => {
+            Self::Submit {
+                graph,
+                annotators,
+                dir,
+                node,
+                depth,
+                root,
+            } => {
                 let loaded = Config::load(&annotators)
                     .map_err(|e| Failure("annotators", e.to_string()))?
                     .registry();
-                submit(&dir, &graph, &loaded).map(drop)
+                let root = root
+                    .map(|root| fs::canonicalize(&root).map_err(|e| Failure("io", format!("{}: {e}", root.display()))))
+                    .transpose()?;
+                let aim = Aim {
+                    node,
+                    depth: Some(depth.into()),
+                    root,
+                };
+                submit(&dir, &graph, &loaded, &aim).map(drop)
             }
             Self::Status { id, dir } => say(&Store::new(&dir).status(&JobId::named(&id)).map_err(|e| job(&e))?),
             Self::Result { id, dir } => say(&Store::new(&dir).result(&JobId::named(&id)).map_err(|e| job(&e))?),

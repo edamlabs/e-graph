@@ -51,9 +51,12 @@ impl Jobs {
             .map_err(|e| Error::Engine(e.to_string()))?;
         let spec = Spec {
             graph: PathBuf::new(),
-            digest: digest.clone(),
+            digest,
             manifest: annotator.manifest().clone(),
             launch: None,
+            node: None,
+            depth: None,
+            root: None,
         };
         let (status, created) = self.store.submit(&spec)?;
         if !created {
@@ -68,6 +71,7 @@ impl Jobs {
                 cancelled: Arc::clone(&cancelled),
             },
         );
+        let job = spec.clone();
         let (store, permits, live) = (self.store.clone(), Arc::clone(&self.permits), Arc::clone(&self.live));
         tokio::spawn(async move {
             let permit = permits.acquire_owned().await;
@@ -76,7 +80,7 @@ impl Jobs {
             let outcome = if started {
                 let (progress, base) = (store.clone(), running.clone());
                 tokio::task::spawn_blocking(move || {
-                    Exec::run(graph, annotator, &digest, &|fraction| {
+                    Exec::run(graph, annotator, &job, &|fraction| {
                         let _ = progress.write(&Status {
                             progress: fraction,
                             ..base.clone()

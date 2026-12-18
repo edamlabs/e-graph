@@ -214,9 +214,14 @@ fn scan(job: &Scan<'_>) -> Result<(), Failure> {
     write(&emit.graph, &graph)?;
     write(&emit.view, &job.out.join("view.json"))?;
     clock.lap(job.timing, "write");
-    loaded
-        .iter()
-        .try_for_each(|l| jobs::submit(job.jobs.unwrap_or(job.out), &graph, l).map(drop))
+    loaded.iter().try_for_each(|l| {
+        let root = fs::canonicalize(job.root).map_err(|e| Failure("io", format!("{}: {e}", job.root.display())))?;
+        let aim = jobs::Aim {
+            root: Some(root),
+            ..jobs::Aim::default()
+        };
+        jobs::submit(job.jobs.unwrap_or(job.out), &graph, l, &aim).map(drop)
+    })
 }
 
 fn run(command: Command) -> Result<(), Failure> {

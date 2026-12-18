@@ -168,8 +168,8 @@ never matters: entries are kept in namespace order.
 **Content**: a node annotator of a direct scan whose manifest says `content: "node"` finds in its input `content`, the
 literal text its node stands for — the whole file when the locator has no range, the bytes `start..end` of it otherwise
 (`13-CONTENT.md`). The texts are those the parse already read, kept past the emit only when an entry asks, so content
-costs nothing to a scan that does not. A node without a locator, a file that was not UTF-8, and every job (it reads a
-finished graph, not a scan) get none: the field is absent, never a guess.
+costs nothing to a scan that does not. A node without a locator and a file that was not UTF-8 get none: the field is
+absent, never a guess. A job reads a finished graph, so it resolves its content from disk instead (see Jobs).
 
 **Stages**: after the emit, per stage in ascending order: node and partition annotators in parallel, then graph
 annotators alone, then a barrier where the patches are sorted `(target, key)`, checked and merged through
@@ -213,9 +213,22 @@ work <id>`, in its own process group and records its pid; a `TERM` to that pid m
 `cancelled`; a worker that dies without ending its job is reported `failed`. Rust callers have the same API in process,
 async: `Jobs::new(dir, concurrency)`, `submit(graph, annotator)`, `status`, `result`, `cancel`.
 
+**A job over a slice, with content.** `spec.json` may also name `node`, `depth` (`node` | `subtree`, `node` when absent)
+and `root` (the directory the graph was scanned from). The id then hashes the node and the depth too, so the same slice
+is one job and a whole-graph job (no `node`) keeps the id it always had. `Exec` hands the schedule only the slice: the
+node (and its subtree) and every edge touching it, the far end of an edge outside the slice left dangling. Ancestors
+are dropped on purpose: a node annotator's `ancestors` stop at the slice's top, and a value aimed at a node above it is
+refused as naming no node, so the document writes only nodes of the slice; the digest it carries is that of the whole
+graph, so `egraph annotate` merges it into the graph it was cut from. A graph-scope annotator over a slice sees the
+slice, and its graph-level values describe it. An annotator whose manifest says `content: "node"` gets each node's text
+resolved through `egraph-content` from `root`: each file once, checked against the digest of its file node, and fed to
+the same `Texts` map the scan uses. A file that changed since the scan (`stale`) or is gone (`missing`) gives its nodes
+no content and one `refused` record in the document's `errors`, target `source:<uri>`; a content job with no `root`
+records one `refused` too. The job still ends `done`: a refusal is not the annotator's failure.
+
 ```sh
 egraph scan <root> --out out/ --annotators annotators.toml [--jobs dir]   # direct annotators run; job ones are submitted, ids printed
-egraph jobs submit --graph out/graph.json --annotators annotators.toml --dir D
+egraph jobs submit --graph out/graph.json --annotators annotators.toml --dir D [--node ID --depth node|subtree] [--root TREE]
 egraph jobs status <id> --dir D        # {"state":"running","progress":0.4,"pid":…}
 egraph jobs result <id> --dir D        # the annotation/0.1 document
 egraph jobs cancel <id> --dir D

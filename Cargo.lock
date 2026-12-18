@@ -535,6 +535,7 @@ dependencies = [
 name = "egraph-jobs"
 version = "0.1.0"
 dependencies = [
+ "egraph-content",
  "egraph-core",
  "egraph-engine",
  "serde",

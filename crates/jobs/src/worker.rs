@@ -80,10 +80,10 @@ impl Worker {
             return fail("the annotator's manifest changed since the job was submitted".to_owned());
         }
         let last = Mutex::new(0.0_f64);
-        let (digest, running) = (spec.digest.clone(), status.clone());
+        let running = status.clone();
         let writer = store.clone();
         let mut task = tokio::task::spawn_blocking(move || {
-            Exec::run(graph, annotator, &digest, &|fraction| {
+            Exec::run(graph, annotator, &spec, &|fraction| {
                 let mut seen = last.lock().unwrap_or_else(PoisonError::into_inner);
                 if fraction - *seen >= STEP {
                     *seen = fraction;

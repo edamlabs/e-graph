@@ -72,8 +72,10 @@ Gate: `renderer/tests/lazy.test.js`, `renderer/tests/content.test.js`, `tests/in
 ## Annotators
 
 An annotator asks in its manifest, `content: "node"`, and the scan hands each node its text in the input, sliced from
-the sources the parse already holds — no second read, no port (`10-ENGINE.md`, Annotators). Jobs get none yet: they
-read a finished graph, and resolving through this crate's ports from the job worker is the next step when one needs it.
+the sources the parse already holds — no second read, no port (`10-ENGINE.md`, Annotators). A job reads a finished
+graph, so it resolves through this crate: `Resolver::resolve_files` reads each file of its slice once from the job's
+`root` (`FilePort`), checks it against the digest of its file node and fills the engine's `Texts`; a stale or missing
+file gives its nodes none and a `refused` record in the job's document (`10-ENGINE.md`, Jobs).
 Both SDKs carry it: `Declare::content` and `NodeView.content` in Rust, `content = Content.NODE` and `NodeInput.content`
 in Python.
 

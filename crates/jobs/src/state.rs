@@ -4,11 +4,13 @@ use std::fmt::{self, Write};
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use egraph_core::model::annotation::Depth;
 use egraph_engine::annotator::Manifest;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-/// A job's id: the hex SHA-256 of the annotator's manifest, the digest of the graph it reads and its scope.
+/// A job's id: the hex SHA-256 of the annotator's manifest, the digest of the graph it reads and its scope; a job
+/// over a slice adds the node and the depth, so a whole-graph job keeps the id it always had.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize, Serialize)]
 #[serde(transparent)]
 pub struct JobId(String);
@@ -23,10 +25,29 @@ impl JobId {
         hasher.update(digest.as_bytes());
         hasher.update(b"\n");
         hasher.update(serde_json::to_vec(&manifest.scope).unwrap_or_default());
-        Self(hasher.finalize().iter().fold(String::new(), |mut hex, byte| {
+        Self(Self::hex(&hasher.finalize()))
+    }
+
+    /// The id of the job of `spec`: a whole-graph job is `of` its manifest and digest, a slice adds what it names.
+    #[must_use]
+    pub fn for_spec(spec: &Spec) -> Self {
+        let Some(node) = spec.node.as_deref() else {
+            return Self::of(&spec.manifest, &spec.digest);
+        };
+        let mut hasher = Sha256::new();
+        hasher.update(Self::of(&spec.manifest, &spec.digest).as_str().as_bytes());
+        hasher.update(b"\n");
+        hasher.update(node.as_bytes());
+        hasher.update(b"\n");
+        hasher.update(serde_json::to_vec(&spec.depth.unwrap_or(Depth::Node)).unwrap_or_default());
+        Self(Self::hex(&hasher.finalize()))
+    }
+
+    fn hex(bytes: &[u8]) -> String {
+        bytes.iter().fold(String::new(), |mut hex, byte| {
             let _ = write!(hex, "{byte:02x}");
             hex
-        }))
+        })
     }
 
     /// An id as a caller wrote it; whether it names a job is the store's to say.
@@ -148,4 +169,13 @@ pub struct Spec {
     /// How to start the annotator; absent for a job run in the process that submitted it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub launch: Option<egraph_engine::stdio::Spec>,
+    /// The node the job is about; the whole graph when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub node: Option<String>,
+    /// The node alone or everything under it; the node alone when absent. Read only with a `node`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub depth: Option<Depth>,
+    /// The directory the graph was scanned from: where the nodes' files are read for content.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub root: Option<PathBuf>,
 }
