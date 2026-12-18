@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use egraph_core::model::graph::{Edge, Graph, Node, SCHEMA};
 use egraph_naming::{Mode, Names};
 use oxigraph::model::vocab::rdf;
-use oxigraph::model::{Literal, NamedNode, Triple};
+use oxigraph::model::{GraphName, Literal, NamedNode, Triple};
 use serde_json::Value;
 
 use crate::bank::{self, Statement, Term};
@@ -137,6 +137,26 @@ pub fn encode(graph: &Graph, mapping: &Mapping) -> Result<Vec<Triple>> {
     Ok(out.0)
 }
 
+/// The graph written into the store: flat, it replaces the whole store (the bench owns it); typed, it replaces the
+/// named graph of the mapping's scope and nothing else, so the user's own graphs and the other scopes stay.
+///
+/// # Errors
+/// [`encode`] refused the graph, the mapping is typed and has no scope, or the store failed.
+pub fn ingest(store: &mut dyn Triplestore, graph: &Graph, mapping: &Mapping) -> Result<()> {
+    put(store, encode(graph, mapping)?, mapping)
+}
+
+/// [`ingest`] for triples already encoded.
+///
+/// # Errors
+/// The mapping is typed and has no scope, or the store failed.
+pub fn put(store: &mut dyn Triplestore, triples: Vec<Triple>, mapping: &Mapping) -> Result<()> {
+    match mapping.graph()? {
+        None => store.load(triples),
+        Some(name) => store.replace(GraphName::NamedNode(named(&name)?), triples),
+    }
+}
+
 /// The pairs of ids joined by an edge of a type between nodes of two labels, as the document names them.
 ///
 /// # Errors
@@ -151,7 +171,12 @@ pub fn linked(
     (mapping.mode == Mode::Typed)
         .then_some(())
         .ok_or_else(|| Error::Unsupported("the flat mapping has no classes or predicates to ask for".into()))?;
-    let statement = Statement::linked(&mapping.class(from)?, &mapping.predicate(kind)?, &mapping.class(to)?);
+    let statement = Statement::linked(
+        mapping.graph()?.as_deref(),
+        &mapping.class(from)?,
+        &mapping.predicate(kind)?,
+        &mapping.class(to)?,
+    );
     store
         .select(&statement)?
         .iter()
@@ -172,12 +197,13 @@ fn json(row: &Row, key: &str) -> Result<Option<Value>> {
         .map_err(Error::from)
 }
 
-/// The graph a store holds, read back through the statements of the bank.
+/// The graph a store holds, read back through the statements of the bank: the named graph `dataset` (a scope's), or
+/// the store's own default when there is none.
 ///
 /// # Errors
 /// The store failed, or its content is not what [`encode`] writes.
-pub fn decode(store: &dyn Triplestore) -> Result<Graph> {
-    let meta = store.select(&Statement::Meta.render(""))?;
+pub fn decode(store: &dyn Triplestore, dataset: Option<&str>) -> Result<Graph> {
+    let meta = store.select(&Statement::Meta.render_in("", dataset))?;
     let meta = meta
         .first()
         .ok_or_else(|| Error::Rdf("no eg:Graph resource in the store".into()))?;
@@ -186,7 +212,7 @@ pub fn decode(store: &dyn Triplestore) -> Result<Graph> {
         return Err(Error::Rdf(format!("schema {schema}, this driver reads {SCHEMA}")));
     }
     let nodes = store
-        .select(&Statement::Nodes.render(""))?
+        .select(&Statement::Nodes.render_in("", dataset))?
         .iter()
         .map(|row| {
             Ok(Node {
@@ -207,7 +233,7 @@ pub fn decode(store: &dyn Triplestore) -> Result<Graph> {
         })
         .collect::<Result<_>>()?;
     let edges = store
-        .select(&Statement::Edges.render(""))?
+        .select(&Statement::Edges.render_in("", dataset))?
         .iter()
         .map(|row| {
             Ok(Edge {

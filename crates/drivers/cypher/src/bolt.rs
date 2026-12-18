@@ -187,9 +187,24 @@ impl Bolt {
     /// # Errors
     /// The server refuses a batch.
     pub async fn batches(&self, text: &str, rows: Vec<BoltType>, size: usize) -> Result<()> {
+        self.batches_with(text, rows, size, Vec::new()).await
+    }
+
+    /// [`Self::batches`] with `params` beside `$rows` in every request.
+    ///
+    /// # Errors
+    /// The server refuses a batch.
+    pub async fn batches_with(
+        &self,
+        text: &str,
+        rows: Vec<BoltType>,
+        size: usize,
+        params: Vec<(&str, BoltType)>,
+    ) -> Result<()> {
         for chunk in rows.chunks(size) {
             let list = BoltType::List(BoltList::from(chunk.to_vec()));
-            self.run(text, vec![(param::ROWS, list)]).await?;
+            self.run(text, [vec![(param::ROWS, list)], params.clone()].concat())
+                .await?;
         }
         Ok(())
     }
@@ -203,6 +218,14 @@ pub fn pairs(rows: &[Row]) -> Result<BTreeSet<(String, String)>> {
     rows.iter()
         .map(|row| Ok((row.get(edge::FROM)?, row.get(edge::TO)?)))
         .collect()
+}
+
+/// The `value` column of a user's own statement, as text.
+///
+/// # Errors
+/// A row without a text `value`.
+pub fn values(rows: &[Row]) -> Result<BTreeSet<String>> {
+    rows.iter().map(|row| row.get(VALUE).map_err(Error::from)).collect()
 }
 
 /// The sorted output of algorithm rows.

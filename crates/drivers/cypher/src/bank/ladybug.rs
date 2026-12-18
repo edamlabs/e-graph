@@ -1,6 +1,6 @@
 //! Ladybug statements: schema-first DDL, bulk `COPY`, read back and the recursive-relationship traversals.
 
-use egraph_naming::Ident;
+use egraph_naming::{Ident, Scope};
 
 use crate::bank::typed::{Slot, bind};
 
@@ -16,9 +16,18 @@ pub enum LadybugStatement {
     CopyEdges,
     NodeTableTyped,
     RelGroupTyped,
+    MarkerTable,
+    ShowGroup,
+    AddPair,
+    ClearScopeEdges,
+    ClearScopeNodes,
+    RegisterScope,
+    ReadNodesScoped,
+    ReadEdgesScoped,
+    LinkedScoped,
+    CountScoped,
     CopyNodesTyped,
     CopyEdgesTyped,
-    CountTyped,
     BfsTyped,
     SsspTyped,
     ReadNodes,
@@ -45,20 +54,44 @@ impl LadybugStatement {
             Self::EdgeTable => "CREATE REL TABLE EDGE(FROM Node TO Node, label STRING, weight DOUBLE, props STRING)",
             Self::CopyNodes => "COPY Node FROM '{path}'",
             Self::CopyEdges => "COPY EDGE FROM '{path}'",
-            Self::CountTyped => "MATCH (n) RETURN count(n)",
+            // ### A table is shared by every scope that uses its label, so the key is `scope:id`: an id alone may repeat.
             Self::NodeTableTyped => {
-                "CREATE NODE TABLE {label}(id STRING, label STRING, name STRING, parent STRING, metrics STRING, \
-                 props STRING, source STRING, traits STRING, PRIMARY KEY (id))"
+                "CREATE NODE TABLE IF NOT EXISTS {label}(key STRING, scope STRING, id STRING, label STRING, \
+                 name STRING, parent STRING, metrics STRING, props STRING, source STRING, traits STRING, \
+                 PRIMARY KEY (key))"
             }
             // ### One group per type: a table per pair of labels, all answering to the type's own name.
-            Self::RelGroupTyped => "CREATE REL TABLE GROUP {type} ({pairs}, label STRING, weight DOUBLE, props STRING)",
+            Self::RelGroupTyped => {
+                "CREATE REL TABLE GROUP IF NOT EXISTS {type} ({pairs}, label STRING, weight DOUBLE, props STRING)"
+            }
+            // ### The marker: a node table holding one row per scope, so a scope's property exists to be matched.
+            Self::MarkerTable => "CREATE NODE TABLE IF NOT EXISTS EGraph(key STRING, scope STRING, PRIMARY KEY (key))",
+            Self::ShowGroup => "CALL show_connection('{type_bare}') RETURN *",
+            Self::AddPair => "ALTER TABLE {type} ADD FROM {from} TO {to}",
+            Self::ClearScopeEdges => "MATCH (a)-[e]->(b) WHERE a.scope = $scope AND b.scope = $scope DELETE e",
+            Self::ClearScopeNodes => "MATCH (n) WHERE n.scope = $scope DETACH DELETE n",
+            Self::RegisterScope => "CREATE (:EGraph {key: $scope, scope: $scope})",
+            Self::CountScoped => "MATCH (n) WHERE n.scope = $scope AND label(n) <> 'EGraph' RETURN count(n)",
+            Self::ReadNodesScoped => {
+                "MATCH (n) WHERE n.scope = $scope AND label(n) <> 'EGraph' \
+                 RETURN n.id AS id, n.label AS label, n.name AS name, n.parent AS parent, \
+                 n.metrics AS metrics, n.props AS props, n.source AS source, n.traits AS traits"
+            }
+            Self::ReadEdgesScoped => {
+                "MATCH (a)-[e]->(b) WHERE a.scope = $scope AND b.scope = $scope \
+                 RETURN a.id AS from, b.id AS to, e.label AS label, e.weight AS weight, e.props AS props"
+            }
+            Self::LinkedScoped => {
+                "MATCH (a:{from})-[:{type}]->(b:{to}) WHERE a.scope = $scope AND b.scope = $scope \
+                 RETURN a.id AS from, b.id AS to"
+            }
             Self::CopyNodesTyped => "COPY {label} FROM '{path}'",
             Self::CopyEdgesTyped => "COPY {type} FROM '{path}'",
             Self::BfsTyped => {
-                "MATCH (s {id: $source})-[e* SHORTEST 1..{depth}]->(t) RETURN t.id AS id, length(e) AS value"
+                "MATCH (s {scope: $scope, id: $source})-[e* SHORTEST 1..{depth}]->(t) RETURN t.id AS id, length(e) AS value"
             }
             Self::SsspTyped => {
-                "MATCH (s {id: $source})-[e* WSHORTEST(weight) 1..{depth}]->(t) RETURN t.id AS id, cost(e) AS value"
+                "MATCH (s {scope: $scope, id: $source})-[e* WSHORTEST(weight) 1..{depth}]->(t) RETURN t.id AS id, cost(e) AS value"
             }
             Self::ReadNodes => {
                 "MATCH (n:Node) RETURN n.id AS id, n.label AS label, n.name AS name, n.parent AS parent, \
@@ -99,6 +132,12 @@ impl LadybugStatement {
     #[must_use]
     pub fn bound(self, slots: &[(Slot, &Ident)], path: &str, depth: usize, serial: bool) -> String {
         bind(&self.text(path, depth, serial), slots)
+    }
+
+    /// The primary key of a node in a table its scope shares with others.
+    #[must_use]
+    pub fn key(scope: &Scope, id: &str) -> String {
+        format!("{scope}:{id}")
     }
 
     /// The group of relationship tables of a type, one per pair of end labels.

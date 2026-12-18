@@ -12,6 +12,9 @@ pub enum MemgraphStatement {
     CreateIndex,
     DropIndexTyped,
     CreateIndexTyped,
+    ConstraintScope,
+    ClearScopeEdges,
+    ClearScopeNodes,
     LoadNodesTyped,
     LoadEdgesTyped,
     BfsTyped,
@@ -38,19 +41,25 @@ impl MemgraphStatement {
             Self::Version => "SHOW VERSION",
             Self::DropIndex => "DROP INDEX ON :Node(id)",
             Self::CreateIndex => "CREATE INDEX ON :Node(id)",
-            Self::DropIndexTyped => "DROP INDEX ON :{label}(id)",
-            Self::CreateIndexTyped => "CREATE INDEX ON :{label}(id)",
+            Self::DropIndexTyped => "DROP INDEX ON :EGraph(id)",
+            Self::CreateIndexTyped => "CREATE INDEX ON :EGraph(id)",
+            // ### An id is unique within its scope, never across scopes or against the user's nodes.
+            Self::ConstraintScope => "CREATE CONSTRAINT ON (n:EGraph) ASSERT n.scope, n.id IS UNIQUE",
+            Self::ClearScopeEdges => "MATCH (a:EGraph {scope: $scope})-[e]->(b:EGraph {scope: $scope}) DELETE e",
+            Self::ClearScopeNodes => "MATCH (n:EGraph {scope: $scope}) DETACH DELETE n",
             Self::LoadNodesTyped => {
-                "UNWIND $rows AS r CREATE (:{label} {id: r.id, label: r.label, name: r.name, parent: r.parent, \
+                "UNWIND $rows AS r CREATE (:EGraph:{label} {scope: $scope, id: r.id, label: r.label, name: r.name, parent: r.parent, \
                  metrics: r.metrics, props: r.props, source: r.source, traits: r.traits})"
             }
             Self::LoadEdgesTyped => {
-                "UNWIND $rows AS r MATCH (a:{from} {id: r.from}), (b:{to} {id: r.to}) \
+                "UNWIND $rows AS r MATCH (a:EGraph:{from} {scope: $scope, id: r.from}), (b:EGraph:{to} {scope: $scope, id: r.to}) \
                  CREATE (a)-[:{type} {label: r.label, weight: r.weight, props: r.props}]->(b)"
             }
-            Self::BfsTyped => "MATCH p = (s {id: $source})-[*BFS]->(t) RETURN t.id AS id, size(p) AS value",
+            Self::BfsTyped => {
+                "MATCH p = (s:EGraph {scope: $scope, id: $source})-[*BFS]->(t) RETURN t.id AS id, size(p) AS value"
+            }
             Self::SsspTyped => {
-                "MATCH (s {id: $source})-[r *WSHORTEST (r, n | r.weight) total]->(t) \
+                "MATCH (s:EGraph {scope: $scope, id: $source})-[r *WSHORTEST (r, n | r.weight) total]->(t) \
                  RETURN t.id AS id, total AS value"
             }
             Self::Clear => "MATCH (n) DETACH DELETE n",

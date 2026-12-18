@@ -50,6 +50,25 @@ classes, `UPPER_SNAKE` predicates, injective or refused), and because one base h
 node label and an edge label with one name are refused too (`NamingError::Overlap`). `rdf::linked` is the retrieval:
 the id pairs a type joins between two labels (`Statement::Linked`).
 
+### Scope: a named graph per ingest
+
+A typed ingest never clears the store. `Mapping::scope` (`egraph_naming::Scope`) is required for typed mode
+(`Error::NoScope` without it; no default, for the reason given in `14-DRIVERS.md`), and the triples go into the named
+graph `<base>graph/<scope>`: `rdf::ingest` replaces that graph and no other, so the default graph, the user's own named
+graphs and the other scopes stay. Flat writes the store's default and replaces the whole store, as the bench does.
+Reads (`decode`, `linked`, `algo::bfs`, `algo::reach`) take the graph name and put `FROM <graph>` in front of `WHERE`
+(`{dataset}` in the bank's statements), so every engine answers from that graph alone.
+
+| Engine | Replace of one graph |
+| --- | --- |
+| Oxigraph | `DROP SILENT GRAPH <g>` (`bank::Update`), then the bulk loader into `g` |
+| Fuseki | Graph Store `PUT ?graph=<g>`: replaces that graph alone, the `DROP` and the load in one request |
+| QLever | no update exists: one N-Quads file per graph, the index rebuilt from every file (`graph.nt` stays the default graph until it is replaced alone) |
+
+Engine differences measured by the test (a user triple in the default graph and one in another named graph, scopes
+A and B, then A again with another graph): Fuseki's unqualified default graph is the union of the named graphs (the
+real one is `urn:x-arq:DefaultGraph`); QLever's is the union of every graph. A read under `FROM` is exact on all three.
+
 ## BFS
 
 SPARQL 1.1 has no graph algorithms, and a property path (`eg:link+`, `eg:link*`) returns the set a path reaches, never
@@ -61,7 +80,7 @@ vertices BFS gives a depth. Every other algorithm of `bench/1` has no SPARQL for
 ## The arm
 
 ```
-egraph-sparql-arm --engine oxigraph|qlever|fuseki --dataset <dir> --algorithm <name> --out <dir> [--threads N] [--work <dir>] [--mode flat|typed]
+egraph-sparql-arm --engine oxigraph|qlever|fuseki --dataset <dir> --algorithm <name> --out <dir> [--threads N] [--work <dir>] [--mode flat|typed] [--scope <name>]
 ```
 
 Writes `result.json` (`bench/1`) and `output.tsv` (`vertex<TAB>depth`, sorted by numeric vertex id; a vertex the search
@@ -97,7 +116,7 @@ write 56 ms), 12 ranks, depth 13. The data is downloaded to `.ergon/scratch/quer
 | --- | --- |
 | `make sparql-up` | pull the two images |
 | `make sparql-down` | remove, by recorded id, any container this driver left |
-| `make sparql-test` | the `#[ignore]` server tests (Fuseki, QLever), one at a time, then `sparql-down` |
+| `make sparql-test` | every `#[ignore]` server test of the crate (Fuseki, QLever; engines and typed), one thread, then `sparql-down` |
 | `make ontology IN=f OUT=d` | convert an ontology |
 
 Oxigraph and the ontology tests run with `cargo test -p egraph-sparql`.

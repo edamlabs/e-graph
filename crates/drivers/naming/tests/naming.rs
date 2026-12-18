@@ -3,7 +3,7 @@
 #![allow(clippy::unwrap_used, reason = "a failed lookup is the test failing")]
 
 use egraph_core::model::graph::Graph;
-use egraph_naming::{Ident, Kind, Mode, Names, NamingError, pascal, upper_snake};
+use egraph_naming::{Ident, Kind, Mode, Names, NamingError, Scope, pascal, upper_snake};
 use serde_json::json;
 
 fn graph(nodes: &[&str], edges: &[&str]) -> Graph {
@@ -162,4 +162,18 @@ fn one_label_is_named_without_the_graph() {
         "CodeMyFile"
     );
     assert_eq!(Ident::of(Kind::Edge, "imports", None).unwrap().as_str(), "IMPORTS");
+}
+
+#[test]
+fn a_scope_is_a_non_empty_word_of_letters_digits_underscore_and_hyphen() {
+    for good in ["a", "repo1", "e-graph", "my_scope", "9lives"] {
+        assert_eq!(good.parse::<Scope>().unwrap().as_str(), good);
+    }
+    for bad in ["", "-a", "a b", "a:b", "a/b", "ü", "a.b"] {
+        assert_eq!(
+            bad.parse::<Scope>().unwrap_err(),
+            NamingError::Scope(bad.to_owned()),
+            "{bad:?}"
+        );
+    }
 }

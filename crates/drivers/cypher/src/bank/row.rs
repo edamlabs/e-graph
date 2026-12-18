@@ -31,6 +31,7 @@ pub mod edge {
 /// Statement parameter names.
 pub mod param {
     pub const ROWS: &str = "rows";
+    pub const SCOPE: &str = "scope";
     pub const GRAPH: &str = "graph";
     pub const ORIENTATION: &str = "orientation";
     pub const SOURCE: &str = "source";

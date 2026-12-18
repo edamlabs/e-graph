@@ -126,6 +126,7 @@ async fn arm_writes(engine: Engine, algorithm: Algorithm) -> (PathBuf, Json) {
         threads: 2,
         dialect: Dialect::Cypher,
         mode: Mode::Flat,
+        scope: None,
     };
     arm::run(&args).await.unwrap();
     let result = serde_json::from_str(&std::fs::read_to_string(out.join("result.json")).unwrap()).unwrap();

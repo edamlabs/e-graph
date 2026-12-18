@@ -21,11 +21,18 @@ fn values(ids: &[&str]) -> String {
         .join(" ")
 }
 
-/// The depth of every vertex from `source`: `UNREACHED` when the search never gets there.
+/// The depth of every vertex from `source` in the graph `dataset` (a scope's named graph, or the store's default):
+/// `UNREACHED` when the search never gets there.
 ///
 /// # Errors
 /// The store failed a statement.
-pub fn bfs(store: &dyn Triplestore, source: &str, directed: bool, vertices: &[String]) -> Result<HashMap<String, i64>> {
+pub fn bfs(
+    store: &dyn Triplestore,
+    dataset: Option<&str>,
+    source: &str,
+    directed: bool,
+    vertices: &[String],
+) -> Result<HashMap<String, i64>> {
     let step = if directed {
         Statement::Step
     } else {
@@ -39,7 +46,7 @@ pub fn bfs(store: &dyn Triplestore, source: &str, directed: bool, vertices: &[St
         let mut next = Vec::new();
         for chunk in frontier.chunks(CHUNK) {
             let ids: Vec<&str> = chunk.iter().map(String::as_str).collect();
-            for row in store.select(&step.render(&values(&ids)))? {
+            for row in store.select(&step.render_in(&values(&ids), dataset))? {
                 if let Some(id) = row.get("id").filter(|id| !depth.contains_key(*id)) {
                     depth.insert(id.clone(), level);
                     next.push(id.clone());
@@ -58,9 +65,9 @@ pub fn bfs(store: &dyn Triplestore, source: &str, directed: bool, vertices: &[St
 ///
 /// # Errors
 /// The store failed the statement.
-pub fn reach(store: &dyn Triplestore, source: &str) -> Result<Vec<String>> {
+pub fn reach(store: &dyn Triplestore, dataset: Option<&str>, source: &str) -> Result<Vec<String>> {
     let mut ids: Vec<String> = store
-        .select(&Statement::Reach.render(&format!("<{}>", bank::node_iri(source))))?
+        .select(&Statement::Reach.render_in(&format!("<{}>", bank::node_iri(source)), dataset))?
         .into_iter()
         .filter_map(|mut row| row.remove("id"))
         .collect();

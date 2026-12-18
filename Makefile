@@ -89,8 +89,8 @@ drivers-up: ## Neo4j (+GDS) and Memgraph (+MAGE) as containers on 45790-45792, s
 drivers-down: ## stop and remove the containers `drivers-up` started, by the ids it kept
 	@bash tools/drivers/down.sh
 
-drivers-test: ## the Cypher drivers against the live servers (make drivers-up first); one thread, the servers hold one graph
-	@cargo test -q --locked -p egraph-cypher --test engines -- --ignored --test-threads=1 $(ARGS)
+drivers-test: ## every live test of the Cypher drivers against the servers (make drivers-up first); one thread, the servers hold one graph
+	@cargo test -q --locked -p egraph-cypher -- --ignored --test-threads=1 $(ARGS)
 
 sparql-up: ## pull the QLever and Jena Fuseki images the SPARQL driver starts (the driver itself starts and removes its containers)
 	@docker pull adfreiburg/qlever
@@ -99,8 +99,8 @@ sparql-up: ## pull the QLever and Jena Fuseki images the SPARQL driver starts (t
 sparql-down: ## remove, by the container id recorded at start, every container the SPARQL driver left behind
 	@for f in target/sparql/records/*.cid target/tmp/sparql/records/*.cid; do [ -f "$$f" ] || continue; docker rm -f "$$(cat $$f)" >/dev/null 2>&1 || true; done
 
-sparql-test: ## the SPARQL driver against Fuseki and QLever in Docker (ignored by default; one at a time, then cleaned up)
-	@cargo test -q --locked -p egraph-sparql --test engines -- --ignored --test-threads=1 $(ARGS); status=$$?; $(MAKE) sparql-down; exit $$status
+sparql-test: ## every live test of the SPARQL driver against Fuseki and QLever in Docker (ignored by default; one at a time, then cleaned up)
+	@cargo test -q --locked -p egraph-sparql -- --ignored --test-threads=1 $(ARGS); status=$$?; $(MAKE) sparql-down; exit $$status
 
 ontology: ## an ontology (owl, rdf, ttl, nt) as graph.json and view.json: make ontology IN=file OUT=dir
 	@cargo run -q --release --locked -p egraph-sparql --bin egraph-ontology -- --input $(IN) --out $(OUT)

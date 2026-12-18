@@ -39,6 +39,10 @@ pub enum Error {
     Dangling(String),
     #[error("the flat mapping has no typed labels or types to ask for")]
     Flat,
+    #[error("a typed ingest needs a scope: it replaces what its own scope wrote and nothing else")]
+    NoScope,
+    #[error("the node label `{0}` is named as the marker every typed node carries")]
+    Reserved(String),
     #[error("dataset: {0}")]
     Dataset(String),
 }

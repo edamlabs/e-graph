@@ -68,6 +68,9 @@ pub const TYPE_BASE: &str = "https://github.com/edamlabs/e-graph/ns/type/";
 /// The named graph the Graph Store protocol writes into.
 pub const DATA_GRAPH: &str = "https://github.com/edamlabs/e-graph/ns/data";
 
+/// Where a scope's named graph sits under the IRI base: `<base>graph/<scope>`.
+pub const SCOPE_SEGMENT: &str = "graph/";
+
 /// The IRI of the one `eg:Graph` resource.
 #[must_use]
 pub fn graph_iri() -> String {
@@ -96,6 +99,9 @@ pub fn edge_iri(index: usize) -> String {
 /// The placeholder a statement holds where the caller's values go.
 pub const SLOT: &str = "{slot}";
 
+/// The placeholder before `WHERE`: the dataset clause (`FROM <graph>`) of a read, empty for the store's own default.
+pub const DATASET: &str = "{dataset}";
+
 /// Every SPARQL statement the driver runs. A statement is a member of this bank, never an inline string.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Statement {
@@ -123,49 +129,80 @@ impl Statement {
     pub const fn text(self) -> &'static str {
         match self {
             Self::Meta => {
-                "SELECT ?schema ?domain ?title WHERE { ?g a eg:Graph ; eg:schema ?schema . \
+                "SELECT ?schema ?domain ?title {dataset}WHERE { ?g a eg:Graph ; eg:schema ?schema . \
                  OPTIONAL { ?g eg:domain ?domain } OPTIONAL { ?g eg:title ?title } }"
             }
             Self::Nodes => {
-                "SELECT ?id ?label ?name ?parent ?metrics ?props ?source WHERE { \
+                "SELECT ?id ?label ?name ?parent ?metrics ?props ?source {dataset}WHERE { \
                  ?n a eg:Node ; eg:seq ?seq ; eg:id ?id ; eg:label ?label ; eg:name ?name . \
                  OPTIONAL { ?n eg:parent ?p . ?p eg:id ?parent } \
                  OPTIONAL { ?n eg:metrics ?metrics } OPTIONAL { ?n eg:props ?props } \
                  OPTIONAL { ?n eg:source ?source } } ORDER BY ?seq"
             }
             Self::Edges => {
-                "SELECT ?from ?to ?label ?weight ?props WHERE { \
+                "SELECT ?from ?to ?label ?weight ?props {dataset}WHERE { \
                  ?e a eg:Edge ; eg:index ?index ; eg:from ?f ; eg:to ?t ; eg:label ?label ; eg:weight ?weight . \
                  ?f eg:id ?from . ?t eg:id ?to . OPTIONAL { ?e eg:props ?props } } ORDER BY ?index"
             }
-            Self::Step => "SELECT DISTINCT ?id WHERE { VALUES ?s { {slot} } ?s eg:link ?o . ?o eg:id ?id }",
+            Self::Step => "SELECT DISTINCT ?id {dataset}WHERE { VALUES ?s { {slot} } ?s eg:link ?o . ?o eg:id ?id }",
             Self::StepUndirected => {
-                "SELECT DISTINCT ?id WHERE { VALUES ?s { {slot} } \
+                "SELECT DISTINCT ?id {dataset}WHERE { VALUES ?s { {slot} } \
                  { ?s eg:link ?o } UNION { ?o eg:link ?s } ?o eg:id ?id }"
             }
-            Self::Reach => "SELECT DISTINCT ?id WHERE { {slot} eg:link* ?o . ?o eg:id ?id }",
+            Self::Reach => "SELECT DISTINCT ?id {dataset}WHERE { {slot} eg:link* ?o . ?o eg:id ?id }",
             Self::Count => "SELECT (COUNT(*) AS ?count) WHERE { ?s ?p ?o }",
             Self::Linked => {
-                "SELECT DISTINCT ?from ?to WHERE { ?f a <{from}> ; eg:id ?from . ?f <{kind}> ?t . \
+                "SELECT DISTINCT ?from ?to {dataset}WHERE { ?f a <{from}> ; eg:id ?from . ?f <{kind}> ?t . \
                  ?t a <{to}> ; eg:id ?to }"
             }
         }
     }
 
-    /// The statement ready to send: the prefix, then the text with `slot` in place.
+    /// The statement ready to send against the store's own default graph.
     #[must_use]
     pub fn render(self, slot: &str) -> String {
-        format!("PREFIX eg: <{NS}>\n{}", self.text().replace(SLOT, slot))
+        self.render_in(slot, None)
+    }
+
+    /// The statement ready to send: the prefix, then the text with `slot` in place, reading `dataset` (the named graph
+    /// of a scope) as its default graph, or the store's own when there is none.
+    #[must_use]
+    pub fn render_in(self, slot: &str, dataset: Option<&str>) -> String {
+        let from = dataset.map_or_else(String::new, |graph| format!("FROM <{graph}> "));
+        format!(
+            "PREFIX eg: <{NS}>\n{}",
+            self.text().replace(SLOT, slot).replace(DATASET, &from)
+        )
     }
 
     /// [`Statement::Linked`] ready to send, its three IRIs bound; they come from a mapping, never from raw text.
     #[must_use]
-    pub fn linked(from: &str, kind: &str, to: &str) -> String {
+    pub fn linked(dataset: Option<&str>, from: &str, kind: &str, to: &str) -> String {
         Self::Linked
-            .render("")
+            .render_in("", dataset)
             .replace("{from}", from)
             .replace("{kind}", kind)
             .replace("{to}", to)
+    }
+}
+
+/// A write the driver sends to a store that takes SPARQL updates, the bank's other half.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Update {
+    /// Empties the named graph in `{graph}`, and no other: a graph that is not there is not an error.
+    DropGraph,
+    /// Empties the default graph.
+    DropDefault,
+}
+
+impl Update {
+    /// The update text, `{graph}` unbound.
+    #[must_use]
+    pub const fn text(self) -> &'static str {
+        match self {
+            Self::DropGraph => "DROP SILENT GRAPH <{graph}>",
+            Self::DropDefault => "DROP SILENT DEFAULT",
+        }
     }
 }
 

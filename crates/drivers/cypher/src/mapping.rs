@@ -7,9 +7,9 @@
 use std::collections::{BTreeMap, HashMap};
 
 use egraph_core::model::graph::Graph;
-use egraph_naming::{Ident, Kind, Mode, Names};
+use egraph_naming::{Ident, Kind, Mode, Names, Scope};
 
-use crate::bank::typed::{Slot, TypedStatement, bind};
+use crate::bank::typed::{MARKER, Slot, bind};
 use crate::error::{Error, Result};
 use crate::flat::{self, EdgeRow, NodeRow};
 
@@ -19,6 +19,8 @@ pub struct Mapping {
     pub mode: Mode,
     /// A word before every label and type (`code` makes `CodeModule` and `CODE_IMPORTS`).
     pub prefix: Option<String>,
+    /// What a typed ingest owns in the store: it replaces what this scope wrote and nothing else. Typed needs it.
+    pub scope: Option<Scope>,
 }
 
 /// The nodes of one label.
@@ -48,7 +50,11 @@ impl Mapping {
     /// The mapping of a mode, no prefix.
     #[must_use]
     pub const fn new(mode: Mode) -> Self {
-        Self { mode, prefix: None }
+        Self {
+            mode,
+            prefix: None,
+            scope: None,
+        }
     }
 
     /// The name of a node label under this mapping.
@@ -67,14 +73,23 @@ impl Mapping {
         Ok(Ident::of(Kind::Edge, label, self.prefix.as_deref())?)
     }
 
-    /// The statement that lists the ids joined by an edge of a type between nodes of two labels.
+    /// The scope a typed ingest writes under.
+    ///
+    /// # Errors
+    /// The mapping has none.
+    pub fn scope(&self) -> Result<&Scope> {
+        self.scope.as_ref().ok_or(Error::NoScope)
+    }
+
+    /// The statement `template` lists the ids joined by an edge of a type between nodes of two labels with, its slots
+    /// bound.
     ///
     /// # Errors
     /// The mapping is flat, or a label has no name.
-    pub fn linked(&self, from: &str, kind: &str, to: &str) -> Result<String> {
+    pub fn linked(&self, template: &str, from: &str, kind: &str, to: &str) -> Result<String> {
         (self.mode == Mode::Typed).then_some(()).ok_or(Error::Flat)?;
         Ok(bind(
-            TypedStatement::Linked.text(),
+            template,
             &[
                 (Slot::From, &self.node(from)?),
                 (Slot::Type, &self.edge(kind)?),
@@ -91,6 +106,13 @@ impl Mapping {
     pub fn plan(&self, graph: &Graph) -> Result<Plan> {
         (self.mode == Mode::Typed).then_some(()).ok_or(Error::Flat)?;
         let names = Names::of(graph, self.prefix.as_deref())?;
+        // ### The marker label (a node table on Ladybug) is ours: a document label with its name would be mistaken for it.
+        graph
+            .nodes
+            .iter()
+            .filter_map(|node| names.node(&node.label))
+            .find(|ident| ident.as_str() == MARKER)
+            .map_or(Ok(()), |_| Err(Error::Reserved(MARKER.to_owned())))?;
         let (nodes, edges) = flat::rows(graph)?;
         let label_of: HashMap<&str, &str> = graph
             .nodes

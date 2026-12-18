@@ -23,6 +23,8 @@ fn arm_in(mode: &str, algorithm: &str, out: &Path) {
             "1",
             "--mode",
             mode,
+            "--scope",
+            "bench",
         ])
         .arg("--dataset")
         .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/resources/tiny"))

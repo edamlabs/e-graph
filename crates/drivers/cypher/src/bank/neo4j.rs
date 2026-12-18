@@ -1,6 +1,6 @@
 //! Neo4j statements: schema, load, read back, GDS projection and algorithm calls.
 //!
-//! Where Cypher and GQL differ the text carries a marker, `{each}` or `{create}`, that the dialect fills.
+//! Where Cypher and GQL differ the text carries a marker, `{each}`, `{create}` or `{and}`, that the dialect fills.
 
 use egraph_naming::Ident;
 
@@ -13,9 +13,9 @@ pub enum Neo4jStatement {
     Version,
     GdsVersion,
     Constraint,
-    ConstraintTyped,
-    ClearAllEdges,
-    ClearAllNodes,
+    ConstraintScope,
+    ClearScopeEdges,
+    ClearScopeNodes,
     LoadNodesTyped,
     LoadEdgesTyped,
     ProjectAll,
@@ -47,6 +47,7 @@ pub const UNDIRECTED: &str = "UNDIRECTED";
 const GQL_PREFIX: &str = "CYPHER 25 ";
 
 impl Neo4jStatement {
+    #[allow(clippy::too_many_lines, reason = "a statement bank is one match over its statements")]
     const fn body(self) -> &'static str {
         match self {
             Self::Version => {
@@ -54,29 +55,38 @@ impl Neo4jStatement {
             }
             Self::GdsVersion => "RETURN gds.version() AS version",
             Self::Constraint => "CREATE CONSTRAINT node_id IF NOT EXISTS FOR (n:Node) REQUIRE n.id IS UNIQUE",
-            Self::ConstraintTyped => "CREATE CONSTRAINT IF NOT EXISTS FOR (n:{label}) REQUIRE n.id IS UNIQUE",
-            Self::ClearAllEdges => "MATCH ()-[e]->() CALL (e) { DELETE e } IN TRANSACTIONS OF 50000 ROWS",
-            Self::ClearAllNodes => "MATCH (n) CALL (n) { DELETE n } IN TRANSACTIONS OF 50000 ROWS",
+            // ### One constraint for every label: an id is unique within its scope, never across scopes or against the user's nodes.
+            Self::ConstraintScope => {
+                "CREATE CONSTRAINT egraph_scope_id IF NOT EXISTS FOR (n:EGraph) REQUIRE (n.scope, n.id) IS UNIQUE"
+            }
+            // ### Edges first, between the scope's own nodes only; the nodes then go with whatever the user hung on them.
+            Self::ClearScopeEdges => {
+                "MATCH (a:EGraph {scope: $scope})-[e]->(b:EGraph {scope: $scope}) \
+                 CALL (e) { DELETE e } IN TRANSACTIONS OF 50000 ROWS"
+            }
+            Self::ClearScopeNodes => {
+                "MATCH (n:EGraph {scope: $scope}) CALL (n) { DETACH DELETE n } IN TRANSACTIONS OF 50000 ROWS"
+            }
             Self::LoadNodesTyped => {
-                "{each} {create} (:{label} {id: r.id, label: r.label, name: r.name, parent: r.parent, \
+                "{each} {create} (:EGraph{and}{label} {scope: $scope, id: r.id, label: r.label, name: r.name, parent: r.parent, \
                  metrics: r.metrics, props: r.props, source: r.source, traits: r.traits})"
             }
             Self::LoadEdgesTyped => {
-                "{each} MATCH (a:{from} {id: r.from}), (b:{to} {id: r.to}) \
+                "{each} MATCH (a:EGraph:{from} {scope: $scope, id: r.from}), (b:EGraph:{to} {scope: $scope, id: r.to}) \
                  {create} (a)-[:{type} {label: r.label, weight: r.weight, props: r.props}]->(b)"
             }
             // ### Every label and every type, weights kept: the engine's own '*' projection.
             Self::ProjectAll => {
-                "CALL gds.graph.project($graph, '*', {ALL: {type: '*', orientation: $orientation, \
+                "CALL gds.graph.project($graph, 'EGraph', {ALL: {type: '*', orientation: $orientation, \
                  properties: ['weight']}}) YIELD nodeCount RETURN nodeCount"
             }
             Self::BfsTyped => {
-                "MATCH (s {id: $source}) \
+                "MATCH (s:EGraph {scope: $scope, id: $source}) \
                  CALL gds.allShortestPaths.dijkstra.stream($graph, {sourceNode: s, concurrency: $threads}) \
                  YIELD targetNode, totalCost RETURN gds.util.asNode(targetNode).id AS id, toInteger(totalCost) AS value"
             }
             Self::SsspTyped => {
-                "MATCH (s {id: $source}) \
+                "MATCH (s:EGraph {scope: $scope, id: $source}) \
                  CALL gds.allShortestPaths.dijkstra.stream($graph, \
                  {sourceNode: s, relationshipWeightProperty: 'weight', concurrency: $threads}) \
                  YIELD targetNode, totalCost RETURN gds.util.asNode(targetNode).id AS id, totalCost AS value"
@@ -154,13 +164,16 @@ impl Neo4jStatement {
     /// The statement as the dialect writes it.
     #[must_use]
     pub fn text(self, dialect: Dialect) -> String {
-        let (each, create, prefix) = match dialect {
-            Dialect::Cypher => ("UNWIND $rows AS r", "CREATE", ""),
-            Dialect::Gql => ("FOR r IN $rows", "INSERT", GQL_PREFIX),
+        let (each, create, and, prefix) = match dialect {
+            Dialect::Cypher => ("UNWIND $rows AS r", "CREATE", ":", ""),
+            Dialect::Gql => ("FOR r IN $rows", "INSERT", "&", GQL_PREFIX),
         };
         format!(
             "{prefix}{}",
-            self.body().replace("{each}", each).replace("{create}", create)
+            self.body()
+                .replace("{each}", each)
+                .replace("{create}", create)
+                .replace("{and}", and)
         )
     }
 

@@ -20,6 +20,8 @@ pub enum Slot {
     FromBare,
     /// The end label as a bare word, for a value inside quotes.
     ToBare,
+    /// The relationship type as a bare word, for a name inside quotes.
+    TypeBare,
 }
 
 impl Slot {
@@ -31,13 +33,14 @@ impl Slot {
             Self::Type => "{type}",
             Self::FromBare => "{from_bare}",
             Self::ToBare => "{to_bare}",
+            Self::TypeBare => "{type_bare}",
         }
     }
 
     fn render(self, ident: &Ident) -> String {
         match self {
             Self::Label | Self::From | Self::To | Self::Type => ident.quoted(),
-            Self::FromBare | Self::ToBare => ident.as_str().to_owned(),
+            Self::FromBare | Self::ToBare | Self::TypeBare => ident.as_str().to_owned(),
         }
     }
 }
@@ -50,7 +53,11 @@ pub fn bind(text: &str, slots: &[(Slot, &Ident)]) -> String {
     })
 }
 
-/// A statement Neo4j, Memgraph and Ladybug read alike: the graph back as the labels and types hold it.
+/// The label every node a typed ingest writes carries beside its own, and the name of the table on Ladybug that
+/// lists the scopes: what tells the importer's nodes from the user's. A document label named like it is refused.
+pub const MARKER: &str = "EGraph";
+
+/// A statement Neo4j and Memgraph read alike: the graph of one scope back as the labels and types hold it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TypedStatement {
     ReadNodes,
@@ -64,14 +71,17 @@ impl TypedStatement {
     pub const fn text(self) -> &'static str {
         match self {
             Self::ReadNodes => {
-                "MATCH (n) RETURN n.id AS id, n.label AS label, n.name AS name, n.parent AS parent, \
+                "MATCH (n:EGraph {scope: $scope}) RETURN n.id AS id, n.label AS label, n.name AS name, n.parent AS parent, \
                  n.metrics AS metrics, n.props AS props, n.source AS source, n.traits AS traits"
             }
             Self::ReadEdges => {
-                "MATCH (a)-[e]->(b) \
+                "MATCH (a:EGraph {scope: $scope})-[e]->(b:EGraph {scope: $scope}) \
                  RETURN a.id AS from, b.id AS to, e.label AS label, e.weight AS weight, e.props AS props"
             }
-            Self::Linked => "MATCH (a:{from})-[:{type}]->(b:{to}) RETURN a.id AS from, b.id AS to",
+            Self::Linked => {
+                "MATCH (a:EGraph:{from} {scope: $scope})-[:{type}]->(b:EGraph:{to} {scope: $scope}) \
+                 RETURN a.id AS from, b.id AS to"
+            }
         }
     }
 }

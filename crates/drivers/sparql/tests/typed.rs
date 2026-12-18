@@ -7,17 +7,17 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use egraph_core::model::graph::Graph;
-use egraph_naming::{Kind, Mode, NamingError};
+use egraph_naming::{Kind, Mode, NamingError, Scope};
 use egraph_sparql::algo::bfs;
 use egraph_sparql::arm::open;
 use egraph_sparql::bank::{Engine, TYPE_BASE, UNREACHED};
 use egraph_sparql::dataset;
 use egraph_sparql::error::Error;
 use egraph_sparql::mapping::Mapping;
-use egraph_sparql::rdf::{decode, encode, linked};
+use egraph_sparql::rdf::{decode, encode, ingest, linked};
 use egraph_sparql::store::Triplestore;
-use oxigraph::model::NamedNode;
 use oxigraph::model::vocab::rdf;
+use oxigraph::model::{GraphName, Literal, NamedNode, Triple};
 use serde_json::json;
 
 const BASE: &str = "http://example.org/code/";
@@ -39,10 +39,22 @@ fn small() -> Graph {
     .unwrap()
 }
 
+fn scope(name: &str) -> Scope {
+    name.parse().unwrap()
+}
+
+fn scoped(name: &str) -> Mapping {
+    Mapping {
+        scope: Some(scope(name)),
+        ..Mapping::default()
+    }
+}
+
 fn mapping(mode: Mode, base: &str) -> Mapping {
     Mapping {
         mode,
         base: base.to_owned(),
+        scope: Some(scope("alpha")),
     }
 }
 
@@ -55,15 +67,14 @@ fn pairs(pairs: &[(&str, &str)]) -> BTreeSet<(String, String)> {
 }
 
 fn round_trip(store: &mut dyn Triplestore, mode: Mode, graph: &Graph) {
-    store.load(encode(graph, &mapping(mode, BASE)).unwrap()).unwrap();
-    assert_eq!(&decode(store).unwrap(), graph);
+    let map = mapping(mode, BASE);
+    ingest(store, graph, &map).unwrap();
+    assert_eq!(&decode(store, map.graph().unwrap().as_deref()).unwrap(), graph);
 }
 
 fn holds_real_types(store: &mut dyn Triplestore, base: &str) {
-    store
-        .load(encode(&typed(), &mapping(Mode::Typed, base)).unwrap())
-        .unwrap();
     let map = mapping(Mode::Typed, base);
+    ingest(store, &typed(), &map).unwrap();
     let cases = [
         (("Module", "imports", "Module"), pairs(&[("m1", "m2"), ("m2", "m1")])),
         (("File", "imports", "Module"), pairs(&[("a/ü.rs", "m2")])),
@@ -82,11 +93,118 @@ fn holds_real_types(store: &mut dyn Triplestore, base: &str) {
 
 fn bfs_on_typed(store: &mut dyn Triplestore) {
     let data = dataset::read(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/resources/tiny")).unwrap();
-    store.load(encode(&data.graph(), &Mapping::default()).unwrap()).unwrap();
-    let depth = bfs(store, data.source.as_deref().unwrap(), data.directed, &data.vertices).unwrap();
+    let map = scoped("alpha");
+    ingest(store, &data.graph(), &map).unwrap();
+    let graph = map.graph().unwrap();
+    let depth = bfs(
+        store,
+        graph.as_deref(),
+        data.source.as_deref().unwrap(),
+        data.directed,
+        &data.vertices,
+    )
+    .unwrap();
     assert_eq!(depth["1"], 0);
     assert_eq!(depth["5"], 3);
     assert_eq!(depth["6"], UNREACHED);
+}
+
+const FOREIGN_SUBJECT: &str = "http://example.org/user/s";
+const FOREIGN_PREDICATE: &str = "http://example.org/user/p";
+const FOREIGN_GRAPH: &str = "http://example.org/user/graph";
+
+fn foreign(value: &str) -> Vec<Triple> {
+    vec![Triple::new(
+        NamedNode::new(FOREIGN_SUBJECT).unwrap(),
+        NamedNode::new(FOREIGN_PREDICATE).unwrap(),
+        Literal::from(value),
+    )]
+}
+
+fn values(store: &dyn Triplestore, pattern: &str) -> BTreeSet<String> {
+    store
+        .select(&format!("SELECT ?o WHERE {{ {pattern} }}"))
+        .unwrap()
+        .into_iter()
+        .filter_map(|mut row| row.remove("o"))
+        .collect()
+}
+
+fn texts(values: &[&str]) -> BTreeSet<String> {
+    values.iter().map(|value| (*value).to_owned()).collect()
+}
+
+/// Where an engine puts the user's default-graph triple when asked without a dataset: Oxigraph and the real default
+/// graph answer it alone; Fuseki's unqualified default is the union of the named graphs (the real one is
+/// `urn:x-arq:DefaultGraph`); `QLever`'s is the union of every graph.
+struct Default {
+    pattern: &'static str,
+    expected: &'static [&'static str],
+}
+
+const OXIGRAPH_DEFAULT: Default = Default {
+    pattern: "{triple}",
+    expected: &["default"],
+};
+const FUSEKI_DEFAULT: Default = Default {
+    pattern: "GRAPH <urn:x-arq:DefaultGraph> { {triple} }",
+    expected: &["default"],
+};
+const QLEVER_DEFAULT: Default = Default {
+    pattern: "{triple}",
+    expected: &["default", "named"],
+};
+
+/// The user's triples, one in the default graph and one in a named graph of theirs, still there and still alone.
+fn foreign_intact(store: &dyn Triplestore, default: &Default, when: &str) {
+    let triple = format!("<{FOREIGN_SUBJECT}> <{FOREIGN_PREDICATE}> ?o");
+    assert_eq!(
+        values(store, &format!("GRAPH <{FOREIGN_GRAPH}> {{ {triple} }}")),
+        texts(&["named"]),
+        "{when}"
+    );
+    assert_eq!(
+        values(store, &default.pattern.replace("{triple}", &triple)),
+        texts(default.expected),
+        "{when}"
+    );
+}
+
+/// One edge fewer than the typed fixture, ids shared with it on purpose.
+fn beta() -> Graph {
+    let mut graph = typed();
+    graph.edges.truncate(1);
+    graph
+}
+
+fn scopes_replace_only_their_own(store: &mut dyn Triplestore, default: &Default) {
+    store.replace(GraphName::DefaultGraph, foreign("default")).unwrap();
+    store
+        .replace(
+            GraphName::NamedNode(NamedNode::new(FOREIGN_GRAPH).unwrap()),
+            foreign("named"),
+        )
+        .unwrap();
+    let (alpha, beta_map) = (scoped("alpha"), scoped("beta"));
+    let (alpha_graph, beta_graph) = (alpha.graph().unwrap(), beta_map.graph().unwrap());
+    ingest(store, &typed(), &alpha).unwrap();
+    ingest(store, &beta(), &beta_map).unwrap();
+    foreign_intact(store, default, "after both ingests");
+    assert_eq!(decode(store, alpha_graph.as_deref()).unwrap(), typed());
+    assert_eq!(decode(store, beta_graph.as_deref()).unwrap(), beta());
+
+    ingest(store, &small(), &alpha).unwrap();
+    foreign_intact(store, default, "after A is ingested again");
+    assert_eq!(decode(store, alpha_graph.as_deref()).unwrap(), small());
+    assert_eq!(decode(store, beta_graph.as_deref()).unwrap(), beta());
+    assert_eq!(
+        linked(store, &alpha, "Module", "imports from", "my-file").unwrap(),
+        pairs(&[("a", "b")])
+    );
+    assert_eq!(
+        linked(store, &beta_map, "Module", "imports from", "my-file").unwrap(),
+        pairs(&[])
+    );
 }
 
 fn open_oxigraph() -> Box<dyn Triplestore> {
@@ -123,6 +241,23 @@ fn flat_encoding_writes_nothing_under_the_base() {
 fn the_default_mapping_is_typed_under_the_driver_base() {
     let mapping = Mapping::default();
     assert_eq!((mapping.mode, mapping.base.as_str()), (Mode::Typed, TYPE_BASE));
+}
+
+#[test]
+fn a_typed_ingest_without_a_scope_is_refused() {
+    let mut store = open_oxigraph();
+    let error = ingest(store.as_mut(), &small(), &Mapping::default()).unwrap_err();
+    assert!(matches!(error, Error::NoScope), "{error}");
+}
+
+#[test]
+fn a_scope_writes_into_the_named_graph_under_the_base() {
+    let map = scoped("alpha");
+    assert_eq!(
+        map.graph().unwrap().as_deref(),
+        Some(format!("{TYPE_BASE}graph/alpha").as_str())
+    );
+    assert_eq!(Mapping::new(Mode::Flat).graph().unwrap(), None);
 }
 
 #[test]
@@ -168,8 +303,25 @@ fn oxigraph_typed_holds_real_types() {
 }
 
 #[test]
+fn oxigraph_scopes_replace_only_their_own() {
+    scopes_replace_only_their_own(open_oxigraph().as_mut(), &OXIGRAPH_DEFAULT);
+}
+
+#[test]
 fn oxigraph_typed_bfs_agrees_with_the_dataset() {
     bfs_on_typed(open_oxigraph().as_mut());
+}
+
+#[test]
+#[ignore = "needs Docker and the secoresearch/fuseki image: make sparql-test"]
+fn fuseki_scopes_replace_only_their_own() {
+    scopes_replace_only_their_own(open(Engine::Fuseki, &work()).unwrap().as_mut(), &FUSEKI_DEFAULT);
+}
+
+#[test]
+#[ignore = "needs Docker and the adfreiburg/qlever image: make sparql-test"]
+fn qlever_scopes_replace_only_their_own() {
+    scopes_replace_only_their_own(open(Engine::Qlever, &work()).unwrap().as_mut(), &QLEVER_DEFAULT);
 }
 
 #[test]

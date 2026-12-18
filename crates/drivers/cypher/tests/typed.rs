@@ -12,7 +12,7 @@ use egraph_cypher::flat;
 use egraph_cypher::mapping::Mapping;
 use egraph_cypher::model::{Algorithm, Dialect, Engine, Output, Params, Value};
 use egraph_cypher::provider::Provider;
-use egraph_naming::{Mode, NamingError};
+use egraph_naming::{Mode, NamingError, Scope};
 use serde_json::json;
 
 fn resource(path: &str) -> PathBuf {
@@ -33,17 +33,150 @@ fn typed() -> Graph {
     read_graph(&resource("../../../tests/resources/drivers/typed.json"))
 }
 
+fn scope(name: &str) -> Scope {
+    name.parse().unwrap()
+}
+
+fn scoped(name: &str) -> Mapping {
+    Mapping {
+        scope: Some(scope(name)),
+        ..Mapping::default()
+    }
+}
+
 fn mapping(mode: Mode, prefix: Option<&str>) -> Mapping {
     Mapping {
         mode,
         prefix: prefix.map(str::to_owned),
+        scope: Some(scope("alpha")),
     }
 }
 
+/// The user's own reset of a server store: a typed ingest never does this for them.
+async fn emptied(provider: Provider) -> Provider {
+    match provider.engine() {
+        Engine::Ladybug => {}
+        Engine::Neo4j | Engine::Memgraph => {
+            provider.query("MATCH (n) DETACH DELETE n").await.unwrap();
+        }
+    }
+    provider
+}
+
 async fn loaded(engine: Engine, dialect: Dialect, mapping: Mapping, graph: &Graph) -> Provider {
-    let provider = Provider::open(engine, dialect, 2, mapping).await.unwrap();
+    let provider = emptied(Provider::open(engine, dialect, 2, mapping).await.unwrap()).await;
     provider.load(graph).await.unwrap();
     provider
+}
+
+/// What the user keeps in the store beside what is imported: statements to put it there, and what must still read
+/// back from it, as `(statement, expected)` pairs whose rows are one `value` column.
+struct Foreign {
+    seed: &'static [&'static str],
+    checks: &'static [(&'static str, &'static [&'static str])],
+}
+
+/// Two `Module` nodes of the user's own, ids as in the fixture, joined by an `IMPORTS` edge, no marker and no scope.
+const SERVER_FOREIGN: Foreign = Foreign {
+    seed: &["CREATE (:Module {id: 'm1'})-[:IMPORTS {label: 'user'}]->(:Module {id: 'm2'})"],
+    checks: &[
+        (
+            "MATCH (n:Module) WHERE n.scope IS NULL RETURN n.id AS value",
+            &["m1", "m2"],
+        ),
+        (
+            "MATCH (a:Module)-[:IMPORTS]->(b:Module) WHERE a.scope IS NULL AND b.scope IS NULL \
+             RETURN a.id + '>' + b.id AS value",
+            &["m1>m2"],
+        ),
+    ],
+};
+
+/// Ladybug tables are per label and fixed: the user's own are other labels, shared by nothing of the importer's.
+const LADYBUG_FOREIGN: Foreign = Foreign {
+    seed: &[
+        "CREATE NODE TABLE Person(name STRING, PRIMARY KEY(name))",
+        "CREATE REL TABLE KNOWS(FROM Person TO Person)",
+        "CREATE (:Person {name: 'ann'})",
+        "CREATE (:Person {name: 'bob'})",
+        "MATCH (a:Person {name: 'ann'}), (b:Person {name: 'bob'}) CREATE (a)-[:KNOWS]->(b)",
+    ],
+    checks: &[
+        ("MATCH (n:Person) RETURN n.name AS value", &["ann", "bob"]),
+        (
+            "MATCH (a:Person)-[:KNOWS]->(b:Person) RETURN a.name + '>' + b.name AS value",
+            &["ann>bob"],
+        ),
+    ],
+};
+
+fn strings(values: &[&str]) -> BTreeSet<String> {
+    values.iter().map(|value| (*value).to_owned()).collect()
+}
+
+async fn foreign_intact(provider: &Provider, foreign: &Foreign, when: &str) {
+    for (statement, expected) in foreign.checks {
+        assert_eq!(
+            provider.query(statement).await.unwrap(),
+            strings(expected),
+            "{when}: {statement}"
+        );
+    }
+}
+
+/// The graph of scope B: the typed fixture with one edge fewer, ids shared with scope A's on purpose.
+fn beta() -> Graph {
+    let mut graph = typed();
+    graph.edges.truncate(1);
+    graph
+}
+
+/// A second, different graph for scope A: a node of A's first graph is gone, one is new.
+fn alpha_again() -> Graph {
+    serde_json::from_value(json!({
+        "schema": "graph/0.1",
+        "nodes": [
+            {"id": "m1", "label": "Module", "name": "m1"},
+            {"id": "z", "label": "Module", "name": "z"},
+            {"id": "w", "label": "Widget", "name": "w"}
+        ],
+        "edges": [{"from": "m1", "to": "z", "label": "imports", "weight": 1.0}]
+    }))
+    .unwrap()
+}
+
+async fn scopes_replace_only_their_own(engine: Engine, dialect: Dialect, foreign: &Foreign) {
+    let alpha = emptied(Provider::open(engine, dialect, 2, scoped("alpha")).await.unwrap()).await;
+    let beta_scope = alpha.scoped(scope("beta"));
+    for statement in foreign.seed {
+        alpha.query(statement).await.unwrap();
+    }
+
+    alpha.load(&typed()).await.unwrap();
+    beta_scope.load(&beta()).await.unwrap();
+    foreign_intact(&alpha, foreign, "after both ingests").await;
+    assert_eq!(alpha.read().await.unwrap(), flat::canon(&typed()).unwrap());
+    assert_eq!(beta_scope.read().await.unwrap(), flat::canon(&beta()).unwrap());
+
+    alpha.load(&alpha_again()).await.unwrap();
+    foreign_intact(&alpha, foreign, "after A is ingested again").await;
+    assert_eq!(alpha.read().await.unwrap(), flat::canon(&alpha_again()).unwrap());
+    assert_eq!(beta_scope.read().await.unwrap(), flat::canon(&beta()).unwrap());
+    assert_eq!(
+        alpha.linked("Module", "imports", "Module").await.unwrap(),
+        pairs(&[("m1", "z")])
+    );
+    assert_eq!(
+        beta_scope.linked("Module", "imports", "Module").await.unwrap(),
+        pairs(&[("m1", "m2")])
+    );
+}
+
+async fn typed_needs_a_scope(engine: Engine) {
+    let provider = Provider::open(engine, Dialect::Cypher, 1, Mapping::default())
+        .await
+        .unwrap();
+    assert!(matches!(provider.load(&typed()).await, Err(Error::NoScope)));
 }
 
 fn pairs(pairs: &[(&str, &str)]) -> BTreeSet<(String, String)> {
@@ -97,7 +230,7 @@ fn groups(output: &Output) -> BTreeSet<BTreeSet<String>> {
 }
 
 async fn components_agree(engine: Engine, dialect: Dialect) {
-    let provider = loaded(engine, dialect, Mapping::default(), &fixture()).await;
+    let provider = loaded(engine, dialect, scoped("alpha"), &fixture()).await;
     let params = Params {
         threads: 2,
         ..Params::default()
@@ -115,7 +248,7 @@ async fn components_agree(engine: Engine, dialect: Dialect) {
 }
 
 async fn traversals_agree(engine: Engine) {
-    let provider = loaded(engine, Dialect::Cypher, Mapping::default(), &fixture()).await;
+    let provider = loaded(engine, Dialect::Cypher, scoped("alpha"), &fixture()).await;
     let from = Params {
         source: Some("f1".to_owned()),
         threads: 2,
@@ -171,7 +304,7 @@ async fn ladybug_typed_refuses_two_labels_with_one_name() {
         "edges": []
     }))
     .unwrap();
-    let provider = Provider::open(Engine::Ladybug, Dialect::Cypher, 1, Mapping::default())
+    let provider = Provider::open(Engine::Ladybug, Dialect::Cypher, 1, scoped("alpha"))
         .await
         .unwrap();
     let error = provider.load(&graph).await.unwrap_err();
@@ -181,6 +314,60 @@ async fn ladybug_typed_refuses_two_labels_with_one_name() {
 #[tokio::test]
 async fn ladybug_typed_traversals_agree_with_the_fixture() {
     traversals_agree(Engine::Ladybug).await;
+}
+
+#[tokio::test]
+async fn ladybug_typed_scopes_replace_only_their_own() {
+    scopes_replace_only_their_own(Engine::Ladybug, Dialect::Cypher, &LADYBUG_FOREIGN).await;
+}
+
+#[tokio::test]
+async fn ladybug_typed_needs_a_scope() {
+    typed_needs_a_scope(Engine::Ladybug).await;
+}
+
+#[tokio::test]
+async fn ladybug_typed_refuses_a_label_named_as_the_marker() {
+    let graph: Graph = serde_json::from_value(json!({
+        "schema": "graph/0.1",
+        "nodes": [{"id": "a", "label": "e-graph", "name": "a"}],
+        "edges": []
+    }))
+    .unwrap();
+    let provider = Provider::open(Engine::Ladybug, Dialect::Cypher, 1, scoped("alpha"))
+        .await
+        .unwrap();
+    assert!(matches!(provider.load(&graph).await, Err(Error::Reserved(_))));
+}
+
+#[tokio::test]
+#[ignore = "needs `make drivers-up`"]
+async fn neo4j_typed_scopes_replace_only_their_own() {
+    scopes_replace_only_their_own(Engine::Neo4j, Dialect::Cypher, &SERVER_FOREIGN).await;
+}
+
+#[tokio::test]
+#[ignore = "needs `make drivers-up`"]
+async fn neo4j_gql_typed_scopes_replace_only_their_own() {
+    scopes_replace_only_their_own(Engine::Neo4j, Dialect::Gql, &SERVER_FOREIGN).await;
+}
+
+#[tokio::test]
+#[ignore = "needs `make drivers-up`"]
+async fn neo4j_typed_needs_a_scope() {
+    typed_needs_a_scope(Engine::Neo4j).await;
+}
+
+#[tokio::test]
+#[ignore = "needs `make drivers-up`"]
+async fn memgraph_typed_scopes_replace_only_their_own() {
+    scopes_replace_only_their_own(Engine::Memgraph, Dialect::Cypher, &SERVER_FOREIGN).await;
+}
+
+#[tokio::test]
+#[ignore = "needs `make drivers-up`"]
+async fn memgraph_typed_needs_a_scope() {
+    typed_needs_a_scope(Engine::Memgraph).await;
 }
 
 #[tokio::test]
@@ -241,7 +428,7 @@ async fn neo4j_typed_traversals_agree_with_the_fixture() {
 #[tokio::test]
 #[ignore = "needs `make drivers-up`"]
 async fn neo4j_typed_algorithms_cover_every_label() {
-    let provider = loaded(Engine::Neo4j, Dialect::Cypher, Mapping::default(), &fixture()).await;
+    let provider = loaded(Engine::Neo4j, Dialect::Cypher, scoped("alpha"), &fixture()).await;
     let params = Params {
         threads: 2,
         ..Params::default()
@@ -306,7 +493,7 @@ async fn memgraph_typed_traversals_agree_with_the_fixture() {
 #[tokio::test]
 #[ignore = "needs `make drivers-up`"]
 async fn memgraph_typed_algorithms_cover_every_label() {
-    let provider = loaded(Engine::Memgraph, Dialect::Cypher, Mapping::default(), &fixture()).await;
+    let provider = loaded(Engine::Memgraph, Dialect::Cypher, scoped("alpha"), &fixture()).await;
     let params = Params {
         threads: 2,
         ..Params::default()

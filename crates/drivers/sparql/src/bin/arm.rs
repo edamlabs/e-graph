@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::Parser;
-use egraph_naming::Mode;
+use egraph_naming::{Mode, Scope};
 use egraph_sparql::arm::{Run, run};
 use egraph_sparql::bank::{Algorithm, Engine};
 
@@ -27,6 +27,9 @@ struct Cli {
     /// How the graph is written: `flat` is what the bench measures, `typed` adds real classes and predicates.
     #[arg(long, default_value_t = Mode::Flat)]
     mode: Mode,
+    /// What a typed ingest owns in the store (its named graph); typed needs it, flat ignores it.
+    #[arg(long)]
+    scope: Option<Scope>,
     /// Container files and `*.cid` records.
     #[arg(long, default_value = "target/sparql")]
     work: PathBuf,
@@ -41,6 +44,7 @@ fn main() -> ExitCode {
         out: cli.out,
         threads: cli.threads,
         mode: cli.mode,
+        scope: cli.scope,
         work: cli.work,
     });
     match result {

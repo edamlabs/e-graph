@@ -4,7 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use egraph_naming::Mode;
+use egraph_naming::{Mode, Scope};
 use serde_json::{Value, json};
 
 use crate::algo;
@@ -28,6 +28,8 @@ pub struct Run {
     pub threads: usize,
     /// How the graph is written: the bench measures `Flat`.
     pub mode: Mode,
+    /// What a typed ingest owns in the store; typed needs it, flat ignores it.
+    pub scope: Option<Scope>,
     /// Where container files and `*.cid` records live.
     pub work: PathBuf,
 }
@@ -86,14 +88,24 @@ pub fn run(run: &Run) -> Result<()> {
     let mut store = open(run.engine, &run.work)?;
 
     let project = Instant::now();
-    let triples = rdf::encode(&data.graph(), &Mapping::new(run.mode))?;
+    let mapping = Mapping {
+        scope: run.scope.clone(),
+        ..Mapping::new(run.mode)
+    };
+    let triples = rdf::encode(&data.graph(), &mapping)?;
     let project_ms = millis(project);
     let load = Instant::now();
-    store.load(triples)?;
+    rdf::put(store.as_mut(), triples, &mapping)?;
     let load_ms = millis(load);
 
     let search = Instant::now();
-    let depth = algo::bfs(store.as_ref(), &source, data.directed, &data.vertices)?;
+    let depth = algo::bfs(
+        store.as_ref(),
+        mapping.graph()?.as_deref(),
+        &source,
+        data.directed,
+        &data.vertices,
+    )?;
     let algorithm_ms = millis(search);
 
     let mut rows = data

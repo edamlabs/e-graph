@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 
 use egraph_core::model::graph::Graph;
+use egraph_naming::Scope;
 
 use crate::error::Result;
 use crate::ladybug::LadybugDriver;
@@ -48,6 +49,29 @@ impl Provider {
             Self::Neo4j(driver) => driver.version(),
             Self::Memgraph(driver) => driver.version(),
             Self::Ladybug(driver) => driver.version(),
+        }
+    }
+
+    /// The same store under another scope: what one scope ingests, another leaves alone.
+    #[must_use]
+    pub fn scoped(&self, scope: Scope) -> Self {
+        match self {
+            Self::Neo4j(driver) => Self::Neo4j(driver.scoped(scope)),
+            Self::Memgraph(driver) => Self::Memgraph(driver.scoped(scope)),
+            Self::Ladybug(driver) => Self::Ladybug(driver.scoped(scope)),
+        }
+    }
+
+    /// A statement of the user's own on the store, the first column of each row as text: the user's data lives beside
+    /// what e-graph imported, and this is how a test stands where the user stands.
+    ///
+    /// # Errors
+    /// The engine refuses it, or the first column is not text (the servers read the column named `value`).
+    pub async fn query(&self, text: &str) -> Result<BTreeSet<String>> {
+        match self {
+            Self::Neo4j(driver) => driver.query(text).await,
+            Self::Memgraph(driver) => driver.query(text).await,
+            Self::Ladybug(driver) => driver.query(text),
         }
     }
 

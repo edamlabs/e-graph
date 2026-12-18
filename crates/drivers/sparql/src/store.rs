@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use oxigraph::model::Triple;
+use oxigraph::model::{GraphName, Triple};
 
 use crate::error::Result;
 
@@ -19,6 +19,13 @@ pub trait Triplestore {
     /// # Errors
     /// The engine refused the data or could not be reached.
     fn load(&mut self, triples: Vec<Triple>) -> Result<()>;
+
+    /// Replace one graph with `triples` and touch no other: the default graph or a named one. A typed ingest lives here;
+    /// [`Self::load`] is the bench's, which owns the whole store.
+    ///
+    /// # Errors
+    /// The engine refused the data or could not be reached.
+    fn replace(&mut self, graph: GraphName, triples: Vec<Triple>) -> Result<()>;
 
     /// Run a SELECT and return its solutions.
     ///

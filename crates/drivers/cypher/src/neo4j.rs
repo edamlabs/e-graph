@@ -17,6 +17,7 @@ use crate::error::{Error, Result};
 use crate::flat;
 use crate::mapping::Mapping;
 use crate::model::{Algorithm, Dialect, Engine, Params, Run};
+use egraph_naming::Scope;
 
 const ENDPOINT: Endpoint = Endpoint {
     uri: server::neo4j::URI,
@@ -26,6 +27,7 @@ const ENDPOINT: Endpoint = Endpoint {
 };
 
 /// The Neo4j provider.
+#[derive(Clone)]
 pub struct Neo4jDriver {
     bolt: Bolt,
     dialect: Dialect,
@@ -56,6 +58,30 @@ impl Neo4jDriver {
         &self.version
     }
 
+    /// The same server, another scope.
+    #[must_use]
+    pub fn scoped(&self, scope: Scope) -> Self {
+        Self {
+            mapping: Mapping {
+                scope: Some(scope),
+                ..self.mapping.clone()
+            },
+            ..self.clone()
+        }
+    }
+
+    /// A statement of the user's own, its first column `value` read as text.
+    ///
+    /// # Errors
+    /// The server refuses it, or a row has no text `value`.
+    pub async fn query(&self, text: &str) -> Result<BTreeSet<String>> {
+        bolt::values(&self.bolt.rows(text, Vec::new()).await?)
+    }
+
+    fn scope_param(&self) -> Result<Vec<(&'static str, BoltType)>> {
+        Ok(vec![(param::SCOPE, BoltType::from(self.mapping.scope()?.as_str()))])
+    }
+
     async fn load_run(&self, statement: Neo4jStatement, params: Vec<(&str, BoltType)>) -> Result<()> {
         self.bolt.run(&statement.text(self.dialect), params).await
     }
@@ -83,18 +109,19 @@ impl Neo4jDriver {
 
     async fn load_typed(&self, graph: &Graph) -> Result<()> {
         let plan = self.mapping.plan(graph)?;
-        self.load_run(Neo4jStatement::ClearAllEdges, Vec::new()).await?;
-        self.load_run(Neo4jStatement::ClearAllNodes, Vec::new()).await?;
+        self.load_run(Neo4jStatement::ConstraintScope, Vec::new()).await?;
+        self.load_run(Neo4jStatement::ClearScopeEdges, self.scope_param()?)
+            .await?;
+        self.load_run(Neo4jStatement::ClearScopeNodes, self.scope_param()?)
+            .await?;
         for group in &plan.nodes {
             let slots = [(Slot::Label, &group.label)];
             self.bolt
-                .run(&Neo4jStatement::ConstraintTyped.bound(self.dialect, &slots), Vec::new())
-                .await?;
-            self.bolt
-                .batches(
+                .batches_with(
                     &Neo4jStatement::LoadNodesTyped.bound(self.dialect, &slots),
                     group.rows.iter().map(bolt::node_param).collect(),
                     BATCH,
+                    self.scope_param()?,
                 )
                 .await?;
         }
@@ -105,10 +132,11 @@ impl Neo4jDriver {
                 (Slot::Type, &group.kind),
             ];
             self.bolt
-                .batches(
+                .batches_with(
                     &Neo4jStatement::LoadEdgesTyped.bound(self.dialect, &slots),
                     group.rows.iter().map(bolt::edge_param).collect(),
                     BATCH,
+                    self.scope_param()?,
                 )
                 .await?;
         }
@@ -145,8 +173,12 @@ impl Neo4jDriver {
                 TypedStatement::ReadEdges.text().to_owned(),
             ),
         };
-        let nodes = self.bolt.rows(&nodes, Vec::new()).await?;
-        let edges = self.bolt.rows(&edges, Vec::new()).await?;
+        let scope = match self.mapping.mode {
+            Mode::Flat => Vec::new(),
+            Mode::Typed => self.scope_param()?,
+        };
+        let nodes = self.bolt.rows(&nodes, scope.clone()).await?;
+        let edges = self.bolt.rows(&edges, scope).await?;
         flat::graph(
             nodes.iter().map(bolt::node_row).collect::<Result<_>>()?,
             edges.iter().map(bolt::edge_row).collect::<Result<_>>()?,
@@ -158,8 +190,8 @@ impl Neo4jDriver {
     /// # Errors
     /// The mapping is flat, a label has no name, or the server refuses the statement.
     pub async fn linked(&self, from: &str, kind: &str, to: &str) -> Result<BTreeSet<(String, String)>> {
-        let text = self.mapping.linked(from, kind, to)?;
-        bolt::pairs(&self.bolt.rows(&text, Vec::new()).await?)
+        let text = self.mapping.linked(TypedStatement::Linked.text(), from, kind, to)?;
+        bolt::pairs(&self.bolt.rows(&text, self.scope_param()?).await?)
     }
 
     fn projection(mode: Mode) -> Neo4jStatement {
@@ -215,7 +247,11 @@ impl Neo4jDriver {
     /// # Errors
     /// The server refuses a statement, or the algorithm needs a source it was not given.
     pub async fn run(&self, algorithm: Algorithm, params: &Params) -> Result<Run> {
-        let arguments = Self::arguments(algorithm, params)?;
+        let scope = match self.mapping.mode {
+            Mode::Flat => Vec::new(),
+            Mode::Typed => self.scope_param()?,
+        };
+        let arguments = [Self::arguments(algorithm, params)?, scope].concat();
         let orientation = if params.undirected || algorithm.undirected() {
             UNDIRECTED
         } else {

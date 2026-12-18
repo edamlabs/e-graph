@@ -16,6 +16,7 @@ use crate::error::{Error, Result};
 use crate::flat;
 use crate::mapping::Mapping;
 use crate::model::{Algorithm, Engine, Output, Params, Run, Value};
+use egraph_naming::Scope;
 
 const ENDPOINT: Endpoint = Endpoint {
     uri: server::memgraph::URI,
@@ -25,6 +26,7 @@ const ENDPOINT: Endpoint = Endpoint {
 };
 
 /// The Memgraph provider.
+#[derive(Clone)]
 pub struct MemgraphDriver {
     bolt: Bolt,
     mapping: Mapping,
@@ -49,6 +51,30 @@ impl MemgraphDriver {
         &self.version
     }
 
+    /// The same server, another scope.
+    #[must_use]
+    pub fn scoped(&self, scope: Scope) -> Self {
+        Self {
+            mapping: Mapping {
+                scope: Some(scope),
+                ..self.mapping.clone()
+            },
+            ..self.clone()
+        }
+    }
+
+    /// A statement of the user's own, its first column `value` read as text.
+    ///
+    /// # Errors
+    /// The server refuses it, or a row has no text `value`.
+    pub async fn query(&self, text: &str) -> Result<BTreeSet<String>> {
+        bolt::values(&self.bolt.rows(text, Vec::new()).await?)
+    }
+
+    fn scope_param(&self) -> Result<Vec<(&'static str, BoltType)>> {
+        Ok(vec![(param::SCOPE, BoltType::from(self.mapping.scope()?.as_str()))])
+    }
+
     /// Whether MAGE has the algorithm.
     #[must_use]
     pub const fn supports(algorithm: Algorithm) -> bool {
@@ -69,22 +95,28 @@ impl MemgraphDriver {
 
     async fn load_typed(&self, graph: &Graph) -> Result<()> {
         let plan = self.mapping.plan(graph)?;
-        self.bolt.run(MemgraphStatement::Clear.text(), Vec::new()).await?;
+        // ### An index or a constraint that exists already is not an error.
+        for statement in [
+            MemgraphStatement::DropIndexTyped,
+            MemgraphStatement::CreateIndexTyped,
+            MemgraphStatement::ConstraintScope,
+        ] {
+            self.bolt.run(statement.text(), Vec::new()).await.ok();
+        }
+        self.bolt
+            .run(MemgraphStatement::ClearScopeEdges.text(), self.scope_param()?)
+            .await?;
+        self.bolt
+            .run(MemgraphStatement::ClearScopeNodes.text(), self.scope_param()?)
+            .await?;
         for group in &plan.nodes {
             let slots = [(Slot::Label, &group.label)];
-            // ### An index that does not exist yet is not an error.
             self.bolt
-                .run(&MemgraphStatement::DropIndexTyped.bound(&slots), Vec::new())
-                .await
-                .ok();
-            self.bolt
-                .run(&MemgraphStatement::CreateIndexTyped.bound(&slots), Vec::new())
-                .await?;
-            self.bolt
-                .batches(
+                .batches_with(
                     &MemgraphStatement::LoadNodesTyped.bound(&slots),
                     group.rows.iter().map(bolt::node_param).collect(),
                     BATCH,
+                    self.scope_param()?,
                 )
                 .await?;
         }
@@ -95,10 +127,11 @@ impl MemgraphDriver {
                 (Slot::Type, &group.kind),
             ];
             self.bolt
-                .batches(
+                .batches_with(
                     &MemgraphStatement::LoadEdgesTyped.bound(&slots),
                     group.rows.iter().map(bolt::edge_param).collect(),
                     BATCH,
+                    self.scope_param()?,
                 )
                 .await?;
         }
@@ -133,8 +166,12 @@ impl MemgraphDriver {
             Mode::Flat => (MemgraphStatement::ReadNodes.text(), MemgraphStatement::ReadEdges.text()),
             Mode::Typed => (TypedStatement::ReadNodes.text(), TypedStatement::ReadEdges.text()),
         };
-        let nodes = self.bolt.rows(nodes, Vec::new()).await?;
-        let edges = self.bolt.rows(edges, Vec::new()).await?;
+        let scope = match self.mapping.mode {
+            Mode::Flat => Vec::new(),
+            Mode::Typed => self.scope_param()?,
+        };
+        let nodes = self.bolt.rows(nodes, scope.clone()).await?;
+        let edges = self.bolt.rows(edges, scope).await?;
         flat::graph(
             nodes.iter().map(bolt::node_row).collect::<Result<_>>()?,
             edges.iter().map(bolt::edge_row).collect::<Result<_>>()?,
@@ -146,8 +183,8 @@ impl MemgraphDriver {
     /// # Errors
     /// The mapping is flat, a label has no name, or the server refuses the statement.
     pub async fn linked(&self, from: &str, kind: &str, to: &str) -> Result<BTreeSet<(String, String)>> {
-        let text = self.mapping.linked(from, kind, to)?;
-        bolt::pairs(&self.bolt.rows(&text, Vec::new()).await?)
+        let text = self.mapping.linked(TypedStatement::Linked.text(), from, kind, to)?;
+        bolt::pairs(&self.bolt.rows(&text, self.scope_param()?).await?)
     }
 
     fn statement(algorithm: Algorithm, mode: Mode) -> Option<MemgraphStatement> {
@@ -187,7 +224,12 @@ impl MemgraphDriver {
             (_, false) => Vec::new(),
         };
         let threads = i64::try_from(params.threads.max(1)).unwrap_or(1);
+        let scope = match self.mapping.mode {
+            Mode::Flat => Vec::new(),
+            Mode::Typed => self.scope_param()?,
+        };
         let arguments = [
+            scope,
             vec![
                 (param::DAMPING, BoltType::from(params.damping)),
                 (param::ITERATIONS, BoltType::from(i64::from(params.iterations))),

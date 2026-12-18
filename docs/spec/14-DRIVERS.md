@@ -52,10 +52,36 @@ A label or a type cannot be a Cypher parameter, so a typed load groups the rows 
 statement per node label and per (type, from-label, to-label), from a template of `bank::typed` whose slots are filled
 only with the names the mapping made. Neo4j and Memgraph run those statements; Ladybug creates a node table per label
 and one `REL TABLE GROUP` per type (a table per pair of end labels, all answering to `-[:IMPORTS]->`) and `COPY`s each
-from its own CSV. Algorithms keep working: GDS projects `'*'` nodes and `'*'` types with the weights, MAGE runs on the
-store as is, Ladybug's traversals match unlabelled. Two costs of typed mode: a BFS or SSSP source is found by `id`
-without a label, a scan where flat used the index; and a typed load clears the whole database (flat clears only `Node`
-and `EDGE`), so a typed load after a flat one, or the reverse, starts clean.
+from its own CSV. Algorithms keep working: GDS projects the `EGraph` nodes and `'*'` types with the weights, MAGE runs on
+the store as is (both see every scope the store holds: the algorithms serve the bench, which loads one graph into an
+empty store), the BFS and SSSP sources are matched by scope and `id`.
+
+### Scope: an ingest owns what it wrote
+
+The importer writes into a database that is someone else's. A typed ingest therefore never clears the database: it
+replaces what **its own scope** wrote, and nothing else. `Mapping::scope` (`egraph_naming::Scope`: a non-empty word of
+ASCII letters, digits, `_` and `-`, not starting with `-`) is **required** for typed mode; without it the load fails
+with `Error::NoScope`. There is no default, deliberately: a default scope, or one derived from the graph's `domain` or
+`title` (both optional and not unique), would make two imports that never met replace each other silently, which is
+the destructive behaviour this removes. Flat mode has no scope: it owns `:Node` and `:EDGE`, as it always did.
+
+- **Neo4j, Memgraph**: every typed node carries a marker label `EGraph` (`bank::typed::MARKER`) beside its own and the
+  property `scope`. A composite uniqueness constraint on `(EGraph.scope, EGraph.id)` (Neo4j Community and Memgraph
+  both take it) holds the id unique inside its scope only: the same id in two scopes, or in the user's own `:Module`,
+  does not clash. Replace is: edges between the scope's nodes first, in batches of 50 000 (Neo4j: `CALL { } IN
+  TRANSACTIONS`, as the flat clear since wiki-Talk; Memgraph: one statement), then `DETACH DELETE` of the scope's
+  nodes, then the load. Read-back, `linked` and the traversal sources match `(:EGraph {scope: $scope})`. The user's
+  nodes and the edges among them are never matched.
+- **Ladybug**: tables are per label and fixed, so a table is shared by every scope that uses the label. It is created
+  only when missing, carries `key` (the primary key, `scope:id`, which is why a scope holds no `:`), `scope` and `id`;
+  a relationship group grows by the pairs it lacks (`ALTER TABLE ... ADD FROM .. TO ..`); the delete is
+  `WHERE n.scope = $scope` over the untyped match, which skips tables with no `scope` column. A node table named
+  `EGraph` lists the scopes (a row each) and guarantees the `scope` property exists to be matched; a document label
+  that names `EGraph` is refused (`Error::Reserved`). Limits: a table of the user's with the same label as one of ours
+  but another shape is refused by `COPY`, never altered; tables are never dropped, so an emptied scope leaves empty
+  tables behind.
+- `Provider::scoped(scope)` gives the same store (same Ladybug database) under another scope; `Provider::query(text)`
+  runs a statement of the user's own on it (the first column, as text): how a test stands where the user stands.
 
 `Provider::linked(from_label, edge_label, to_label)` is the retrieval that shows what a typed ingest wrote: the id pairs
 the type joins between two labels, in the document's words.
@@ -144,7 +170,7 @@ the node count before a traversal.
 
 ## The arm
 
-`egraph-cypher-arm --engine neo4j|memgraph|ladybug --dataset <dir> --algorithm <name> --out <dir> [--threads N] [--dialect cypher|gql] [--mode flat|typed]`
+`egraph-cypher-arm --engine neo4j|memgraph|ladybug --dataset <dir> --algorithm <name> --out <dir> [--threads N] [--dialect cypher|gql] [--mode flat|typed] [--scope <name>]`
 reads `<dir>/<name>.v`, `.e` and `.properties` (Graphalytics: source vertices, PageRank and CDLP iterations, damping,
 directedness), loads, runs, and writes `bench/1`: `result.json` (`load_ms`, `project_ms`, `algorithm_ms`, `rss_kb`,
 `output`, `notes`) and `output.tsv`, one `vertex<TAB>value` per line, numeric ids in numeric order. An engine that lacks
@@ -156,7 +182,7 @@ is not readable; `notes` says which.
 
 ```
 make drivers-up        # downloads the GDS jar once into target/drivers/plugins; containers on 45790, 45791, 45792; ids in target/drivers
-make drivers-test      # the ignored tests against them, one thread (the servers hold one graph)
+make drivers-test      # every ignored test of the crate (engines, typed) against them, one thread (the servers hold one graph)
 make drivers-down      # kills by the kept ids
 cargo test -p egraph-cypher    # Ladybug, no server needed
 ```

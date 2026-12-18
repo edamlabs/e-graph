@@ -6,17 +6,18 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::fs;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use egraph_core::model::graph::Graph;
-use egraph_naming::{Ident, Mode};
+use egraph_naming::{Ident, Mode, Scope};
 use lbug::{Connection, Database, SystemConfig, Value as Cell};
 
 use crate::bank::ladybug::LadybugStatement;
 use crate::bank::row::param;
 use crate::bank::server;
-use crate::bank::typed::{Slot, TypedStatement};
+use crate::bank::typed::Slot;
 use crate::bolt;
 use crate::error::{Error, Result};
 use crate::flat::{self, EdgeRow, NodeRow};
@@ -24,8 +25,9 @@ use crate::mapping::Mapping;
 use crate::model::{Algorithm, Engine, Output, Params, Run, Value};
 
 /// The Ladybug provider.
+#[derive(Clone)]
 pub struct LadybugDriver {
-    db: Database,
+    db: Arc<Database>,
     mapping: Mapping,
     version: String,
 }
@@ -74,33 +76,47 @@ fn needs_serial(values: &[Option<&str>]) -> bool {
     values.iter().flatten().any(|text| text.contains(['\n', '\r']))
 }
 
-/// The CSV of node rows, and whether a quoted line break needs the serial reader.
-fn node_csv(rows: &[NodeRow]) -> (String, bool) {
+/// The CSV of node rows, and whether a quoted line break needs the serial reader. Under a scope the key and the scope
+/// come first, as the shared tables hold them.
+fn node_csv(rows: &[NodeRow], scope: Option<&Scope>) -> (String, bool) {
     rows.iter().fold((String::new(), false), |(mut lines, serial), row| {
-        let cells = [
-            Some(row.id.as_str()),
-            Some(&row.label),
-            Some(&row.name),
-            row.parent.as_deref(),
-            Some(&row.metrics),
-            row.props.as_deref(),
-            row.source.as_deref(),
-            Some(&row.traits),
-        ];
-        lines += &cells.map(field).join(",");
+        let key = scope.map(|scope| LadybugStatement::key(scope, &row.id));
+        let lead = key.as_deref().into_iter().chain(scope.map(Scope::as_str)).map(Some);
+        let cells: Vec<Option<&str>> = lead
+            .chain([
+                Some(row.id.as_str()),
+                Some(&row.label),
+                Some(&row.name),
+                row.parent.as_deref(),
+                Some(&row.metrics),
+                row.props.as_deref(),
+                row.source.as_deref(),
+                Some(&row.traits),
+            ])
+            .collect();
+        lines += &cells.iter().copied().map(field).collect::<Vec<_>>().join(",");
         lines.push('\n');
         (lines, serial || needs_serial(&cells))
     })
 }
 
 /// The CSV of edge rows: the ends first, as a relationship table takes them.
-fn edge_csv(rows: &[EdgeRow]) -> Result<(String, bool)> {
+fn edge_csv(rows: &[EdgeRow], scope: Option<&Scope>) -> Result<(String, bool)> {
     let mut lines = String::new();
     let mut serial = false;
     for row in rows {
+        let (from, to) = scope.map_or_else(
+            || (row.from.clone(), row.to.clone()),
+            |scope| {
+                (
+                    LadybugStatement::key(scope, &row.from),
+                    LadybugStatement::key(scope, &row.to),
+                )
+            },
+        );
         let cells = [
-            Some(row.from.as_str()),
-            Some(&row.to),
+            Some(from.as_str()),
+            Some(to.as_str()),
             Some(&row.label),
             row.props.as_deref(),
         ];
@@ -121,7 +137,11 @@ impl LadybugDriver {
         let db = Database::in_memory(config)?;
         let version = Self::first_text(&Connection::new(&db)?, &LadybugStatement::Version.text("", 0, false))?;
         bolt::pinned(Engine::Ladybug, &version, server::ladybug::PINNED)?;
-        Ok(Self { db, mapping, version })
+        Ok(Self {
+            db: Arc::new(db),
+            mapping,
+            version,
+        })
     }
 
     /// The engine's version.
@@ -178,19 +198,37 @@ impl LadybugDriver {
         let conn = Connection::new(&self.db)?;
         conn.query(&LadybugStatement::NodeTable.text("", 0, false))?;
         conn.query(&LadybugStatement::EdgeTable.text("", 0, false))?;
-        let (lines, serial) = node_csv(&nodes);
+        let (lines, serial) = node_csv(&nodes, None);
         Self::copy(&conn, "nodes", &lines, |path| {
             LadybugStatement::CopyNodes.text(path, 0, serial)
         })?;
-        let (lines, serial) = edge_csv(&edges)?;
+        let (lines, serial) = edge_csv(&edges, None)?;
         Self::copy(&conn, "edges", &lines, |path| {
             LadybugStatement::CopyEdges.text(path, 0, serial)
         })
     }
 
+    fn scoped_rows(conn: &Connection<'_>, text: &str, scope: &Scope) -> Result<Vec<Vec<Cell>>> {
+        let mut prepared = conn.prepare(text)?;
+        collect(conn.execute(&mut prepared, vec![(param::SCOPE, Cell::String(scope.to_string()))])?)
+    }
+
+    /// The pairs of end labels the group of `kind` already holds.
+    fn group_pairs(conn: &Connection<'_>, kind: &Ident) -> Result<BTreeSet<(String, String)>> {
+        collect(conn.query(&LadybugStatement::ShowGroup.bound(&[(Slot::TypeBare, kind)], "", 0, false))?)?
+            .iter()
+            .map(|row| Ok((cell_text(&row[0])?, cell_text(&row[1])?)))
+            .collect()
+    }
+
+    /// The scope's own rows go, then they come: the tables are shared by label with other scopes and with the user's
+    /// own, so a table is created only when missing, a relationship group grows by the pairs it lacks, and the delete
+    /// is by the `scope` column. A table of the same name with another shape is the user's: `COPY` refuses it.
     fn load_typed(&self, graph: &Graph) -> Result<()> {
+        let scope = self.mapping.scope()?;
         let plan = self.mapping.plan(graph)?;
         let conn = Connection::new(&self.db)?;
+        conn.query(&LadybugStatement::MarkerTable.text("", 0, false))?;
         for group in &plan.nodes {
             conn.query(&LadybugStatement::NodeTableTyped.bound(&[(Slot::Label, &group.label)], "", 0, false))?;
         }
@@ -201,15 +239,29 @@ impl LadybugDriver {
             });
         for (kind, pairs) in &kinds {
             conn.query(&LadybugStatement::group(kind, pairs))?;
+            let held = Self::group_pairs(&conn, kind)?;
+            for (from, to) in pairs
+                .iter()
+                .filter(|(from, to)| !held.contains(&(from.to_string(), to.to_string())))
+            {
+                conn.query(&LadybugStatement::AddPair.bound(
+                    &[(Slot::Type, kind), (Slot::From, from), (Slot::To, to)],
+                    "",
+                    0,
+                    false,
+                ))?;
+            }
         }
+        Self::scoped_rows(&conn, &LadybugStatement::ClearScopeEdges.text("", 0, false), scope)?;
+        Self::scoped_rows(&conn, &LadybugStatement::ClearScopeNodes.text("", 0, false), scope)?;
         for group in &plan.nodes {
-            let (lines, serial) = node_csv(&group.rows);
+            let (lines, serial) = node_csv(&group.rows, Some(scope));
             Self::copy(&conn, group.label.as_str(), &lines, |path| {
                 LadybugStatement::CopyNodesTyped.bound(&[(Slot::Label, &group.label)], path, 0, serial)
             })?;
         }
         for group in &plan.edges {
-            let (lines, serial) = edge_csv(&group.rows)?;
+            let (lines, serial) = edge_csv(&group.rows, Some(scope))?;
             let slots = [
                 (Slot::Type, &group.kind),
                 (Slot::FromBare, &group.from),
@@ -219,7 +271,32 @@ impl LadybugDriver {
                 LadybugStatement::CopyEdgesTyped.bound(&slots, path, 0, serial)
             })?;
         }
-        Ok(())
+        Self::scoped_rows(&conn, &LadybugStatement::RegisterScope.text("", 0, false), scope).map(drop)
+    }
+
+    /// The same database, another scope.
+    #[must_use]
+    pub fn scoped(&self, scope: Scope) -> Self {
+        Self {
+            mapping: Mapping {
+                scope: Some(scope),
+                ..self.mapping.clone()
+            },
+            ..self.clone()
+        }
+    }
+
+    /// A statement of the user's own, its first column read as text.
+    ///
+    /// # Errors
+    /// The engine refuses it, or a first cell is not text.
+    pub fn query(&self, text: &str) -> Result<BTreeSet<String>> {
+        let conn = Connection::new(&self.db)?;
+        collect(conn.query(text)?)?
+            .iter()
+            .filter_map(|row| row.first())
+            .map(cell_text)
+            .collect()
     }
 
     /// The graph the database holds.
@@ -230,15 +307,23 @@ impl LadybugDriver {
         let conn = Connection::new(&self.db)?;
         let (nodes, edges) = match self.mapping.mode {
             Mode::Flat => (
-                LadybugStatement::ReadNodes.text("", 0, false),
-                LadybugStatement::ReadEdges.text("", 0, false),
+                collect(conn.query(&LadybugStatement::ReadNodes.text("", 0, false))?)?,
+                collect(conn.query(&LadybugStatement::ReadEdges.text("", 0, false))?)?,
             ),
             Mode::Typed => (
-                TypedStatement::ReadNodes.text().to_owned(),
-                TypedStatement::ReadEdges.text().to_owned(),
+                Self::scoped_rows(
+                    &conn,
+                    &LadybugStatement::ReadNodesScoped.text("", 0, false),
+                    self.mapping.scope()?,
+                )?,
+                Self::scoped_rows(
+                    &conn,
+                    &LadybugStatement::ReadEdgesScoped.text("", 0, false),
+                    self.mapping.scope()?,
+                )?,
             ),
         };
-        let nodes = collect(conn.query(&nodes)?)?
+        let nodes = nodes
             .into_iter()
             .map(|row| -> Result<NodeRow> {
                 Ok(NodeRow {
@@ -253,7 +338,7 @@ impl LadybugDriver {
                 })
             })
             .collect::<Result<_>>()?;
-        let edges = collect(conn.query(&edges)?)?
+        let edges = edges
             .into_iter()
             .map(|row| -> Result<EdgeRow> {
                 Ok(EdgeRow {
@@ -274,7 +359,10 @@ impl LadybugDriver {
     /// The mapping is flat, a label has no name, or the engine refuses the statement.
     pub fn linked(&self, from: &str, kind: &str, to: &str) -> Result<BTreeSet<(String, String)>> {
         let conn = Connection::new(&self.db)?;
-        collect(conn.query(&self.mapping.linked(from, kind, to)?)?)?
+        let text = self
+            .mapping
+            .linked(&LadybugStatement::LinkedScoped.text("", 0, false), from, kind, to)?;
+        Self::scoped_rows(&conn, &text, self.mapping.scope()?)?
             .iter()
             .map(|row| Ok((cell_text(&row[0])?, cell_text(&row[1])?)))
             .collect()
@@ -301,15 +389,16 @@ impl LadybugDriver {
         };
         let source = params.source.clone().ok_or(Error::Source { algorithm })?;
         let conn = Connection::new(&self.db)?;
-        let count = if typed {
-            LadybugStatement::CountTyped
+        let counted = if typed {
+            Self::scoped_rows(
+                &conn,
+                &LadybugStatement::CountScoped.text("", 0, false),
+                self.mapping.scope()?,
+            )?
         } else {
-            LadybugStatement::Count
+            collect(conn.query(&LadybugStatement::Count.text("", 0, false))?)?
         };
-        let nodes = match collect(conn.query(&count.text("", 0, false))?)?
-            .first()
-            .map(Vec::as_slice)
-        {
+        let nodes = match counted.first().map(Vec::as_slice) {
             Some([Cell::Int64(count)]) => usize::try_from(*count).unwrap_or(1),
             other => return Err(Error::Shape(format!("node count: {other:?}"))),
         };
@@ -317,7 +406,22 @@ impl LadybugDriver {
         conn.query(&LadybugStatement::MaxDepth.text("", depth, false))?;
         let mut prepared = conn.prepare(&statement.text("", depth, false))?;
         let started = Instant::now();
-        let rows = collect(conn.execute(&mut prepared, vec![(param::SOURCE, Cell::String(source.clone()))])?)?;
+        let scope = typed
+            .then(|| {
+                self.mapping
+                    .scope()
+                    .map(|scope| (param::SCOPE, Cell::String(scope.to_string())))
+            })
+            .transpose()?;
+        let rows = collect(
+            conn.execute(
+                &mut prepared,
+                [Some((param::SOURCE, Cell::String(source.clone()))), scope]
+                    .into_iter()
+                    .flatten()
+                    .collect(),
+            )?,
+        )?;
         let mut output: Output = rows
             .iter()
             .map(|row| Ok((cell_text(&row[0])?, cell_value(&row[1], algorithm.real())?)))

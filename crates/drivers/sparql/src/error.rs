@@ -27,6 +27,8 @@ pub enum Error {
     Naming(#[from] egraph_naming::NamingError),
     #[error("graph: {0}")]
     Graph(String),
+    #[error("a typed ingest needs a scope: it replaces its own named graph and nothing else")]
+    NoScope,
 }
 
 /// The driver's result.

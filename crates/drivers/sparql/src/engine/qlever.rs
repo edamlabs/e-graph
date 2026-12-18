@@ -3,16 +3,17 @@
 //! `QLever` has no bulk path other than building an index from a file, so `load` is: write N-Triples, build the index
 //! (`qlever-index`), start `qlever-server` over it. All three count as load time.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use oxigraph::model::Triple;
+use oxigraph::model::{GraphName, Triple};
 
 use crate::bank::{QLEVER_CONTAINER, QLEVER_IMAGE, QLEVER_PORT};
 use crate::engine::docker::{Container, docker};
-use crate::engine::http::{Endpoint, ntriples};
+use crate::engine::http::{Endpoint, nquads, ntriples};
 use crate::error::{Error, Result};
 use crate::store::{Row, Triplestore};
 
@@ -22,10 +23,17 @@ const SERVER: &str = "/qlever/qlever-server";
 const INTERNAL_PORT: u16 = 7001;
 
 /// A `QLever` index and server of this driver's own, removed when dropped.
+///
+/// `QLever` has no update: an index is built from files. A graph replaced alone is therefore a file of its own, and the
+/// index is rebuilt from the files of every graph (and from the bench's `graph.nt`, while it is the default graph).
 pub struct QleverStore {
     work: PathBuf,
     records: PathBuf,
     server: Option<(Container, Endpoint, String)>,
+    /// Whether the default graph is the bench's `graph.nt`.
+    flat: bool,
+    /// One N-Quads file per graph replaced alone, by graph name; the default graph under the empty name.
+    graphs: BTreeMap<String, PathBuf>,
 }
 
 impl QleverStore {
@@ -39,6 +47,8 @@ impl QleverStore {
             work: work.canonicalize()?,
             records: records.to_path_buf(),
             server: None,
+            flat: false,
+            graphs: BTreeMap::new(),
         })
     }
 
@@ -64,12 +74,63 @@ impl Triplestore for QleverStore {
 
     fn load(&mut self, triples: Vec<Triple>) -> Result<()> {
         self.server = None;
+        self.flat = true;
+        self.graphs.clear();
         fs::write(self.work.join("graph.nt"), ntriples(&triples)?)?;
+        self.start("graph.nt", "nt")
+    }
+
+    fn replace(&mut self, graph: GraphName, triples: Vec<Triple>) -> Result<()> {
+        self.server = None;
+        // ### The default graph replaced alone is no longer the bench's `graph.nt`.
+        self.flat &= matches!(graph, GraphName::NamedNode(_));
+        let name = match &graph {
+            GraphName::NamedNode(name) => name.as_str().to_owned(),
+            _ => String::new(),
+        };
+        let file = self.work.join(format!("graph-{}.nq", self.graphs.len()));
+        let file = self.graphs.entry(name).or_insert(file).clone();
+        fs::write(&file, nquads(&triples, &graph)?)?;
+        let mut all = Vec::new();
+        self.flat
+            .then(|| fs::read(self.work.join("graph.nt")))
+            .transpose()?
+            .into_iter()
+            .chain(
+                self.graphs
+                    .values()
+                    .map(fs::read)
+                    .collect::<std::io::Result<Vec<_>>>()?,
+            )
+            .for_each(|bytes| all.extend(bytes));
+        fs::write(self.work.join("all.nq"), all)?;
+        self.start("all.nq", "nq")
+    }
+
+    fn select(&self, statement: &str) -> Result<Vec<Row>> {
+        self.server
+            .as_ref()
+            .ok_or_else(|| Error::Sparql("QLever has no index yet: load first".into()))?
+            .1
+            .select(statement)
+    }
+
+    fn rss_kb(&self) -> u64 {
+        self.server
+            .as_ref()
+            .map_or(0, |(container, _, _)| container.memory_kb())
+    }
+}
+
+impl QleverStore {
+    /// Builds the index from `file` (in `format`) and starts the server over it.
+    fn start(&mut self, file: &str, format: &str) -> Result<()> {
         let options = self.run_options()?;
         let mut build = vec!["run".to_owned(), "--rm".to_owned()];
         build.extend(options.iter().cloned());
         build.extend(["--entrypoint".to_owned(), INDEX.to_owned(), QLEVER_IMAGE.to_owned()]);
-        build.extend(["-i", "/data/index", "-f", "/data/graph.nt", "-F", "nt"].map(str::to_owned));
+        build.extend(["-i", "/data/index", "-f"].map(str::to_owned));
+        build.extend([format!("/data/{file}"), "-F".to_owned(), format.to_owned()]);
         docker(&build)?;
         let mut serve = options;
         serve.extend(["--entrypoint".to_owned(), SERVER.to_owned()]);
@@ -100,19 +161,5 @@ impl Triplestore for QleverStore {
         );
         self.server = Some((container, endpoint, version));
         Ok(())
-    }
-
-    fn select(&self, statement: &str) -> Result<Vec<Row>> {
-        self.server
-            .as_ref()
-            .ok_or_else(|| Error::Sparql("QLever has no index yet: load first".into()))?
-            .1
-            .select(statement)
-    }
-
-    fn rss_kb(&self) -> u64 {
-        self.server
-            .as_ref()
-            .map_or(0, |(container, _, _)| container.memory_kb())
     }
 }

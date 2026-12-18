@@ -52,7 +52,7 @@ fn fixture() -> Graph {
 fn roundtrip(store: &mut dyn Triplestore) {
     let graph = fixture();
     store.load(encode(&graph, &Mapping::new(Mode::Flat)).unwrap()).unwrap();
-    assert_eq!(decode(store).unwrap(), graph);
+    assert_eq!(decode(store, None).unwrap(), graph);
 }
 
 fn depths(store: &mut dyn Triplestore, name: &str) -> HashMap<String, i64> {
@@ -60,7 +60,14 @@ fn depths(store: &mut dyn Triplestore, name: &str) -> HashMap<String, i64> {
     store
         .load(encode(&data.graph(), &Mapping::new(Mode::Flat)).unwrap())
         .unwrap();
-    bfs(store, data.source.as_deref().unwrap(), data.directed, &data.vertices).unwrap()
+    bfs(
+        store,
+        None,
+        data.source.as_deref().unwrap(),
+        data.directed,
+        &data.vertices,
+    )
+    .unwrap()
 }
 
 fn expect(pairs: &[(&str, i64)]) -> HashMap<String, i64> {
@@ -108,7 +115,7 @@ fn path_matches_bfs(store: &mut dyn Triplestore) {
         .map(|(v, _)| v)
         .collect();
     by_bfs.sort();
-    assert_eq!(reach(store, "1").unwrap(), by_bfs);
+    assert_eq!(reach(store, None, "1").unwrap(), by_bfs);
 }
 
 fn open_engine(kind: Engine) -> Box<dyn Triplestore> {

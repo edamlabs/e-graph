@@ -3,7 +3,7 @@
 use std::path::Path;
 use std::time::Duration;
 
-use oxigraph::model::Triple;
+use oxigraph::model::{GraphName, NamedNode, Triple};
 
 use crate::bank::{DATA_GRAPH, FUSEKI_CONTAINER, FUSEKI_IMAGE, FUSEKI_PORT};
 use crate::engine::docker::Container;
@@ -17,7 +17,7 @@ const READY: Duration = Duration::from_secs(120);
 pub struct FusekiStore {
     container: Container,
     endpoint: Endpoint,
-    data: String,
+    base: String,
     version: String,
 }
 
@@ -48,7 +48,7 @@ impl FusekiStore {
         Ok(Self {
             container,
             endpoint,
-            data: format!("{base}/data?graph={DATA_GRAPH}"),
+            base: format!("{base}/data"),
             version,
         })
     }
@@ -60,7 +60,17 @@ impl Triplestore for FusekiStore {
     }
 
     fn load(&mut self, triples: Vec<Triple>) -> Result<()> {
-        self.endpoint.put_ntriples(&self.data, ntriples(&triples)?)
+        self.replace(GraphName::NamedNode(NamedNode::new_unchecked(DATA_GRAPH)), triples)
+    }
+
+    /// The Graph Store protocol's `PUT` is a replace of that graph alone: what `DROP SILENT GRAPH` then load would do,
+    /// in one request.
+    fn replace(&mut self, graph: GraphName, triples: Vec<Triple>) -> Result<()> {
+        let url = match &graph {
+            GraphName::NamedNode(name) => format!("{}?graph={}", self.base, name.as_str()),
+            _ => format!("{}?default", self.base),
+        };
+        self.endpoint.put_ntriples(&url, ntriples(&triples)?)
     }
 
     fn select(&self, statement: &str) -> Result<Vec<Row>> {

@@ -22,6 +22,7 @@ fn mapped(prefix: Option<&str>) -> Mapping {
     Mapping {
         mode: Mode::Typed,
         prefix: prefix.map(str::to_owned),
+        scope: None,
     }
 }
 
@@ -120,7 +121,7 @@ fn a_statement_takes_its_identifiers_from_the_plan_only() {
     );
     assert_eq!(
         text,
-        "UNWIND $rows AS r MATCH (a:`Function` {id: r.from}), (b:`Function` {id: r.to}) \
+        "UNWIND $rows AS r MATCH (a:EGraph:`Function` {scope: $scope, id: r.from}), (b:EGraph:`Function` {scope: $scope, id: r.to}) \
          CREATE (a)-[:`CALLS` {label: r.label, weight: r.weight, props: r.props}]->(b)"
     );
 }

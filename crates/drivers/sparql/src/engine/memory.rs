@@ -4,7 +4,7 @@ use oxigraph::model::{GraphName, Term, Triple};
 use oxigraph::sparql::{QueryResults, SparqlEvaluator};
 use oxigraph::store::Store;
 
-use crate::bank::OXIGRAPH_VERSION;
+use crate::bank::{OXIGRAPH_VERSION, Update};
 use crate::error::{Error, Result};
 use crate::resource;
 use crate::store::{Row, Triplestore};
@@ -46,6 +46,24 @@ impl Triplestore for MemoryStore {
             .load_quads(triples.into_iter().map(|t| t.in_graph(GraphName::DefaultGraph)))
             .map_err(|e| Error::Rdf(e.to_string()))?;
         // ### The bulk loader only publishes its batches on commit.
+        loader.commit().map_err(|e| Error::Rdf(e.to_string()))
+    }
+
+    fn replace(&mut self, graph: GraphName, triples: Vec<Triple>) -> Result<()> {
+        let drop = match &graph {
+            GraphName::NamedNode(name) => Update::DropGraph.text().replace("{graph}", name.as_str()),
+            _ => Update::DropDefault.text().to_owned(),
+        };
+        SparqlEvaluator::new()
+            .parse_update(&drop)
+            .map_err(|e| Error::Sparql(e.to_string()))?
+            .on_store(&self.store)
+            .execute()
+            .map_err(|e| Error::Sparql(e.to_string()))?;
+        let mut loader = self.store.bulk_loader();
+        loader
+            .load_quads(triples.into_iter().map(|t| t.in_graph(graph.clone())))
+            .map_err(|e| Error::Rdf(e.to_string()))?;
         loader.commit().map_err(|e| Error::Rdf(e.to_string()))
     }
 

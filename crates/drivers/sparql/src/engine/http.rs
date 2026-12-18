@@ -4,7 +4,7 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use oxigraph::io::{RdfFormat, RdfSerializer};
-use oxigraph::model::Triple;
+use oxigraph::model::{GraphName, Triple};
 use serde_json::Value;
 use ureq::Agent;
 
@@ -122,6 +122,20 @@ pub fn ntriples(triples: &[Triple]) -> Result<Vec<u8>> {
     let mut writer = RdfSerializer::from_format(RdfFormat::NTriples).for_writer(Vec::new());
     for triple in triples {
         writer.serialize_triple(triple).map_err(|e| Error::Rdf(e.to_string()))?;
+    }
+    writer.finish().map_err(|e| Error::Rdf(e.to_string()))
+}
+
+/// The triples of one graph as an N-Quads document: the default graph's are plain N-Triples, which N-Quads contains.
+///
+/// # Errors
+/// A quad could not be written.
+pub fn nquads(triples: &[Triple], graph: &GraphName) -> Result<Vec<u8>> {
+    let mut writer = RdfSerializer::from_format(RdfFormat::NQuads).for_writer(Vec::new());
+    for triple in triples {
+        writer
+            .serialize_quad(triple.as_ref().in_graph(graph.as_ref()))
+            .map_err(|e| Error::Rdf(e.to_string()))?;
     }
     writer.finish().map_err(|e| Error::Rdf(e.to_string()))
 }
