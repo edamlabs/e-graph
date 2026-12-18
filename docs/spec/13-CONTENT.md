@@ -67,13 +67,23 @@ GET /content?node=<id>&depth=node|subtree
 markup), cut at `config.content.maxChars` (12 000) with the cut said in the heading. `stale` and `missing` are said in
 words. `data-egraph-content` on the root reads `loading`, `ready` or `failed`.
 
-Gate: `renderer/tests/lazy.test.js`, `renderer/tests/content.test.js`, `tests/integration/lazy.spec.mjs`.
+Work over a subtree is the same door's (`12-INTRINSICS.md`, Work on demand): when `/annotators` lists annotators, a
+selected node's panel shows each one with "run on subtree". The viewer sizes the subtree (`/load`, the node count is
+shown), submits `POST /annotate?…&async=true`, polls `/jobs/<id>` into a progress bar, offers cancel (`DELETE`), and on
+`done` lands the `/jobs/<id>/result` document on the drawn nodes as one more namespace, through the path the lazy layers
+take (panel, filter). A failure is said in the door's own words. `data-egraph-job` on the root reads `running`, `done`,
+`failed` or `cancelled`.
+
+Gate: `renderer/tests/lazy.test.js`, `renderer/tests/content.test.js`, `renderer/tests/work.test.js`,
+`tests/integration/lazy.spec.mjs`, `tests/integration/work.spec.mjs`.
 
 ## Annotators
 
 An annotator asks in its manifest, `content: "node"`, and the scan hands each node its text in the input, sliced from
-the sources the parse already holds — no second read, no port (`10-ENGINE.md`, Annotators). Jobs get none yet: they
-read a finished graph, and resolving through this crate's ports from the job worker is the next step when one needs it.
+the sources the parse already holds — no second read, no port (`10-ENGINE.md`, Annotators). A job reads a finished
+graph, so it resolves through this crate: `Resolver::resolve_files` reads each file of its slice once from the job's
+`root` (`FilePort`), checks it against the digest of its file node and fills the engine's `Texts`; a stale or missing
+file gives its nodes none and a `refused` record in the job's document (`10-ENGINE.md`, Jobs).
 Both SDKs carry it: `Declare::content` and `NodeView.content` in Rust, `content = Content.NODE` and `NodeInput.content`
 in Python.
 

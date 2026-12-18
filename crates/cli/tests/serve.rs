@@ -158,6 +158,46 @@ fn an_unknown_node_is_a_404_with_its_code() {
 }
 
 #[test]
+fn a_subtree_answers_what_it_weighs() {
+    let door = Door::open();
+    let (code, load) = door.json("/load?node=m-core&depth=subtree");
+    assert_eq!(code, 200);
+    let levels: Vec<u64> = load["levels"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|n| n.as_u64().unwrap())
+        .collect();
+    assert_eq!(load["nodes"].as_u64().unwrap(), levels.iter().sum::<u64>(), "{load}");
+    assert!(load["bytes"].is_u64(), "{load}");
+    let (_, alone) = door.json("/load?node=m-core");
+    assert_eq!(alone["nodes"], 1, "{alone}");
+    assert_eq!(alone["levels"], json!([1]), "{alone}");
+}
+
+#[test]
+fn a_slice_answers_its_nodes_and_the_edges_between_them() {
+    let door = Door::open();
+    let (code, slice) = door.json("/slice?node=m-core&depth=subtree");
+    assert_eq!(code, 200);
+    let ids: Vec<_> = slice["nodes"].as_array().unwrap().iter().map(|n| &n["id"]).collect();
+    assert_eq!(ids, ["m-core", "f-db", "fn-connect"], "{slice}");
+    assert_eq!(slice["nodes"][1]["parent"], "m-core");
+    assert_eq!(slice["edges"], json!([]));
+    let (_, alone) = door.json("/slice?node=f-user");
+    assert_eq!(alone["nodes"].as_array().unwrap().len(), 1, "{alone}");
+    let (code, error) = door.json("/slice?node=ghost");
+    assert_eq!((code, &error["code"]), (404, &json!("unknown-node")));
+}
+
+#[test]
+fn an_unknown_node_is_a_404_on_the_load_door_too() {
+    let (code, error) = Door::open().json("/load?node=ghost");
+    assert_eq!(code, 404);
+    assert_eq!(error["code"], "unknown-node");
+}
+
+#[test]
 fn an_undeclared_namespace_is_a_400_with_its_code() {
     let (code, error) = Door::open().json("/annotations?node=m-core&ns=ghost");
     assert_eq!(code, 400);

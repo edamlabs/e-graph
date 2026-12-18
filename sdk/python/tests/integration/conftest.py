@@ -35,6 +35,38 @@ def annotators(tmp_path: Path) -> Callable[..., Path]:
 
 
 @pytest.fixture
+def tally(tmp_path: Path) -> Callable[..., Path]:
+    """Writes an `annotators.toml` of the cascade probe (`probe.tally`, a job): `(nap, inline_limit)`, the seconds it
+    sleeps per call and the most nodes the door answers inline."""
+
+    def write(nap: float = 0.0, inline_limit: int = 5_000) -> Path:
+        command = json.dumps([sys.executable, str(REPO / "tests/resources/annotators/tally.py"), str(nap)])
+        path = tmp_path / "tally.toml"
+        path.write_text(f"[[annotator]]\ncommand = {command}\n\n[tuning]\ninline_limit = {inline_limit}\n")
+        return path
+
+    return write
+
+
+@pytest.fixture
+def package(egraph: Path, tmp_path: Path) -> tuple[Path, Path]:
+    """A three-file Python package whose files import one another (three edges), scanned: `(source root, out dir)`."""
+    root = tmp_path / "tree"
+    (root / "pkg").mkdir(parents=True)
+    files = {
+        "a.py": "import pkg.b\nimport pkg.c\n\n\ndef one():\n    return 1\n",
+        "b.py": "import pkg.c\n\n\ndef two():\n    return 2\n",
+        "c.py": "def three():\n    return 3\n",
+    }
+    [(root / "pkg" / name).write_text(text) for name, text in files.items()]
+    out = tmp_path / "package-out"
+    subprocess.run(
+        [str(egraph), "scan", str(root), "--language", "py", "--out", str(out)], check=True, capture_output=True
+    )
+    return root, out
+
+
+@pytest.fixture
 def scan(egraph: Path, tmp_path: Path) -> Callable[..., Path]:
     """`egraph scan` over a small real tree (the core crate's sources, rust); the output directory it wrote."""
 

@@ -12,7 +12,7 @@ SHELL := bash
 MAKEFLAGS += --no-print-directory
 
 ##### TARGETS #####
-.PHONY: help install wasm synth fmt lint test integration fetch parity repos boundaries duplicates acceptance oracle convert project bench-project bench-data bench bench-test deny law check build run clean sdk drivers-up drivers-down drivers-test sparql-up sparql-down sparql-test ontology
+.PHONY: help install wasm synth fmt lint test integration fetch parity repos boundaries duplicates acceptance cascade oracle convert project bench-project bench-data bench bench-test deny law check build run clean sdk drivers-up drivers-down drivers-test sparql-up sparql-down sparql-test ontology
 
 help:
 	@printf "$(BOLD)$(CYAN)e-graph$(RESET) $(GRAY)· cargo · clippy · cargo-deny · e-law · node · vitest · prek$(RESET)\n\n"
@@ -135,6 +135,11 @@ acceptance: fetch ## end to end on every registry repository: adapters at parity
 	@$(MAKE) --no-print-directory duplicates
 	@$(MAKE) --no-print-directory integration ARGS="engine.spec.mjs annotators.spec.mjs lazy.spec.mjs"
 	@cargo test -q --release --locked -p egraph-code --test annotators -- --ignored --nocapture --test-threads=1
+	@$(MAKE) --no-print-directory cascade
+
+cascade: ## the async work on django: inline = async bytes under every tuning, cancel leaves no process, over the limit is refused, cost per tuning (report in .ergon/reports/cascade)
+	@node tools/repos/fetch.mjs django
+	@cargo test -q --release --locked -p egraph-cli --test work django_ -- --ignored --nocapture --test-threads=1 $(ARGS)
 
 integration: wasm synth fetch ## the renderer driven by Playwright: every case, judged by indicator (report in .ergon/reports/acceptance)
 	@cargo build -q --release --locked -p egraph-cli

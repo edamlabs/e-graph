@@ -21,6 +21,15 @@ export const STYLE = `
 .egraph-lbl.dim { opacity: .35; }
 .egraph-lbl.folded { border: 1px dashed currentColor; }
 .egraph-fold { margin: 6px 0 10px; background: transparent; color: var(--eg-ink); border: 1px solid var(--eg-focus); border-radius: 6px; padding: 3px 10px; font: inherit; cursor: pointer; }
+.egraph-job { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; margin: 8px 0; font-size: 12px; }
+.egraph-job > b { font-weight: 500; overflow-wrap: anywhere; }
+.egraph-job > em { grid-column: 1; color: #a1a1aa; font: 11px var(--eg-mono); font-style: normal; }
+.egraph-job .egraph-fold { grid-column: 2; grid-row: 1; margin: 0; }
+.egraph-job .egraph-fold[data-egraph-action="cancel"] { grid-row: 2; }
+.egraph-job .egraph-fold[disabled] { opacity: .45; cursor: default; }
+.egraph-job .egraph-note, .egraph-job progress, .egraph-job .egraph-err { grid-column: 1 / -1; margin: 0; }
+.egraph-job progress { width: 100%; height: 6px; accent-color: var(--eg-focus); }
+.egraph-job[data-state="failed"] .egraph-err { color: var(--eg-warning); }
 .egraph-lbl.on { background: var(--eg-ink); color: var(--eg-bg); }
 .egraph-lbl[hidden], .egraph-layer[hidden], .egraph-tip[hidden], .egraph-focus[hidden] { display: none; }
 .egraph-layer { position: absolute; left: 0; top: 0; color: rgba(255, 255, 255, .62); font: 11px var(--eg-mono); white-space: nowrap; }

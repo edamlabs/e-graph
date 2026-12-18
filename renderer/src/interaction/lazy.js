@@ -63,6 +63,8 @@ export const createLazy = ({ door, projection, fetch = globalThis.fetch }) => {
   const loaded = (id) => done.has(id);
   return {
     loaded,
+    /** An `annotation/0.1` document a job left: its values land on the drawn nodes as one more namespace, as `load` lands layers. */
+    land: ({ namespace, nodes }) => Object.entries(nodes ?? {}).forEach(([id, values]) => merge('annotations', id, { [namespace.name]: values })),
     contentLoaded: (id) => texted.has(id),
     load(id, depth = DEPTH.node) {
       return loaded(id) ? Promise.resolve() : once(`${depth}\0${id}`, () => ask(id, depth));

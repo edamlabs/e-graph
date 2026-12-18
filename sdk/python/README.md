@@ -38,7 +38,9 @@ command = ["python", "chars.py"]
 ```
 
 `egraph scan <root> --annotators annotators.toml`. Scope, roll-up, schema and `api_version` of the manifest are derived;
-`mode`, `stage`, `reads`, `languages` and `concurrency` (default 16) are class attributes.
+`mode`, `stage`, `reads`, `languages`, `content`, `cascade` and `concurrency` (default 16) are class attributes.
+`cascade = Cascade.UP` (node scope only) runs children first: `NodeInput.below` maps each direct child's id to the values
+this annotator put for it.
 
 - A class that has no `run`, a non-`async` one, or one whose parameter or return does not fit its scope is refused with
   a `TypeError` (`DefinitionError`) when the class is created.
@@ -65,6 +67,41 @@ door = DoorClient("http://127.0.0.1:45176")           # egraph serve
 layers = await door.annotations("node-id", depth=Depth.SUBTREE, ns=["acme.chars"])
 text = await door.content("node-id")                  # needs a door that serves /content
 ```
+
+### Work on demand
+
+A door started with `--annotators` and `--jobs` runs annotators and reads content for you. The size of the work is
+known before it runs, and the door's `inline_limit` decides what may be answered at once.
+
+```python
+load = await door.load(top, depth=Depth.SUBTREE)                 # .nodes, .levels, .bytes
+document = await door.annotate(top, "acme.tally", depth=Depth.SUBTREE)           # inline; past the limit, a job awaited
+document = await door.annotate(top, "acme.tally", depth=Depth.SUBTREE, wait=120) # ...at most 120 s (TimeoutError)
+job = await door.annotate(top, "acme.tally", depth=Depth.SUBTREE, wait=False)    # a job at once: async=true
+await job.wait(timeout=120)                                      # polls with a bounded backoff -> JobStatus
+document = await job.result()                                    # the same document the inline run answers
+await job.cancel()                                               # a cancelled ask, asked again, runs again
+
+text = await door.content(top, depth=Depth.SUBTREE)              # `too-large` past the limit...
+text = await (await door.content(top, depth=Depth.SUBTREE, async_=True)).result()   # ...so ask a job
+```
+
+A refusal is a `DoorError` with the door's `code` and HTTP `status`: `too-large` (413), `no-jobs`, `unknown-job`,
+`unknown-annotator`, `no-root` (404), `not-ready` (409), `unreachable` (no status).
+
+### Export
+
+```python
+from egraph_sdk.export import subgraph, to_rustworkx             # needs the extra: pip install "egraph-sdk[rustworkx]"
+
+sub = await subgraph(door, top, "subtree", content=True, ns=["acme.tally"])  # nodes, edges, layers, contents
+graph = to_rustworkx(sub)                                        # rustworkx.PyDiGraph
+```
+
+Node payloads are `{id, label, name, layers, content}` (`content` the text, `None` where there is none); edge payloads
+are `{label, weight}`. `egraph_sdk.export` imports `rustworkx` at module level, so it is importable only with the
+`rustworkx` extra; `Subgraph` itself (`egraph_sdk.models.export`) needs nothing. With `content=True` a slice past the door's
+inline limit is read through a content job.
 
 ## Tests
 

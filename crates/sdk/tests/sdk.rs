@@ -14,7 +14,9 @@ use std::time::{Duration, Instant};
 
 use egraph_core::model::annotation::{Aggregation, ErrorKind, Namespace};
 use egraph_core::model::graph::{Graph, Node};
-use egraph_engine::annotator::{API_VERSION, Annotator, Failure, Input, Manifest, Mode, Patch, Put, Registry, Scope};
+use egraph_engine::annotator::{
+    API_VERSION, Annotator, Cascade, Failure, Input, Manifest, Mode, Patch, Put, Registry, Scope,
+};
 use egraph_sdk::{
     Content, Declare, GraphAnnotator, Identity, NodeAnnotator, NodeView, PartitionAnnotator, PartitionView,
     SourceAnnotator, SourceView, Targets, Typed, Values,
@@ -112,6 +114,7 @@ fn a_typed_annotator_writes_the_same_graph_as_its_raw_twin() {
         reads: vec![],
         languages: vec![],
         content: Content::None,
+        cascade: Cascade::None,
         api_version: API_VERSION,
     };
     let ours = scan("sdk-twin", &registry(vec![typed(Typed::node(Lengths))]));
@@ -305,6 +308,7 @@ fn a_batch_runs_its_calls_at_once() {
             outgoing: vec![],
             reads: BTreeMap::new(),
             content: None,
+            below: BTreeMap::new(),
         })
         .collect();
     let started = Instant::now();
@@ -359,4 +363,41 @@ fn a_typed_annotator_declaring_content_reads_its_node_text() {
         blind.is_none_or(|said| !said.contains_key("text")),
         "content is handed only on demand"
     );
+}
+
+egraph_sdk::values! {
+    pub struct Size { n: u64 => Sum }
+}
+
+struct Cascading;
+
+impl Declare for Cascading {
+    type Values = Size;
+
+    fn identity(&self) -> Identity {
+        Identity::new("size", "1", "probe:size@1")
+    }
+
+    fn cascade(&self) -> Cascade {
+        Cascade::Up
+    }
+}
+
+impl NodeAnnotator for Cascading {
+    async fn run(&self, view: NodeView<'_>) -> Result<Option<Size>, Failure> {
+        Ok(Some(Size {
+            n: 1 + view.below.values().filter_map(|v| v["n"].as_u64()).sum::<u64>(),
+        }))
+    }
+}
+
+#[test]
+fn a_typed_cascade_annotator_reads_what_it_wrote_below() {
+    let annotator = Typed::node(Cascading).unwrap();
+    assert_eq!(annotator.manifest().cascade, Cascade::Up);
+    let graph = scan("sdk-cascade", &registry(vec![Arc::new(annotator)]));
+    let n = |id: &str| graph.annotations.nodes[id]["size"]["n"].clone();
+    assert_eq!((n("root"), n("file:a.txt")), (json!(4), json!(1)));
+    let lone = Typed::node(Lengths).unwrap();
+    assert_eq!(lone.manifest().cascade, Cascade::None);
 }

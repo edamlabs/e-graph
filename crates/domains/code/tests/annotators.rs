@@ -18,7 +18,7 @@ use std::time::{Duration, Instant};
 use egraph_code::engine::Code;
 use egraph_core::model::annotation::Namespace;
 use egraph_engine::annotator::{
-    API_VERSION, Annotator, Content, Failure, Input, Manifest, Mode, Patch, Registry, Scope,
+    API_VERSION, Annotator, Cascade, Content, Failure, Input, Manifest, Mode, Patch, Registry, Scope,
 };
 
 /// The scans timed per arm, interleaved so a slow minute of the machine hits every arm alike.
@@ -54,6 +54,7 @@ fn nothing(name: &str, scope: Scope) -> Arc<dyn Annotator> {
         reads: vec![],
         languages: vec![],
         content: Content::None,
+        cascade: Cascade::None,
         api_version: API_VERSION,
     }))
 }

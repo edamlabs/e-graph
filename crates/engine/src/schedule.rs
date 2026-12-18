@@ -4,6 +4,9 @@
 //! One annotator is all or nothing: a failure anywhere in its calls discards every value it put, so what the run
 //! keeps never depends on which call a thread reached first.
 
+mod cascade;
+mod index;
+
 use std::any::Any;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::ops::Range;
@@ -11,16 +14,15 @@ use std::panic::{self, AssertUnwindSafe};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
-use egraph_core::model::annotation::{AnnotationError, Document, ErrorKind, Layers, SCHEMA, Values};
-use egraph_core::model::graph::{Graph, Node};
+use egraph_core::model::annotation::{AnnotationError, Document, ErrorKind, SCHEMA, Values};
+use egraph_core::model::graph::Graph;
 use rayon::prelude::*;
 
 use crate::annotator::Failure;
-use crate::annotator::{Content, Entry, GRAPH, Input, Mode, Patch, Registry, SOURCE, Scope};
+use crate::annotator::{Cascade, Content, Entry, GRAPH, Input, Mode, Patch, Registry, SOURCE, Scope};
+use crate::schedule::index::Index;
+use crate::tuning::Tuning;
 use crate::{Error, Source};
-
-/// Nodes per message to an annotator of node scope: one message per chunk, never one per node.
-pub const CHUNK: usize = 256;
 
 /// What a source annotator said about one source: its entry, and the patch or the failure.
 #[derive(Debug)]
@@ -61,137 +63,12 @@ enum Work {
     Partition(usize, usize),
 }
 
-/// The graph's shape the inputs are cut from, built once: ids, ancestry, relations, subtrees.
-struct Index {
-    ids: HashMap<String, usize>,
-    uris: HashMap<String, usize>,
-    parent: Vec<Option<usize>>,
-    out: Vec<Vec<usize>>,
-    inn: Vec<Vec<usize>>,
-    roots: Vec<usize>,
-    members: Vec<Vec<usize>>,
-}
-
-impl Index {
-    fn of(graph: &Graph) -> Self {
-        let ids: HashMap<String, usize> = graph.nodes.iter().enumerate().map(|(i, n)| (n.id.clone(), i)).collect();
-        let mut uris = HashMap::new();
-        graph.nodes.iter().enumerate().for_each(|(i, node)| {
-            let source = node.source.as_ref();
-            let uri = source.and_then(|s| s.get("uri")?.as_str());
-            let ranged = source.is_some_and(|s| s.get("range").is_some());
-            uri.filter(|_| !ranged).into_iter().for_each(|uri| {
-                uris.entry(uri.to_owned()).or_insert(i);
-            });
-        });
-        let parent: Vec<Option<usize>> = graph
-            .nodes
-            .iter()
-            .map(|n| n.parent.as_deref().and_then(|p| ids.get(p).copied()))
-            .collect();
-        let mut out = vec![Vec::new(); graph.nodes.len()];
-        let mut inn = vec![Vec::new(); graph.nodes.len()];
-        graph.edges.iter().enumerate().for_each(|(e, edge)| {
-            let ends = (ids.get(&edge.from), ids.get(&edge.to));
-            ends.0.into_iter().for_each(|&f| out[f].push(e));
-            ends.1.into_iter().for_each(|&t| inn[t].push(e));
-        });
-        let part_of: Vec<usize> = (0..graph.nodes.len()).map(|i| Self::of_root(&parent, i)).collect();
-        let roots: Vec<usize> = (0..graph.nodes.len()).filter(|&i| part_of[i] == i).collect();
-        let slot: HashMap<usize, usize> = roots.iter().enumerate().map(|(s, &r)| (r, s)).collect();
-        let mut members = vec![Vec::new(); roots.len()];
-        part_of
-            .iter()
-            .enumerate()
-            .for_each(|(i, root)| members[slot[root]].push(i));
-        Self {
-            ids,
-            uris,
-            parent,
-            out,
-            inn,
-            roots,
-            members,
-        }
-    }
-
-    /// The root above `node`; a node inside a containment cycle is its own root, so the walk always ends.
-    fn of_root(parent: &[Option<usize>], node: usize) -> usize {
-        let mut at = node;
-        for _ in 0..=parent.len() {
-            match parent[at] {
-                Some(up) => at = up,
-                None => return at,
-            }
-        }
-        node
-    }
-
-    /// The text `node` stands for: its file whole, or the bytes its range spans; none without both ends of it.
-    fn content<'t>(node: &Node, texts: &'t Texts) -> Option<&'t str> {
-        let source = node.source.as_ref()?;
-        let text = texts.get(source.get("uri")?.as_str()?)?;
-        source.get("range").map_or(Some(text.as_str()), |range| {
-            let at = |key: &str| usize::try_from(range.get(key)?.as_u64()?).ok();
-            text.get(at("start")?..at("end")?)
-        })
-    }
-
-    fn input_node<'g>(&self, graph: &'g Graph, at: usize, reads: &[String], texts: Option<&'g Texts>) -> Input<'g> {
-        let node = &graph.nodes[at];
-        let ancestors = std::iter::successors(self.parent[at], |&up| self.parent[up].filter(|&next| next != at))
-            .take(graph.nodes.len())
-            .map(|up| &graph.nodes[up])
-            .collect();
-        Input::Node {
-            node,
-            ancestors,
-            incoming: self.inn[at].iter().map(|&e| &graph.edges[e]).collect(),
-            outgoing: self.out[at].iter().map(|&e| &graph.edges[e]).collect(),
-            reads: Self::reading(graph.annotations.nodes.get(&node.id), reads),
-            content: texts.and_then(|texts| Self::content(node, texts)),
-        }
-    }
-
-    fn input_partition<'g>(&self, graph: &'g Graph, slot: usize, reads: &[String]) -> Input<'g> {
-        let root = self.roots[slot];
-        let nodes: Vec<&Node> = self.members[slot].iter().map(|&i| &graph.nodes[i]).collect();
-        let mut touching: Vec<usize> = self.members[slot]
-            .iter()
-            .flat_map(|&i| self.out[i].iter().chain(&self.inn[i]).copied())
-            .collect();
-        touching.sort_unstable();
-        touching.dedup();
-        Input::Partition {
-            root: &graph.nodes[root],
-            edges: touching.into_iter().map(|e| &graph.edges[e]).collect(),
-            reads: nodes
-                .iter()
-                .filter_map(|n| {
-                    let seen = Self::reading(graph.annotations.nodes.get(&n.id), reads);
-                    (!seen.is_empty()).then_some((n.id.as_str(), seen))
-                })
-                .collect(),
-            nodes,
-        }
-    }
-
-    /// The layers of `reads` among what a node carries.
-    fn reading(layers: Option<&Layers>, reads: &[String]) -> Layers {
-        layers.map_or_else(BTreeMap::new, |layers| {
-            reads
-                .iter()
-                .filter_map(|name| layers.get(name).map(|values| (name.clone(), values.clone())))
-                .collect()
-        })
-    }
-}
-
 /// The scheduler over a registry, for the entries whose mode is `mode`.
 pub struct Schedule<'r> {
     registry: &'r Registry,
     mode: Mode,
     texts: Option<&'r Texts>,
+    tuning: Tuning,
 }
 
 impl<'r> Schedule<'r> {
@@ -201,7 +78,14 @@ impl<'r> Schedule<'r> {
             registry,
             mode,
             texts: None,
+            tuning: Tuning::DEFAULT,
         }
+    }
+
+    /// The same schedule spread as `tuning` says.
+    #[must_use]
+    pub const fn tuned(self, tuning: Tuning) -> Self {
+        Self { tuning, ..self }
     }
 
     /// The same schedule, handing node annotators that ask for content the text their node stands for.
@@ -278,37 +162,49 @@ impl<'r> Schedule<'r> {
         slots
             .iter()
             .flat_map(|&at| match self.registry.entries()[at].annotator.manifest().scope {
-                Scope::Node => (0..n)
-                    .step_by(CHUNK)
-                    .map(|from| Work::Nodes(at, from..(from + CHUNK).min(n)))
-                    .collect(),
+                Scope::Node => {
+                    let batch = self.tuning.batch_of(n);
+                    (0..n)
+                        .step_by(batch)
+                        .map(|from| Work::Nodes(at, from..(from + batch).min(n)))
+                        .collect()
+                }
                 Scope::Partition => (0..index.roots.len()).map(|slot| Work::Partition(at, slot)).collect(),
                 Scope::Source | Scope::Graph => Vec::new(),
             })
             .collect()
     }
 
+    /// One call over `nodes` for the node annotator at `at`; none when the annotator wants none of them.
+    fn run_nodes(
+        &self,
+        graph: &Graph,
+        index: &Index,
+        at: usize,
+        nodes: impl Iterator<Item = usize>,
+        below: Option<&HashMap<usize, Values>>,
+    ) -> Option<Result<Patch, Failure>> {
+        let entry = &self.registry.entries()[at];
+        let manifest = entry.annotator.manifest();
+        let inputs: Vec<Input<'_>> = nodes
+            .filter(|&i| {
+                graph.nodes[i]
+                    .source
+                    .as_ref()
+                    .and_then(|s| s.get("uri")?.as_str())
+                    .is_none_or(|uri| manifest.wants(uri))
+            })
+            .map(|i| {
+                let texts = self.texts.filter(|_| manifest.content == Content::Node);
+                index.input_node(graph, i, &manifest.reads, texts, below)
+            })
+            .collect();
+        (!inputs.is_empty()).then(|| Self::run_call(entry, &inputs))
+    }
+
     fn run_work(&self, graph: &Graph, index: &Index, work: &Work) -> (usize, Option<Result<Patch, Failure>>) {
         match work {
-            Work::Nodes(at, range) => {
-                let entry = &self.registry.entries()[*at];
-                let manifest = entry.annotator.manifest();
-                let inputs: Vec<Input<'_>> = range
-                    .clone()
-                    .filter(|&i| {
-                        graph.nodes[i]
-                            .source
-                            .as_ref()
-                            .and_then(|s| s.get("uri")?.as_str())
-                            .is_none_or(|uri| manifest.wants(uri))
-                    })
-                    .map(|i| {
-                        let texts = self.texts.filter(|_| manifest.content == Content::Node);
-                        index.input_node(graph, i, &manifest.reads, texts)
-                    })
-                    .collect();
-                (*at, (!inputs.is_empty()).then(|| Self::run_call(entry, &inputs)))
-            }
+            Work::Nodes(at, range) => (*at, self.run_nodes(graph, index, *at, range.clone(), None)),
             Work::Partition(at, slot) => {
                 let entry = &self.registry.entries()[*at];
                 let input = [index.input_partition(graph, *slot, &entry.annotator.manifest().reads)];
@@ -382,6 +278,19 @@ impl<'r> Schedule<'r> {
     /// The core refusing the merge of what the annotators wrote: a bug of the engine, never of an annotator.
     pub fn run(
         &self,
+        graph: Graph,
+        sources: Vec<SourceRun>,
+        progress: &(dyn Fn(f64) + Sync),
+    ) -> Result<Annotated, Error> {
+        // ### `workers` bounds the annotators: their parallel calls run on a pool of that size, not on the default one.
+        match self.tuning.pool() {
+            Some(pool) => pool.install(|| self.run_stages(graph, sources, progress)),
+            None => self.run_stages(graph, sources, progress),
+        }
+    }
+
+    fn run_stages(
+        &self,
         mut graph: Graph,
         sources: Vec<SourceRun>,
         progress: &(dyn Fn(f64) + Sync),
@@ -415,17 +324,23 @@ impl<'r> Schedule<'r> {
                     .collect()
             };
             let parallel = at_stage(&[Scope::Node, Scope::Partition]);
-            let plan = self.run_plan(&index, &graph, &parallel);
+            let (cascading, flat): (Vec<usize>, Vec<usize>) = parallel
+                .iter()
+                .partition(|&&at| entries[at].annotator.manifest().cascade == Cascade::Up);
+            let plan = self.run_plan(&index, &graph, &flat);
+            let units = plan.len() + cascading.len() * self.cascade_units(&index);
             let done = AtomicUsize::new(0);
+            let tick = || {
+                #[allow(clippy::cast_precision_loss, reason = "a progress fraction")]
+                progress(
+                    (position as f64 + (done.fetch_add(1, Ordering::Relaxed) + 1) as f64 / units as f64) / total as f64,
+                );
+            };
             let results: Vec<(usize, Option<Result<Patch, Failure>>)> = plan
                 .par_iter()
                 .map(|work| {
                     let out = self.run_work(&graph, &index, work);
-                    #[allow(clippy::cast_precision_loss, reason = "a progress fraction")]
-                    progress(
-                        (position as f64 + (done.fetch_add(1, Ordering::Relaxed) + 1) as f64 / plan.len() as f64)
-                            / total as f64,
-                    );
+                    tick();
                     out
                 })
                 .collect();
@@ -434,6 +349,9 @@ impl<'r> Schedule<'r> {
                 if let Some(r) = result {
                     stage_gathers.entry(at).or_default().take(r);
                 }
+            }
+            for at in cascading {
+                stage_gathers.insert(at, self.run_cascade(&graph, &index, at, &tick));
             }
             for at in at_stage(&[Scope::Graph]) {
                 let result = Self::run_call(&entries[at], &[Input::Graph { graph: &graph }]);

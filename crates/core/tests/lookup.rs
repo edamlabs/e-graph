@@ -153,3 +153,29 @@ fn a_node_reaches_itself_or_everything_under_it_depth_first() {
     assert_eq!(ids("c", Depth::Subtree), ["c", "d", "u2", "e2", "u1", "e1"]);
     assert_eq!(lookup.reach("nope", Depth::Node).unwrap_err().code, Code::UnknownNode);
 }
+
+#[test]
+fn a_cut_keeps_the_nodes_reached_and_the_edges_between_them() {
+    let mut graph = graph();
+    graph.edges = serde_json::from_value(json!([
+        { "from": "u1", "to": "u2", "label": "uses" },
+        { "from": "e2", "to": "u2", "label": "uses" },
+        { "from": "e2", "to": "e1", "label": "uses" }
+    ]))
+    .unwrap();
+    let lookup = Lookup::build(graph, &view()).unwrap();
+    let cut = |node: &str, depth| {
+        let (nodes, edges) = lookup.cut(node, depth).unwrap();
+        (
+            nodes.iter().map(|n| n.id.as_str()).collect::<Vec<_>>(),
+            edges
+                .iter()
+                .map(|e| (e.from.as_str(), e.to.as_str()))
+                .collect::<Vec<_>>(),
+        )
+    };
+    assert_eq!(cut("d", Depth::Subtree), (vec!["d", "u2", "e2"], vec![("e2", "u2")]));
+    assert_eq!(cut("d", Depth::Node), (vec!["d"], vec![]));
+    assert_eq!(cut("c", Depth::Subtree).1.len(), 3);
+    assert_eq!(lookup.cut("nope", Depth::Node).unwrap_err().code, Code::UnknownNode);
+}
