@@ -97,7 +97,9 @@ impl Store {
             .map_err(|e| Error::Io(path.to_owned(), e))
     }
 
-    /// Accept a job. The same id again is the same job: nothing is rewritten and the flag says it already existed.
+    /// Accept a job. The same id again is the same job: nothing is rewritten and the flag says it already existed,
+    /// unless it ended `cancelled` or `failed`: asking again is asking to run it again, so it starts over, queued, and
+    /// the flag says it is new. A job that is `done` is never run twice.
     ///
     /// # Errors
     /// A directory or file that cannot be written.
@@ -105,7 +107,20 @@ impl Store {
         let id = JobId::for_spec(spec);
         let dir = self.at(&id);
         if dir.join("state.json").exists() {
-            return Ok((self.status(&id)?, false));
+            let status = self.status(&id)?;
+            if !matches!(status.state, State::Cancelled | State::Failed) {
+                return Ok((status, false));
+            }
+            ["pid", RESULT, CONTENT].iter().try_for_each(|name| {
+                let path = dir.join(name);
+                match fs::remove_file(&path) {
+                    Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(Error::Io(path, e)),
+                    _ => Ok(()),
+                }
+            })?;
+            let queued = Status::queued(id, &status.namespace);
+            self.write(&queued)?;
+            return Ok((queued, true));
         }
         fs::create_dir_all(&dir).map_err(|e| Error::Io(dir.clone(), e))?;
         Self::put(&dir.join("spec.json"), spec)?;

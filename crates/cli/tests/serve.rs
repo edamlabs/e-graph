@@ -176,6 +176,21 @@ fn a_subtree_answers_what_it_weighs() {
 }
 
 #[test]
+fn a_slice_answers_its_nodes_and_the_edges_between_them() {
+    let door = Door::open();
+    let (code, slice) = door.json("/slice?node=m-core&depth=subtree");
+    assert_eq!(code, 200);
+    let ids: Vec<_> = slice["nodes"].as_array().unwrap().iter().map(|n| &n["id"]).collect();
+    assert_eq!(ids, ["m-core", "f-db", "fn-connect"], "{slice}");
+    assert_eq!(slice["nodes"][1]["parent"], "m-core");
+    assert_eq!(slice["edges"], json!([]));
+    let (_, alone) = door.json("/slice?node=f-user");
+    assert_eq!(alone["nodes"].as_array().unwrap().len(), 1, "{alone}");
+    let (code, error) = door.json("/slice?node=ghost");
+    assert_eq!((code, &error["code"]), (404, &json!("unknown-node")));
+}
+
+#[test]
 fn an_unknown_node_is_a_404_on_the_load_door_too() {
     let (code, error) = Door::open().json("/load?node=ghost");
     assert_eq!(code, 404);

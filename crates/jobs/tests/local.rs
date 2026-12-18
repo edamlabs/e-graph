@@ -17,8 +17,9 @@ use egraph_core::model::graph::Graph;
 use egraph_engine::annotator::{
     API_VERSION, Annotator, Cascade, Content, Failure, Input, Manifest, Mode, Patch, Put, Scope,
 };
+use egraph_engine::tuning::Tuning;
 use egraph_jobs::local::Jobs;
-use egraph_jobs::state::{Aim, JobId, State, Status};
+use egraph_jobs::state::{Aim, JobId, Spec, State, Status};
 use egraph_jobs::store::{Error, Store};
 use serde_json::json;
 
@@ -170,6 +171,46 @@ async fn the_same_job_twice_is_one_job() {
     assert_ne!(first.id, other.id);
     settle(&jobs, &first.id).await;
     settle(&jobs, &other.id).await;
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[tokio::test]
+async fn a_cancelled_job_submitted_again_runs_again_to_done() {
+    let dir = dir("again");
+    let jobs = Jobs::new(&dir, 1);
+    let first = jobs.submit(graph(), probe("probe.slow", 400, false)).await.unwrap();
+    assert_eq!(jobs.cancel(&first.id).unwrap().state, State::Cancelled);
+    let second = jobs.submit(graph(), probe("probe.slow", 0, false)).await.unwrap();
+    assert_eq!(second.id, first.id, "the same ask is the same job");
+    assert!(
+        !second.state.ended(),
+        "it starts again, it does not answer the ended job"
+    );
+    assert_eq!(settle(&jobs, &second.id).await.state, State::Done);
+    assert_eq!(jobs.result(&second.id).unwrap().graph["nodes"], json!(2));
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[tokio::test]
+async fn a_done_job_submitted_again_stays_done_and_a_failed_one_starts_again() {
+    let dir = dir("idempotent");
+    let store = Store::new(&dir);
+    let spec = Spec::annotate(
+        PathBuf::new(),
+        "digest".into(),
+        probe("probe.slow", 0, false).manifest().clone(),
+        None,
+        Aim::default(),
+        Tuning::default(),
+    );
+    let (queued, created) = store.submit(&spec).unwrap();
+    assert!(created);
+    store.write(&queued.clone().ended(State::Done, None)).unwrap();
+    let (kept, created) = store.submit(&spec).unwrap();
+    assert_eq!((kept.state, created), (State::Done, false));
+    store.write(&queued.ended(State::Failed, Some("boom".into()))).unwrap();
+    let (again, created) = store.submit(&spec).unwrap();
+    assert_eq!((again.state, created), (State::Queued, true));
     fs::remove_dir_all(&dir).unwrap();
 }
 

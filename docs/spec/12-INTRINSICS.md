@@ -88,6 +88,8 @@ GET /annotations?node=<id>&depth=node|subtree&ns=<a,b>
     → { "node": id, "layers": { id: { ns: { key: value } } }, "rollups": { id: { ns: { key: value } } } }
 GET /load?node=<id>&depth=node|subtree
     → { "nodes": n, "levels": [n0, n1, …], "bytes": b }
+GET /slice?node=<id>&depth=node|subtree
+    → { "node": id, "nodes": [graph/0.1 node, …], "edges": [graph/0.1 edge, …] }
 ```
 
 - `depth=node` answers the node's own layers and its roll-up; `subtree` those of every node under it, so a preloaded
@@ -100,6 +102,10 @@ GET /load?node=<id>&depth=node|subtree
   the content crate's business, and its functions' ranges already count the text. `egraph_core::lookup::Lookup::load`
   answers from tables built once with the index (O(n)), in O(levels · log n) per ask: it never walks the subtree.
   Gate: `crates/core/tests/load.rs` (against a naive walk, every node), `crates/cli/tests/serve.rs`.
+- `/slice` is the structure of a slice, for an exporter: the nodes `depth` reaches (the node first, depth first), as the
+  graph holds them, and the edges whose two ends are both among them, in the graph's order
+  (`egraph_core::lookup::Lookup::cut`, one pass over the edges). Layers and content are their own asks.
+  Gate: `crates/core/tests/lookup.rs`, `crates/cli/tests/serve.rs`.
 - Refusals are the core's codes: `unknown-node` (404), `undeclared-namespace` and a malformed query (400).
 
 ### Work on demand

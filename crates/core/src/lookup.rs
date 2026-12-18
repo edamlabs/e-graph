@@ -1,13 +1,13 @@
 //! The lazy door's index: a graph validated once, then asked per node for the extrinsic layers the projection left out.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use foldhash::fast::RandomState;
 
 use crate::error::{Code, Error};
 use crate::load::{Load, Weights};
 use crate::model::annotation::{Depth, Layers, Slice};
-use crate::model::graph::{Graph, Node};
+use crate::model::graph::{Edge, Graph, Node};
 use crate::model::view::View;
 use crate::rollup::Rollup;
 use crate::tree::Tree;
@@ -107,6 +107,22 @@ impl Lookup {
             .into_iter()
             .map(|at| &self.graph.nodes[at])
             .collect())
+    }
+
+    /// The nodes [`Lookup::reach`] names and the edges whose two ends are both among them, in the graph's order.
+    ///
+    /// # Errors
+    /// A node the graph does not hold.
+    pub fn cut(&self, node: &str, depth: Depth) -> Result<(Vec<&Node>, Vec<&Edge>), Error> {
+        let reached = self.reach_index(node, depth)?;
+        let inside: HashSet<&str, RandomState> = reached.iter().map(|&at| self.graph.nodes[at].id.as_str()).collect();
+        let edges = self
+            .graph
+            .edges
+            .iter()
+            .filter(|edge| inside.contains(edge.from.as_str()) && inside.contains(edge.to.as_str()))
+            .collect();
+        Ok((reached.into_iter().map(|at| &self.graph.nodes[at]).collect(), edges))
     }
 
     /// What `node`, or `node` and everything under it, weighs: node count, nodes per level and the bytes their locators

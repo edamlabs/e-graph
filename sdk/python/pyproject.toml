@@ -9,11 +9,17 @@ dependencies = [
     "beartype>=0.21",
 ]
 
+[project.optional-dependencies]
+rustworkx = [
+    "rustworkx>=0.16",
+]
+
 [dependency-groups]
 dev = [
     "pytest>=8",
     "pytest-asyncio>=1.0",
     "ruff>=0.12",
+    "rustworkx>=0.16",
     "ty>=0.0.1a1",
 ]
 

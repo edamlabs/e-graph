@@ -32,6 +32,7 @@ const PROJECTION: &str = "/projection";
 const ANNOTATIONS: &str = "/annotations";
 const CONTENT: &str = "/content";
 const LOAD: &str = "/load";
+const SLICE: &str = "/slice";
 const ANNOTATE: &str = "/annotate";
 const JOB: &str = "/jobs/{id}";
 const JOB_RESULT: &str = "/jobs/{id}/result";
@@ -98,6 +99,23 @@ async fn load(State(door): State<Arc<Door>>, Query(fetch): Query<Fetch>) -> Resp
     }
 }
 
+/// `/slice?node=<id>&depth=node|subtree`: the nodes of the slice, as the graph holds them, and the edges between them;
+/// the node alone when `depth` is left out.
+async fn slice(State(door): State<Arc<Door>>, Query(fetch): Query<Fetch>) -> Response {
+    let depth = fetch.depth.unwrap_or(Depth::Node);
+    let answer = tokio::task::spawn_blocking(move || {
+        door.lookup
+            .cut(&fetch.node, depth)
+            .map(|(nodes, edges)| json!({ "node": fetch.node, "nodes": nodes, "edges": edges }))
+    })
+    .await;
+    match answer {
+        Ok(Ok(cut)) => axum::Json(cut).into_response(),
+        Ok(Err(error)) => Refusal::Core(error).into_response(),
+        Err(join) => (StatusCode::INTERNAL_SERVER_ERROR, join.to_string()).into_response(),
+    }
+}
+
 impl Door {
     /// The content of the node, or the job that will read it. Reading files is work: a load past the tuning's inline
     /// limit must be a job.
@@ -141,6 +159,7 @@ async fn listen(door: Door, address: SocketAddr) -> io::Result<()> {
         .route(ANNOTATIONS, get(annotations))
         .route(CONTENT, get(content))
         .route(LOAD, get(load))
+        .route(SLICE, get(slice))
         .route(ANNOTATE, post(annotate::annotate))
         .route(JOB, get(job::status).delete(job::cancel))
         .route(JOB_RESULT, get(job::result))
