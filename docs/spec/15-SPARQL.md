@@ -7,11 +7,25 @@ the process (two of the three engines run in containers).
 
 ## Engines
 
-| Engine | How it runs | Bulk path | Version tried |
-| --- | --- | --- | --- |
-| Oxigraph | embedded, in memory (`default-features = false`: no RocksDB) | `BulkLoader` + `commit()` | 0.5.14 |
-| QLever | Docker `adfreiburg/qlever`, `qlever-index` then `qlever-server` | N-Triples file, index build, server start | image of 2026-12-18 (`865503d`) |
-| Apache Jena Fuseki | Docker `secoresearch/fuseki` (TDB2 + text index) | Graph Store `PUT` of N-Triples into a named graph | jena-fuseki 6.3.0 |
+| Engine | How it runs | Bulk path |
+| --- | --- | --- |
+| Oxigraph | embedded, in memory (`default-features = false`: no RocksDB) | `BulkLoader` + `commit()` |
+| QLever | Docker `adfreiburg/qlever`, `qlever-index` then `qlever-server` | N-Triples file, index build, server start |
+| Apache Jena Fuseki | Docker `secoresearch/fuseki` (TDB2 + text index) | Graph Store `PUT` of N-Triples into a named graph |
+
+Versions, standards and measured deviations: `crates/drivers/sparql/compat.toml` (below).
+
+### Versions and compatibility
+
+The driver versions apart from the core (`egraph-sparql`, own `version`, own `CHANGELOG.md`); a standard or an engine
+moving never touches the core. `compat.toml` is the single source, with the same sections as the Cypher driver's
+(`14-DRIVERS.md`): `[contract]` (`graph/0.1`), `[[standard]]` (SPARQL 1.1 Query, Update, Graph Store HTTP Protocol; RDF
+1.1 N-Triples, N-Quads; RDF-star declared unused), `[[engine]]` (image or crate, tested version, status, date, client)
+and `[[deviation]]`. Two things it records that the code does not pin: the QLever and Fuseki images are pulled as
+`latest`, so the tested build is its source revision (QLever `865503d`) or version (Fuseki 6.3.0) plus the image digest;
+Oxigraph is the crate, 0.5.14. `cargo test -p egraph-sparql --test compat` (no Docker) holds it equal to the bank's image
+names, the Makefile's `docker pull`, `Cargo.lock`, `graph::SCHEMA` and the `<engine>_...` live tests. Release tag:
+`egraph-sparql-vX.Y.Z`.
 
 Containers are named `egraph-bench-qlever` / `egraph-bench-fuseki`, on host ports 45701 / 45702 bound to 127.0.0.1.
 The driver starts them and removes them by id when its handle drops; the id is recorded in

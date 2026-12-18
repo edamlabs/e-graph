@@ -7,13 +7,39 @@ layer `drivers`: it depends on `egraph-core` and `egraph-naming`, and the engine
 external element, and having none must change nothing the core does; `[bans]` lets only the drivers link it. One provider per engine, each with its **statement bank** (`src/bank/<engine>.rs`, a typed enum:
 schema, load, read back, projection, algorithm calls): no Cypher text lives in logic.
 
-| Engine | Pinned | Client | Algorithms | Run by |
-| --- | --- | --- | --- | --- |
-| Neo4j Community + GDS Community | `neo4j:2026.11.0-community`, GDS 2026.11.0 | `neo4rs` 0.8.1 (Bolt) | every one of the contract | container `egraph-bench-neo4j`, port 45790 |
-| Memgraph + MAGE | `memgraph/memgraph-mage:3.15.0` | `neo4rs` 0.8.1 (Bolt) | bfs, scc, wcc, pagerank, louvain, sssp, lcc | container `egraph-bench-memgraph`, port 45792 |
-| Ladybug (Kùzu's successor) | crate `lbug` 0.23.1 | embedded | bfs, sssp | in process |
+| Engine | Algorithms | Run by |
+| --- | --- | --- |
+| Neo4j Community + GDS Community | every one of the contract | container `egraph-bench-neo4j`, port 45790 |
+| Memgraph + MAGE | bfs, scc, wcc, pagerank, louvain, sssp, lcc | container `egraph-bench-memgraph`, port 45792 |
+| Ladybug (Kùzu's successor) | bfs, sssp | in process |
 
 A startup probe reads the server version and refuses one that is not the pinned prefix (`Error::Version`).
+
+## Versions and compatibility
+
+The driver is external to the core and versions apart from it: a dialect standard or an engine moves on its own, and
+having no driver changes nothing the core does. `egraph-cypher` and `egraph-naming` each carry their own `version` in
+their `Cargo.toml` and their own `CHANGELOG.md` (the repo-root changelog is the core's).
+
+`crates/drivers/cypher/compat.toml` is the single source of what this driver targets, and no table here repeats it:
+
+- `[contract]`: the core document consumed (`graph/0.1`).
+- `[[standard]]`: each dialect with its exact version and the subset exercised (openCypher 9, Neo4j Cypher 5 and 25,
+  GQL ISO/IEC 39075:2024, Bolt 4.0/4.1).
+- `[[engine]]`: name, pinned image or crate, the server prefix the probe accepts, the tested versions (only what was
+  tested: today exactly the pin), `status` (`tested`, `pinned` or `known-broken`), the date verified, the client crate
+  and its version.
+- `[[deviation]]`: what an engine does differently, measured (the list under "Differences measured" below).
+
+`egraph-naming` has no engine: its `compat.toml` holds only its version, `release_tag` and the contract.
+`cargo test -p egraph-cypher --test compat` (no Docker) holds the manifest equal to the code: the image and server prefix
+to the bank (`bank::server`), the client versions to `Cargo.lock`, the images to `tools/drivers/up.sh`, the contract to
+`graph::SCHEMA`, and each `tested` engine to a test named `<engine>_...`. Moving an engine means editing the bank, the
+manifest, the changelog and the driver version together; the gate refuses a partial move.
+
+**Release tags**: `egraph-cypher-vX.Y.Z`, `egraph-naming-vX.Y.Z` (and `egraph-sparql-vX.Y.Z`, see `15-SPARQL.md`), one
+per crate, semver on the driver's own surface and compatibility: a new engine or dialect version is a minor, a dropped
+one or a changed contract a major. The core's tags are its own and never move a driver's.
 
 ## Scope
 

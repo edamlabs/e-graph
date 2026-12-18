@@ -1,0 +1,126 @@
+# egraph-cypher: what this driver targets, in one place. `tests/compat.rs` holds it equal to the code, Cargo.lock,
+# tools/drivers/up.sh and the live tests. Edit here first; the spec (docs/spec/14-DRIVERS.md) points here.
+# A driver moves apart from the core: bump `version` (and CHANGELOG.md) when a standard, an engine or a client moves.
+schema = "compat/1"
+driver = "egraph-cypher"
+version = "0.1.0"
+release_tag = "egraph-cypher-v0.1.0"
+
+[contract]
+# The core document this driver loads and reads back. A new core contract is a new line here, never an edit.
+consumes = "graph/0.1"
+
+##### STANDARDS #####
+
+[[standard]]
+name = "openCypher"
+version = "9"
+used_by = ["neo4j", "memgraph", "ladybug"]
+subset = "CREATE/MERGE/MATCH/UNWIND/WITH/RETURN, parameters, variable-length and shortest-path patterns, unique constraints and indexes, CALL procedures"
+
+[[standard]]
+name = "Neo4j Cypher"
+version = "5 (database default) and 25 (CYPHER 25 prefix)"
+used_by = ["neo4j"]
+subset = "the openCypher subset above under CYPHER 5; every GQL-dialect statement is prefixed `CYPHER 25 `"
+
+[[standard]]
+name = "GQL, ISO/IEC 39075"
+version = "2024"
+used_by = ["neo4j"]
+subset = "FOR ... IN, INSERT, `(n IS Label)` accepted though the bank keeps `(n:Label)`; reached through Neo4j's CYPHER 25 only (flag --dialect gql); no other GQL clause is exercised"
+
+[[standard]]
+name = "Bolt"
+version = "4.0, 4.1"
+used_by = ["neo4j", "memgraph"]
+subset = "what neo4rs 0.8.1 offers; both servers accept it"
+
+##### ENGINES #####
+
+[[engine]]
+name = "neo4j"
+status = "tested"
+image = "neo4j:2026.11.0-community"
+server = "2026.11"
+tested = ["2026.11.0"]
+gds = "2026.11.0"
+client = "neo4rs"
+client_version = "0.8.1"
+dialects = ["cypher", "gql"]
+algorithms = ["bfs", "sssp", "wcc", "scc", "pagerank", "cdlp", "louvain", "layers", "lcc"]
+verified = "2026-12-18"
+
+[[engine]]
+name = "memgraph"
+status = "tested"
+image = "memgraph/memgraph-mage:3.15.0"
+server = "3.15"
+tested = ["3.15.0"]
+client = "neo4rs"
+client_version = "0.8.1"
+dialects = ["cypher"]
+algorithms = ["bfs", "sssp", "wcc", "scc", "pagerank", "louvain", "lcc"]
+verified = "2026-12-18"
+
+[[engine]]
+name = "ladybug"
+status = "tested"
+# Embedded: the crate is the engine, so client and engine move together.
+server = "0.23"
+tested = ["0.23.1"]
+client = "lbug"
+client_version = "0.23.1"
+dialects = ["cypher"]
+algorithms = ["bfs", "sssp"]
+verified = "2026-12-18"
+
+##### DEVIATIONS (measured; docs/spec/14-DRIVERS.md "Differences measured") #####
+
+[[deviation]]
+engine = "neo4j"
+text = "PageRank is not normalised in GDS (the six-vertex fixture sums to about 5); compare ranks across engines, not values"
+
+[[deviation]]
+engine = "memgraph"
+text = "PageRank sums to 1; Louvain labels an isolated vertex -1"
+
+[[deviation]]
+engine = "memgraph"
+text = "no cdlp and no layers: the arm writes unsupported"
+
+[[deviation]]
+engine = "ladybug"
+text = "only bfs and sssp, as recursive-relationship traversals; wcc, scc, pagerank, cdlp, louvain, layers, lcc are unsupported"
+
+[[deviation]]
+engine = "ladybug"
+text = "the `algo` extension (K-Core, Louvain, PageRank, SCC, WCC) cannot be loaded from the statically linked crate: LOAD algo fails on missing libnetworkit/libarrow, then on an undefined Ladybug symbol the host does not export"
+
+[[deviation]]
+engine = "ladybug"
+text = "var_length_extend_max_depth defaults to 30; the driver raises it to the node count before a traversal"
+
+[[deviation]]
+engine = "neo4j"
+text = "FOR is refused under CYPHER 5 (the database default) and accepted under CYPHER 25; every GQL statement carries the CYPHER 25 prefix"
+
+[[deviation]]
+engine = "neo4j"
+text = "GQL: CREATE becomes INSERT and UNWIND becomes FOR; the bank keeps the colon label form valid in both; the flag does not touch memgraph or ladybug, which speak no GQL"
+
+[[deviation]]
+engine = "neo4j"
+text = "neo4rs 0.8.1 offers Bolt 4.0/4.1 only yet talks to Neo4j 2026.11; no older Neo4j was tested"
+
+[[deviation]]
+engine = "neo4j"
+text = "GDS Community caps every algorithm at 4 cores; the driver clamps concurrency to 4"
+
+[[deviation]]
+engine = "memgraph"
+text = "the default database `neo4j` is refused: the driver names `memgraph`"
+
+[[deviation]]
+engine = "memgraph"
+text = "BFS/WSHORTEST leave the source out of the result (so does Ladybug's recursive match); the driver adds it at distance 0"
