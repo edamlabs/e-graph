@@ -1,0 +1,72 @@
+# The bank of the converters of `ebench.ingest`: what each source's own words mean in the bench layout.
+# Vertex labels and edge types are the sources' words (the ones a retrieval query will name).
+
+[snb]
+# The files of an SNB CsvBasic snapshot are read from their headers: a first column `id` is a vertex file, two
+# `<Type>.id` columns an edge file whose type is the middle word of the file name (`person_knows_person_0_0.csv`).
+# A vertex's label is looked up here by its file's first word; any other file is a property and is not read.
+delimiter = "|"
+labels = { place = "Place", organisation = "Organisation", tag = "Tag", tagclass = "TagClass", person = "Person", forum = "Forum", post = "Post", comment = "Comment" }
+
+[finbench]
+# The `snapshot/` tables of FinBench: a vertex table's first column is its id, an edge table's first two are its ends.
+delimiter = "|"
+vertices = [
+  { file = "Person.csv", label = "Person" },
+  { file = "Company.csv", label = "Company" },
+  { file = "Account.csv", label = "Account" },
+  { file = "Loan.csv", label = "Loan" },
+  { file = "Medium.csv", label = "Medium" },
+]
+edges = [
+  { file = "PersonOwnAccount.csv", source = "Person", type = "own", target = "Account" },
+  { file = "CompanyOwnAccount.csv", source = "Company", type = "own", target = "Account" },
+  { file = "PersonApplyLoan.csv", source = "Person", type = "apply", target = "Loan" },
+  { file = "CompanyApplyLoan.csv", source = "Company", type = "apply", target = "Loan" },
+  { file = "PersonGuaranteePerson.csv", source = "Person", type = "guarantee", target = "Person" },
+  { file = "CompanyGuaranteeCompany.csv", source = "Company", type = "guarantee", target = "Company" },
+  { file = "PersonInvestCompany.csv", source = "Person", type = "invest", target = "Company" },
+  { file = "CompanyInvestCompany.csv", source = "Company", type = "invest", target = "Company" },
+  { file = "AccountTransferAccount.csv", source = "Account", type = "transfer", target = "Account" },
+  { file = "AccountWithdrawAccount.csv", source = "Account", type = "withdraw", target = "Account" },
+  { file = "AccountRepayLoan.csv", source = "Account", type = "repay", target = "Loan" },
+  { file = "LoanDepositAccount.csv", source = "Loan", type = "deposit", target = "Account" },
+  { file = "MediumSignInAccount.csv", source = "Medium", type = "signIn", target = "Account" },
+]
+
+[pokec]
+# soc-Pokec: tab-separated, `null` is absence. The profile columns kept as `<name>.vprops` are zero-based positions.
+relationships = "soc-pokec-relationships.gz"
+profiles = "soc-pokec-profiles.gz"
+label = "User"
+edge = "friend"
+null = "null"
+properties = { gender = 3, region = 4, age = 7 }
+
+[ogb]
+# ogbg-code2: one JSON graph per line. A vertex's label is the AST node type, the first of `node_feat_expanded`.
+edge = "ast"
+label-field = "node_feat_expanded"
+edges-field = "edge_index"
+
+[graph4code]
+# Graph4Code's quads. A resource whose IRI starts with `local` is numbered per program (its graph), not globally.
+# The sample is the tar of programs (`.nq.bz2`, one per program) and the modules file, both kept whole as RDF.
+sample = "graph4code-eth150.tar"
+modules = "graph4code-modules.nq"
+local = "http://purl.org/twc/graph4code/se"
+type = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type"
+label = "Resource"
+
+[swh]
+# The tables of the 2019-01-28 popular-3k-python parquet export that make its history and hosting layer.
+origin = "swh-origin.parquet"
+visits = "swh-origin_visit.parquet"
+snapshot = "swh-snapshot.parquet"
+branches = "swh-snapshot_branches.parquet"
+branch = "swh-snapshot_branch.parquet"
+release = "swh-release.parquet"
+revision = "swh-revision.parquet"
+history = "swh-revision_history.parquet"
+labels = { origin = "Origin", snapshot = "Snapshot", release = "Release", revision = "Revision" }
+edges = { visit = "visit", branch = "branch", target = "target", parent = "parent" }

@@ -1,0 +1,2 @@
+<http://purl.org/twc/graph4code/python/ryu> <http://schema.org/softwareRequirements> <http://purl.org/twc/graph4code/python/eventlet> <http://purl.org/twc/graph4code/ontology/module_dependencies> .
+<http://purl.org/twc/graph4code/python/ryu> <http://schema.org/softwareRequirements> <http://purl.org/twc/graph4code/python/msgpack> <http://purl.org/twc/graph4code/ontology/module_dependencies> .

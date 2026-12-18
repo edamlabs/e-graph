@@ -56,7 +56,12 @@ BENCH_DATA ?= .ergon/scratch/query/datasets
 BENCH_PY := tools/bench/.venv/bin/python
 BENCH_REPOS ?= django:py
 
-bench-data: ## download the Graphalytics datasets into BENCH_DATA (git-ignored, checksums verified); convert the scanned repositories of BENCH_REPOS (name:language, after make fetch) to the same layout
+bench-data: ## download the Graphalytics datasets into BENCH_DATA (git-ignored, checksums verified); convert the scanned repositories of BENCH_REPOS (name:language, after make fetch) to the same layout; SET=retrieval fetches and converts the retrieval datasets instead (LDBC SNB and FinBench, Pokec, ogbg-code2, Graph4Code, Software Heritage), ARGS=<names> narrows it
+ifeq ($(SET),retrieval)
+	@cd tools/bench && uv sync -q
+	@PYTHONPATH=tools/bench/src $(BENCH_PY) -m ebench.fetch $(BENCH_DATA) --kind retrieval $(ARGS) >/dev/null
+	@PYTHONPATH=tools/bench/src $(BENCH_PY) -m ebench.retrieval $(BENCH_DATA)
+else
 	@cd tools/bench && uv sync -q
 	@cargo build -q --release --locked -p egraph-cli
 	@PYTHONPATH=tools/bench/src $(BENCH_PY) -m ebench.fetch $(BENCH_DATA) >/dev/null
@@ -64,6 +69,7 @@ bench-data: ## download the Graphalytics datasets into BENCH_DATA (git-ignored, 
 		./target/release/egraph scan tests/resources/repos/$$n --language $$l --out $(BENCH_DATA)/_scans/$$n && \
 		PYTHONPATH=tools/bench/src $(BENCH_PY) -m ebench.convert $(BENCH_DATA)/_scans/$$n/graph.json $(BENCH_DATA)/$$n-imports; \
 		else echo "bench-data: tests/resources/repos/$$n is absent, run make fetch first"; fi; done
+endif
 
 bench: ## arms interleaved over datasets and algorithms, outputs validated, report in .ergon/reports/bench: make bench ARMS=egraph,rustworkx DATASETS=wiki-Talk ALGORITHMS=scc,bfs [THREADS=4] [ROUNDS=n]
 	@cd tools/bench && uv sync -q
