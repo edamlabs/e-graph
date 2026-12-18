@@ -1,6 +1,7 @@
 //! Memgraph with MAGE: Bolt for the data, query modules for the algorithms, run on the store itself.
 
 use std::collections::BTreeSet;
+use std::path::Path;
 use std::time::{Duration, Instant};
 
 use egraph_core::model::graph::Graph;
@@ -12,18 +13,22 @@ use crate::bank::row::param;
 use crate::bank::server::{self, BATCH};
 use crate::bank::typed::{Slot, TypedStatement};
 use crate::bolt::{self, Bolt, Endpoint};
+use crate::counts::Counts;
 use crate::error::{Error, Result};
 use crate::flat;
 use crate::mapping::Mapping;
 use crate::model::{Algorithm, Engine, Output, Params, Run, Value};
+use crate::native;
 use egraph_naming::Scope;
 
-const ENDPOINT: Endpoint = Endpoint {
-    uri: server::memgraph::URI,
-    user: server::memgraph::USER,
-    password: server::memgraph::PASSWORD,
-    database: server::memgraph::DATABASE,
-};
+const fn endpoint(uri: &str) -> Endpoint<'_> {
+    Endpoint {
+        uri,
+        user: server::memgraph::USER,
+        password: server::memgraph::PASSWORD,
+        database: server::memgraph::DATABASE,
+    }
+}
 
 /// The Memgraph provider.
 #[derive(Clone)]
@@ -39,7 +44,15 @@ impl MemgraphDriver {
     /// # Errors
     /// The server does not answer, or is another version.
     pub async fn connect(mapping: Mapping) -> Result<Self> {
-        let bolt = Bolt::connect(ENDPOINT).await?;
+        Self::connect_at(server::memgraph::URI, mapping).await
+    }
+
+    /// Connects like `connect` to a server of the pinned image answering elsewhere: a throwaway one on another port.
+    ///
+    /// # Errors
+    /// The server does not answer, or is another version.
+    pub async fn connect_at(uri: &str, mapping: Mapping) -> Result<Self> {
+        let bolt = Bolt::connect(endpoint(uri)).await?;
         let version = bolt.version(MemgraphStatement::Version.text()).await?;
         bolt::pinned(Engine::Memgraph, &version, server::memgraph::PINNED)?;
         Ok(Self { bolt, mapping, version })
@@ -91,6 +104,69 @@ impl MemgraphDriver {
             Mode::Flat => self.load_flat(graph).await,
             Mode::Typed => self.load_typed(graph).await,
         }
+    }
+
+    /// Replaces the scope's graph by `LOAD CSV`, the server's own importer: the files are staged in `dir`, which the
+    /// server must see at that same path, and read by one statement per label and per group of edges. The load runs
+    /// in the analytical storage mode Memgraph documents for imports and puts the transactional one back, then the
+    /// scope's uniqueness constraint, so the store is left as a Bolt load leaves it.
+    ///
+    /// # Errors
+    /// The mapping is flat or has no scope, a file cannot be staged, or the server refuses a statement.
+    pub async fn import(&self, graph: &Graph, dir: &Path) -> Result<()> {
+        self.load_staged(&native::memgraph::stage(&self.mapping, graph, dir)?)
+            .await
+    }
+
+    /// [`Self::import`] of files already staged by [`native::memgraph::stage`]: the load alone, so the staging can be
+    /// timed apart.
+    ///
+    /// # Errors
+    /// The server refuses a statement.
+    pub async fn load_staged(&self, staged: &native::memgraph::Staged) -> Result<()> {
+        for statement in [MemgraphStatement::DropIndexTyped, MemgraphStatement::CreateIndexTyped] {
+            self.bolt.run(statement.text(), Vec::new()).await.ok();
+        }
+        self.bolt
+            .run(MemgraphStatement::StorageAnalytical.text(), Vec::new())
+            .await?;
+        let loaded = self.import_files(staged).await;
+        self.bolt
+            .run(MemgraphStatement::StorageTransactional.text(), Vec::new())
+            .await?;
+        loaded?;
+        self.bolt
+            .run(MemgraphStatement::ConstraintScope.text(), Vec::new())
+            .await
+            .ok();
+        Ok(())
+    }
+
+    async fn import_files(&self, staged: &native::memgraph::Staged) -> Result<()> {
+        self.bolt
+            .run(MemgraphStatement::ClearScopeEdges.text(), self.scope_param()?)
+            .await?;
+        self.bolt
+            .run(MemgraphStatement::ClearScopeNodes.text(), self.scope_param()?)
+            .await?;
+        for (label, path) in &staged.nodes {
+            let text = MemgraphStatement::LoadNodesCsv.from_file(&[(Slot::Label, label)], path);
+            self.bolt.run(&text, self.scope_param()?).await?;
+        }
+        for file in &staged.edges {
+            let slots = [(Slot::From, &file.from), (Slot::To, &file.to), (Slot::Type, &file.kind)];
+            let text = MemgraphStatement::LoadEdgesCsv.from_file(&slots, &file.path);
+            self.bolt.run(&text, self.scope_param()?).await?;
+        }
+        Ok(())
+    }
+
+    /// How many nodes of each label and edges of each type `like` names the scope holds.
+    ///
+    /// # Errors
+    /// The mapping has no scope, or the server refuses a statement.
+    pub async fn counts(&self, like: &Counts) -> Result<Counts> {
+        self.bolt.counts(like, self.mapping.scope()?).await
     }
 
     async fn load_typed(&self, graph: &Graph) -> Result<()> {

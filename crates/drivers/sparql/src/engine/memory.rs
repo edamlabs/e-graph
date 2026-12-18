@@ -1,5 +1,10 @@
 //! Oxigraph, embedded: the store lives in this process, so its memory is ours.
 
+use std::fs::File;
+use std::io::BufReader;
+use std::path::Path;
+
+use oxigraph::io::RdfFormat;
 use oxigraph::model::{GraphName, Term, Triple};
 use oxigraph::sparql::{QueryResults, SparqlEvaluator};
 use oxigraph::store::Store;
@@ -34,6 +39,47 @@ fn lexical(term: &Term) -> String {
     }
 }
 
+impl MemoryStore {
+    fn drop_graph(&self, graph: &GraphName) -> Result<()> {
+        let drop = match graph {
+            GraphName::NamedNode(name) => Update::DropGraph.text().replace("{graph}", name.as_str()),
+            _ => Update::DropDefault.text().to_owned(),
+        };
+        SparqlEvaluator::new()
+            .parse_update(&drop)
+            .map_err(|e| Error::Sparql(e.to_string()))?
+            .on_store(&self.store)
+            .execute()
+            .map_err(|e| Error::Sparql(e.to_string()))
+    }
+
+    /// Replace one graph with the N-Quads file `path`, read by the bulk loader: what `oxigraph load` does, minus the
+    /// disk (this build has no `RocksDB`). The file's quads name their graph; the graph dropped is `graph`.
+    ///
+    /// # Errors
+    /// The file cannot be read or parsed.
+    pub fn load_file(&mut self, graph: &GraphName, path: &Path) -> Result<()> {
+        self.drop_graph(graph)?;
+        let mut loader = self.store.bulk_loader();
+        loader
+            .load_from_reader(RdfFormat::NQuads, BufReader::new(File::open(path)?))
+            .map_err(|e| Error::Rdf(e.to_string()))?;
+        loader.commit().map_err(|e| Error::Rdf(e.to_string()))
+    }
+
+    /// Replace one graph with `triples`, inserted one transaction at a time (`Store::extend`), the path that is not the
+    /// bulk loader: the figure the loader is measured against.
+    ///
+    /// # Errors
+    /// The store refused a quad.
+    pub fn insert(&mut self, graph: &GraphName, triples: Vec<Triple>) -> Result<()> {
+        self.drop_graph(graph)?;
+        self.store
+            .extend(triples.into_iter().map(|triple| triple.in_graph(graph.clone())))
+            .map_err(|e| Error::Rdf(e.to_string()))
+    }
+}
+
 impl Triplestore for MemoryStore {
     fn version(&self) -> String {
         format!("oxigraph {OXIGRAPH_VERSION}")
@@ -50,16 +96,7 @@ impl Triplestore for MemoryStore {
     }
 
     fn replace(&mut self, graph: GraphName, triples: Vec<Triple>) -> Result<()> {
-        let drop = match &graph {
-            GraphName::NamedNode(name) => Update::DropGraph.text().replace("{graph}", name.as_str()),
-            _ => Update::DropDefault.text().to_owned(),
-        };
-        SparqlEvaluator::new()
-            .parse_update(&drop)
-            .map_err(|e| Error::Sparql(e.to_string()))?
-            .on_store(&self.store)
-            .execute()
-            .map_err(|e| Error::Sparql(e.to_string()))?;
+        self.drop_graph(&graph)?;
         let mut loader = self.store.bulk_loader();
         loader
             .load_quads(triples.into_iter().map(|t| t.in_graph(graph.clone())))

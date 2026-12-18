@@ -4,6 +4,8 @@
 pub const ID: &str = "id";
 /// Result column holding an algorithm's value.
 pub const VALUE: &str = "value";
+/// Result column holding a count.
+pub const COUNT: &str = "count";
 /// Result column holding a server version.
 pub const VERSION: &str = "version";
 

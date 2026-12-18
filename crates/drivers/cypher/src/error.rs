@@ -43,6 +43,14 @@ pub enum Error {
     NoScope,
     #[error("the node label `{0}` is named as the marker every typed node carries")]
     Reserved(String),
+    #[error("`{0}` is what an absent value is written as in the import files: a value cannot be it")]
+    Absent(String),
+    #[error("`LOAD CSV` does not keep a line break inside a value ({0:?}): load this graph over Bolt")]
+    Multiline(String),
+    #[error("the engine's own importer builds a whole database offline: {0}")]
+    Offline(&'static str),
+    #[error("docker: {0}")]
+    Docker(String),
     #[error("dataset: {0}")]
     Dataset(String),
 }

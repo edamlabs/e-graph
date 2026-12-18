@@ -19,12 +19,16 @@ use crate::mapping::Mapping;
 use crate::model::{Algorithm, Dialect, Engine, Params, Run};
 use egraph_naming::Scope;
 
-const ENDPOINT: Endpoint = Endpoint {
-    uri: server::neo4j::URI,
-    user: server::neo4j::USER,
-    password: server::neo4j::PASSWORD,
-    database: server::neo4j::DATABASE,
-};
+use crate::counts::Counts;
+
+const fn endpoint(uri: &str) -> Endpoint<'_> {
+    Endpoint {
+        uri,
+        user: server::neo4j::USER,
+        password: server::neo4j::PASSWORD,
+        database: server::neo4j::DATABASE,
+    }
+}
 
 /// The Neo4j provider.
 #[derive(Clone)]
@@ -41,7 +45,15 @@ impl Neo4jDriver {
     /// # Errors
     /// The server does not answer, or is another version.
     pub async fn connect(dialect: Dialect, mapping: Mapping) -> Result<Self> {
-        let bolt = Bolt::connect(ENDPOINT).await?;
+        Self::connect_at(server::neo4j::URI, dialect, mapping).await
+    }
+
+    /// Connects like `connect` to a server of the pinned image answering elsewhere: a throwaway one on another port.
+    ///
+    /// # Errors
+    /// The server does not answer, or is another version.
+    pub async fn connect_at(uri: &str, dialect: Dialect, mapping: Mapping) -> Result<Self> {
+        let bolt = Bolt::connect(endpoint(uri)).await?;
         let version = bolt.version(&Neo4jStatement::Version.text(dialect)).await?;
         bolt::pinned(Engine::Neo4j, &version, server::neo4j::PINNED)?;
         Ok(Self {
@@ -105,6 +117,23 @@ impl Neo4jDriver {
             Mode::Flat => self.load_flat(graph).await,
             Mode::Typed => self.load_typed(graph).await,
         }
+    }
+
+    /// Puts the scope's uniqueness constraint on a database `neo4j-admin database import full` built: the importer
+    /// writes the nodes and edges, not the schema, and a Bolt load leaves the constraint behind it.
+    ///
+    /// # Errors
+    /// The server refuses the statement (an id repeats inside the scope).
+    pub async fn index(&self) -> Result<()> {
+        self.load_run(Neo4jStatement::ConstraintScope, Vec::new()).await
+    }
+
+    /// How many nodes of each label and edges of each type `like` names the scope holds.
+    ///
+    /// # Errors
+    /// The mapping has no scope, or the server refuses a statement.
+    pub async fn counts(&self, like: &Counts) -> Result<Counts> {
+        self.bolt.counts(like, self.mapping.scope()?).await
     }
 
     async fn load_typed(&self, graph: &Graph) -> Result<()> {

@@ -19,6 +19,7 @@ use crate::bank::row::param;
 use crate::bank::server;
 use crate::bank::typed::Slot;
 use crate::bolt;
+use crate::counts::Counts;
 use crate::error::{Error, Result};
 use crate::flat::{self, EdgeRow, NodeRow};
 use crate::mapping::Mapping;
@@ -351,6 +352,40 @@ impl LadybugDriver {
             })
             .collect::<Result<_>>()?;
         flat::graph(nodes, edges)
+    }
+
+    fn count(conn: &Connection<'_>, text: &str, scope: &Scope) -> Result<u64> {
+        match Self::scoped_rows(conn, text, scope)?.first().map(Vec::as_slice) {
+            Some([Cell::Int64(count)]) => u64::try_from(*count).map_err(|_| Error::Shape(format!("count {count}"))),
+            other => Err(Error::Shape(format!("a count: {other:?}"))),
+        }
+    }
+
+    /// How many nodes of each label and edges of each type `like` names the scope holds.
+    ///
+    /// # Errors
+    /// The mapping has no scope, or the engine refuses a statement.
+    pub fn counts(&self, like: &Counts) -> Result<Counts> {
+        let scope = self.mapping.scope()?;
+        let conn = Connection::new(&self.db)?;
+        Ok(Counts {
+            nodes: like
+                .nodes
+                .keys()
+                .map(|label| {
+                    let text = LadybugStatement::CountLabel.bound(&[(Slot::Label, label)], "", 0, false);
+                    Self::count(&conn, &text, scope).map(|count| (label.clone(), count))
+                })
+                .collect::<Result<_>>()?,
+            edges: like
+                .edges
+                .keys()
+                .map(|kind| {
+                    let text = LadybugStatement::CountType.bound(&[(Slot::Type, kind)], "", 0, false);
+                    Self::count(&conn, &text, scope).map(|count| (kind.clone(), count))
+                })
+                .collect::<Result<_>>()?,
+        })
     }
 
     /// The pairs of ids joined by an edge of a type between nodes of two labels, as the document names them.

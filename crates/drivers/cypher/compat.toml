@@ -118,6 +118,14 @@ engine = "neo4j"
 text = "GDS Community caps every algorithm at 4 cores; the driver clamps concurrency to 4"
 
 [[deviation]]
+engine = "neo4j"
+text = "native load is neo4j-admin database import full, offline: it builds a new database, so the driver takes an empty target only (Error::Offline) and creates the scope constraint after the server starts; no online bulk path exists in Community"
+
+[[deviation]]
+engine = "memgraph"
+text = "native load is LOAD CSV in IN_MEMORY_ANALYTICAL storage mode (transactional restored before the constraint): it reads text, so weight goes through toFloat, and it drops a line break inside a quoted value, so the writer refuses such a name (Error::Multiline)"
+
+[[deviation]]
 engine = "memgraph"
 text = "the default database `neo4j` is refused: the driver names `memgraph`"
 

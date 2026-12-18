@@ -1,7 +1,8 @@
 //! A Graphalytics dataset (`<name>.v`, `<name>.e`, `<name>.properties`) as a `graph/0.1` document.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fs;
+use std::io::ErrorKind;
 use std::path::Path;
 
 use egraph_core::model::annotation::{Annotations, Values};
@@ -49,25 +50,53 @@ impl Dataset {
             .filter_map(|line| line.split_once('='))
             .map(|(key, value)| (key.trim().to_owned(), value.trim().to_owned()))
             .collect();
-        let nodes = file("v")?
+        let labels = Self::sidecar(dir, &name, "vlabel")?;
+        let kinds = Self::sidecar(dir, &name, "etype")?;
+        let keys = Self::sidecar(dir, &name, "ids")?;
+        let keys: HashMap<&str, &str> = keys
+            .iter()
+            .flat_map(|text| text.lines())
+            .filter_map(|line| line.split_once('\t'))
+            .collect();
+        let vertices = file("v")?;
+        let mut labelled = labels.iter().flat_map(|text| text.lines());
+        let nodes = vertices
             .lines()
             .filter_map(|line| line.split_whitespace().next())
-            .map(|id| Node {
-                id: id.to_owned(),
-                label: VERTEX_LABEL.to_owned(),
-                name: id.to_owned(),
-                parent: None,
-                metrics: BTreeMap::default(),
-                props: None,
-                source: None,
-                traits: Values::default(),
+            .map(|id| {
+                let label = match (&labels, labelled.next()) {
+                    (None, _) => VERTEX_LABEL,
+                    (Some(_), line) => line
+                        .and_then(|line| line.split_once('\t'))
+                        .filter(|(at, _)| *at == id)
+                        .map(|(_, label)| label)
+                        .ok_or_else(|| Error::Dataset(format!("`.vlabel` does not follow `.v` at vertex {id}")))?,
+                };
+                Ok(Node {
+                    id: id.to_owned(),
+                    label: label.to_owned(),
+                    name: (*keys.get(id).unwrap_or(&id)).to_owned(),
+                    parent: None,
+                    metrics: BTreeMap::default(),
+                    props: None,
+                    source: None,
+                    traits: Values::default(),
+                })
             })
-            .collect();
+            .collect::<Result<Vec<_>>>()?;
+        let mut typed = kinds.iter().flat_map(|text| text.lines());
         let edges = file("e")?
             .lines()
             .filter(|line| !line.trim().is_empty())
-            .map(Self::edge)
-            .collect::<Result<_>>()?;
+            .map(|line| Self::edge(line, typed.next()))
+            .collect::<Result<Vec<_>>>()?;
+        let follows =
+            |sidecar: &Option<String>, count: usize| sidecar.as_ref().is_none_or(|t| t.lines().count() == count);
+        (follows(&labels, nodes.len()) && follows(&kinds, edges.len()))
+            .then_some(())
+            .ok_or_else(|| {
+                Error::Dataset("`.vlabel` or `.etype` has another number of lines than its dataset".to_owned())
+            })?;
         let graph = Graph {
             schema: SCHEMA.to_owned(),
             domain: None,
@@ -90,7 +119,16 @@ impl Dataset {
         Ok(dataset)
     }
 
-    fn edge(line: &str) -> Result<Edge> {
+    /// The text of `<name>.<suffix>` when the dataset has one; a typed dataset carries `vlabel`, `etype` and `ids`.
+    fn sidecar(dir: &Path, name: &str, suffix: &str) -> Result<Option<String>> {
+        match fs::read_to_string(dir.join(format!("{name}.{suffix}"))) {
+            Ok(text) => Ok(Some(text)),
+            Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    fn edge(line: &str, kind: Option<&str>) -> Result<Edge> {
         let mut fields = line.split_whitespace();
         let (Some(from), Some(to)) = (fields.next(), fields.next()) else {
             return Err(Error::Dataset(format!("edge line `{line}`")));
@@ -106,7 +144,7 @@ impl Dataset {
         Ok(Edge {
             from: from.to_owned(),
             to: to.to_owned(),
-            label: EDGE_LABEL.to_owned(),
+            label: kind.unwrap_or(EDGE_LABEL).to_owned(),
             weight,
             props: None,
         })

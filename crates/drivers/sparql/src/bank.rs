@@ -121,6 +121,14 @@ pub enum Statement {
     Count,
     /// The ids joined by the predicate in `{kind}` between instances of the classes in `{from}` and `{to}`: IRIs.
     Linked,
+    /// How many instances the class in `{class}` has.
+    CountClass,
+    /// How many pairs of nodes the predicate in `{kind}` joins.
+    CountPredicate,
+    /// How many `eg:Node` resources the graph holds.
+    CountNodes,
+    /// How many `eg:Edge` resources the graph holds.
+    CountEdges,
 }
 
 impl Statement {
@@ -155,7 +163,19 @@ impl Statement {
                 "SELECT DISTINCT ?from ?to {dataset}WHERE { ?f a <{from}> ; eg:id ?from . ?f <{kind}> ?t . \
                  ?t a <{to}> ; eg:id ?to }"
             }
+            Self::CountClass => "SELECT (COUNT(DISTINCT ?n) AS ?count) {dataset}WHERE { ?n a <{class}> }",
+            Self::CountPredicate => "SELECT (COUNT(*) AS ?count) {dataset}WHERE { ?f <{kind}> ?t }",
+            Self::CountNodes => "SELECT (COUNT(*) AS ?count) {dataset}WHERE { ?n a eg:Node }",
+            Self::CountEdges => "SELECT (COUNT(*) AS ?count) {dataset}WHERE { ?e a eg:Edge }",
         }
+    }
+
+    /// A counting statement ready to send, its `{class}` or `{kind}` bound to an IRI that comes from a mapping.
+    #[must_use]
+    pub fn counted(self, dataset: Option<&str>, iri: &str) -> String {
+        self.render_in("", dataset)
+            .replace("{class}", iri)
+            .replace("{kind}", iri)
     }
 
     /// The statement ready to send against the store's own default graph.
@@ -286,8 +306,16 @@ pub const QLEVER_PORT: u16 = 45701;
 pub const FUSEKI_PORT: u16 = 45702;
 /// Container names: the only ones this driver ever touches.
 pub const QLEVER_CONTAINER: &str = "egraph-bench-qlever";
+/// Container name of `QLever`'s index builder.
+pub const QLEVER_BUILDER: &str = "egraph-bench-qlever-index";
 /// Container name of Fuseki.
 pub const FUSEKI_CONTAINER: &str = "egraph-bench-fuseki";
+/// Container name of Fuseki's offline loader.
+pub const FUSEKI_LOADER: &str = "egraph-bench-fuseki-load";
+/// The Jena tool that loads a file into the TDB1 dataset the image serves.
+pub const LOADER_CLASS: &str = "tdb.tdbloader";
+/// The classpath of the Jena tools in the Fuseki image; the JVM expands the wildcard itself.
+pub const LOADER_CLASSPATH: &str = "/jena-fuseki/fuseki-server.jar:/javalibs/*";
 
 /// Graphalytics value of a vertex the search never reaches.
 pub const UNREACHED: i64 = i64::MAX;

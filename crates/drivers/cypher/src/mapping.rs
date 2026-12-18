@@ -98,12 +98,11 @@ impl Mapping {
         ))
     }
 
-    /// The graph cut by label and type.
+    /// The names a typed store gives the graph's labels and types, checked: injective, and none the marker's.
     ///
     /// # Errors
-    /// The mapping is flat, a label has no name or two labels share one, an edge names a node the graph lacks, or a
-    /// value cannot be written as JSON.
-    pub fn plan(&self, graph: &Graph) -> Result<Plan> {
+    /// The mapping is flat, a label has no name or two labels share one, or a label is named as the marker.
+    pub fn names(&self, graph: &Graph) -> Result<Names> {
         (self.mode == Mode::Typed).then_some(()).ok_or(Error::Flat)?;
         let names = Names::of(graph, self.prefix.as_deref())?;
         // ### The marker label (a node table on Ladybug) is ours: a document label with its name would be mistaken for it.
@@ -113,6 +112,16 @@ impl Mapping {
             .filter_map(|node| names.node(&node.label))
             .find(|ident| ident.as_str() == MARKER)
             .map_or(Ok(()), |_| Err(Error::Reserved(MARKER.to_owned())))?;
+        Ok(names)
+    }
+
+    /// The graph cut by label and type.
+    ///
+    /// # Errors
+    /// The mapping is flat, a label has no name or two labels share one, an edge names a node the graph lacks, or a
+    /// value cannot be written as JSON.
+    pub fn plan(&self, graph: &Graph) -> Result<Plan> {
+        let names = self.names(graph)?;
         let (nodes, edges) = flat::rows(graph)?;
         let label_of: HashMap<&str, &str> = graph
             .nodes

@@ -26,6 +26,8 @@ pub enum LadybugStatement {
     ReadEdgesScoped,
     LinkedScoped,
     CountScoped,
+    CountLabel,
+    CountType,
     CopyNodesTyped,
     CopyEdgesTyped,
     BfsTyped,
@@ -71,6 +73,8 @@ impl LadybugStatement {
             Self::ClearScopeEdges => "MATCH (a)-[e]->(b) WHERE a.scope = $scope AND b.scope = $scope DELETE e",
             Self::ClearScopeNodes => "MATCH (n) WHERE n.scope = $scope DETACH DELETE n",
             Self::RegisterScope => "CREATE (:EGraph {key: $scope, scope: $scope})",
+            Self::CountLabel => "MATCH (n:{label}) WHERE n.scope = $scope RETURN count(n)",
+            Self::CountType => "MATCH (a)-[e:{type}]->(b) WHERE a.scope = $scope AND b.scope = $scope RETURN count(e)",
             Self::CountScoped => "MATCH (n) WHERE n.scope = $scope AND label(n) <> 'EGraph' RETURN count(n)",
             Self::ReadNodesScoped => {
                 "MATCH (n) WHERE n.scope = $scope AND label(n) <> 'EGraph' \

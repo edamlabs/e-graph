@@ -39,8 +39,8 @@ subset = "the whole graph/0.1 document as triples; QLever's index input and Fuse
 [[standard]]
 name = "RDF 1.1 N-Quads"
 version = "W3C Recommendation 2014-02-25"
-used_by = ["qlever"]
-subset = "one file per named graph (scoped ingest)"
+used_by = ["qlever", "oxigraph", "fuseki"]
+subset = "one file per named graph (scoped ingest); the native loaders of Oxigraph (BulkLoader) and Fuseki (tdb.tdbloader) read it too"
 
 [[standard]]
 name = "RDF-star"
@@ -104,6 +104,10 @@ text = "reads no RDF-star"
 [[deviation]]
 engine = "fuseki"
 text = "the unqualified default graph is the union of the named graphs (the real one is urn:x-arq:DefaultGraph); a read under FROM <graph> is exact"
+
+[[deviation]]
+engine = "fuseki"
+text = "the image serves TDB1, not TDB2: the native load is tdb.tdbloader (tdb2.tdbloader builds a database the server refuses), offline, and refuses a non-empty directory because it builds a database and cannot replace one graph"
 
 [[deviation]]
 engine = "oxigraph"

@@ -139,9 +139,21 @@ One model for the three engines, so one fixture, one test and one arm serve them
 | Memgraph | the same, matched through the index | 15-25 s |
 | Ladybug | two CSV files and `COPY Node FROM`, `COPY EDGE FROM` | 1.6 s |
 
-The Bolt path is the portable one, not the fastest Neo4j has: `neo4j-admin database import` or `LOAD CSV` from a mounted
-directory would beat it, and Memgraph's `LOAD CSV` reads every value as a string. Neither is built; the bench harness
-reports load time apart so the gap is visible, not hidden.
+The Bolt path is the portable one, not the fastest an engine has. The native paths are built, as an explicit
+`Load::Native` beside `Load::Bolt` (`egraph-cypher-import --engine neo4j|memgraph|ladybug --load bolt|native`), and
+they write the same typed, scoped result, checked by counts per label and per type against the dataset's (and by a
+full read-back on small graphs). Measured on LDBC SNB SF1 (3.18M nodes, 17.3M edges, typed), median of 3 native runs
+and one Bolt run, on a shared machine (load 5-16); every figure and the other datasets are in the ingest report.
+
+| Engine | Bolt | Native | What the native path is, and what it cannot do |
+| --- | --- | --- | --- |
+| Neo4j Community | 406 s | 38 s | `neo4j-admin database import full` in a throwaway container: **offline**, builds a new database, so it cannot honour a scope in a store that holds others: `Error::Offline`, the driver takes an empty target only. The scope constraint is created once the server starts. Backslash is not an escape; an empty field is no property, `""` the empty string |
+| Memgraph | 341 s | 99 s | `LOAD CSV` in `IN_MEMORY_ANALYTICAL` storage mode, transactional mode restored before the constraint. **Online**, scoped (rows carry the scope). It reads text, so the weight goes through `toFloat`, and it drops a line break inside a quoted value: the writer refuses such a name (`Error::Multiline`) instead of loading it altered. Files are read from the server's filesystem (bind mount) |
+| Ladybug | 64 s | 64 s | `COPY FROM` was already the path; one node table per label, one REL TABLE GROUP per type |
+
+Neo4j Community has no online bulk path, and `neo4j-admin` needs the database stopped: a native Neo4j load is a fresh
+store, never an addition to one. The Bolt path materialises every parameter row in the client (the arm held about 15 GB
+at SF1): that is today's driver, measured as it is.
 
 ## Algorithms
 

@@ -13,6 +13,10 @@ name = "egraph-sparql-arm"
 path = "src/bin/arm.rs"
 
 [[bin]]
+name = "egraph-sparql-import"
+path = "src/bin/import.rs"
+
+[[bin]]
 name = "egraph-ontology"
 path = "src/bin/ontology.rs"
 

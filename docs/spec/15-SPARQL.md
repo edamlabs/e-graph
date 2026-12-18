@@ -11,7 +11,10 @@ the process (two of the three engines run in containers).
 | --- | --- | --- |
 | Oxigraph | embedded, in memory (`default-features = false`: no RocksDB) | `BulkLoader` + `commit()` |
 | QLever | Docker `adfreiburg/qlever`, `qlever-index` then `qlever-server` | N-Triples file, index build, server start |
-| Apache Jena Fuseki | Docker `secoresearch/fuseki` (TDB2 + text index) | Graph Store `PUT` of N-Triples into a named graph |
+| Apache Jena Fuseki | Docker `secoresearch/fuseki` (**TDB1** + text index) | Graph Store `PUT` of N-Triples into a named graph |
+
+The image serves TDB1 (`tdb:DatasetTDB` in its assembler), not TDB2 as this document said before: a database built with
+`tdb2.tdbloader` is refused by the server, so the native loader below is `tdb.tdbloader`.
 
 Versions, standards and measured deviations: `crates/drivers/sparql/compat.toml` (below).
 
@@ -103,6 +106,26 @@ engine's bulk path (QLever: file write, index build and server start); `algorith
 engine's: this process' peak for Oxigraph (which includes the arm's own copy of the graph), the container's `docker
 stats` for the other two (JVM heap for Fuseki; QLever maps its index, so its figure undercounts). Container start-up is
 outside every timer.
+
+## Ingest: the engine's own path
+
+`egraph-sparql-import --engine oxigraph|fuseki|qlever --load current|native|insert --dataset <dir|graph.json> [--runs 3] [--work d] [--out d] [--full]`
+runs the typed ingest of one dataset (a Graphalytics directory with `.vlabel`/`.etype`/`.ids` sidecars, or a
+`graph.json`) and writes `<out>/<engine>-<load>-<dataset>.json` (`ingest/1`): per run the steps (`encode`, `serialize`,
+`load`, `import`, `start`), total time, peak memory, the load average, and the verification. Verification is the count of
+nodes per class and edges per predicate (`counts::Counts`; a parallel edge is one typed triple, so predicates count
+distinct pairs) against the dataset's; `--full` also reads the document back and compares it (small graphs).
+
+| Engine | `current` | `native` | Scope | Online |
+| --- | --- | --- | --- | --- |
+| Oxigraph | bulk loader from the triples in memory | N-Quads file, `BulkLoader::load_from_reader` | the graph is dropped, then loaded | in-process (in-memory store only) |
+| Fuseki | Graph Store `PUT` | `tdb.tdbloader --loc` in a throwaway container, then the server opens the database | **none**: builds a database, refuses a non-empty directory (`Error::Unsupported`) | offline |
+| QLever | index build over N-Quads | the same: it is its only path | one file per graph, index rebuilt | offline |
+
+`insert` (Oxigraph) is `Store::extend`, the transactional path, kept for the comparison. The RDF form carries no node
+traits, signals or intrinsics, so the import binary strips them first and marks the result `carried_only: true`.
+Memory: the `encode` step materialises every triple (`Vec<Triple>`, about 157 million for SNB SF1), so SF1 and Pokec do
+not fit; the SPARQL race runs django and SNB SF0.1.
 
 ## The ontology converter
 

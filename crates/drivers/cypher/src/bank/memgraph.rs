@@ -1,8 +1,13 @@
 //! Memgraph statements: schema, load, read back and MAGE calls.
 
+use std::path::Path;
+
 use egraph_naming::Ident;
 
 use crate::bank::typed::{Slot, bind};
+
+/// What an absent value is written as in the files `LOAD CSV` reads, and what `NULLIF` is told reads as null.
+pub const ABSENT: &str = "\\N";
 
 /// One Memgraph statement, by what it does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -17,6 +22,10 @@ pub enum MemgraphStatement {
     ClearScopeNodes,
     LoadNodesTyped,
     LoadEdgesTyped,
+    StorageAnalytical,
+    StorageTransactional,
+    LoadNodesCsv,
+    LoadEdgesCsv,
     BfsTyped,
     SsspTyped,
     Clear,
@@ -54,6 +63,20 @@ impl MemgraphStatement {
             Self::LoadEdgesTyped => {
                 "UNWIND $rows AS r MATCH (a:EGraph:{from} {scope: $scope, id: r.from}), (b:EGraph:{to} {scope: $scope, id: r.to}) \
                  CREATE (a)-[:{type} {label: r.label, weight: r.weight, props: r.props}]->(b)"
+            }
+            // ### Analytical storage keeps no deltas: the import it is documented for, switched back before the constraint.
+            Self::StorageAnalytical => "STORAGE MODE IN_MEMORY_ANALYTICAL",
+            Self::StorageTransactional => "STORAGE MODE IN_MEMORY_TRANSACTIONAL",
+            // ### LOAD CSV reads text: absent values are the marker, the weight a number again.
+            Self::LoadNodesCsv => {
+                "LOAD CSV FROM '{path}' WITH HEADER NULLIF '{absent}' AS r \
+                 CREATE (:EGraph:{label} {scope: $scope, id: r.id, label: r.label, name: r.name, parent: r.parent, \
+                 metrics: r.metrics, props: r.props, source: r.source, traits: r.traits})"
+            }
+            Self::LoadEdgesCsv => {
+                "LOAD CSV FROM '{path}' WITH HEADER NULLIF '{absent}' AS r \
+                 MATCH (a:EGraph:{from} {scope: $scope, id: r.from}), (b:EGraph:{to} {scope: $scope, id: r.to}) \
+                 CREATE (a)-[:{type} {label: r.label, weight: toFloat(r.weight), props: r.props}]->(b)"
             }
             Self::BfsTyped => {
                 "MATCH p = (s:EGraph {scope: $scope, id: $source})-[*BFS]->(t) RETURN t.id AS id, size(p) AS value"
@@ -105,6 +128,19 @@ impl MemgraphStatement {
             }
             Self::Lcc => "CALL nxalg.clustering() YIELD node, clustering RETURN node.id AS id, clustering AS value",
         }
+    }
+
+    /// A file-reading statement with its file's `path` and its slots bound.
+    #[must_use]
+    pub fn from_file(self, slots: &[(Slot, &Ident)], path: &Path) -> String {
+        let quoted = |text: &str| text.replace('\\', "\\\\").replace('\'', "\\'");
+        bind(
+            &self
+                .text()
+                .replace("{path}", &quoted(&path.to_string_lossy()))
+                .replace("{absent}", &quoted(ABSENT)),
+            slots,
+        )
     }
 
     /// The statement text, its slots bound to the identifiers of a mapping.

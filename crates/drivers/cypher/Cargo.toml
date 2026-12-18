@@ -12,6 +12,10 @@ publish.workspace = true
 name = "egraph-cypher-arm"
 path = "src/main.rs"
 
+[[bin]]
+name = "egraph-cypher-import"
+path = "src/import.rs"
+
 [dependencies]
 clap.workspace = true
 egraph-core.workspace = true

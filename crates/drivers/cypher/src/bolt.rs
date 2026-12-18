@@ -4,18 +4,22 @@ use std::collections::BTreeSet;
 
 use neo4rs::{BoltList, BoltMap, BoltString, BoltType, ConfigBuilder, Graph, Row, query};
 
-use crate::bank::row::{ID, VALUE, edge, node, param};
+use egraph_naming::Scope;
+
+use crate::bank::row::{COUNT, ID, VALUE, edge, node, param};
+use crate::bank::typed::{Slot, TypedStatement, bind};
+use crate::counts::Counts;
 use crate::error::{Error, Result};
 use crate::flat::{EdgeRow, NodeRow};
 use crate::model::{Engine, Output, Value};
 
 /// Where a Bolt server answers.
 #[derive(Debug, Clone, Copy)]
-pub struct Endpoint {
-    pub uri: &'static str,
-    pub user: &'static str,
-    pub password: &'static str,
-    pub database: &'static str,
+pub struct Endpoint<'a> {
+    pub uri: &'a str,
+    pub user: &'a str,
+    pub password: &'a str,
+    pub database: &'a str,
 }
 
 /// A connection to a Bolt server.
@@ -123,7 +127,7 @@ impl Bolt {
     ///
     /// # Errors
     /// The server does not answer, or refuses the credentials.
-    pub async fn connect(endpoint: Endpoint) -> Result<Self> {
+    pub async fn connect(endpoint: Endpoint<'_>) -> Result<Self> {
         let config = ConfigBuilder::default()
             .uri(endpoint.uri)
             .user(endpoint.user)
@@ -180,6 +184,37 @@ impl Bolt {
             .ok_or_else(|| Error::Shape("version query returned no row".to_owned()))?
             .get(crate::bank::row::VERSION)
             .map_err(Error::from)
+    }
+
+    /// The count a statement returns in its only row.
+    async fn count(&self, text: &str, scope: &str) -> Result<u64> {
+        let rows = self.rows(text, vec![(param::SCOPE, string(scope))]).await?;
+        let found: i64 = rows
+            .first()
+            .ok_or_else(|| Error::Shape("a count returned no row".to_owned()))?
+            .get(COUNT)?;
+        u64::try_from(found).map_err(|_| Error::Shape(format!("a negative count: {found}")))
+    }
+
+    /// How many nodes of each label and edges of each type `like` names a scope holds.
+    ///
+    /// # Errors
+    /// The server refuses a statement.
+    pub async fn counts(&self, like: &Counts, scope: &Scope) -> Result<Counts> {
+        let mut counts = Counts::default();
+        for label in like.nodes.keys() {
+            let text = bind(TypedStatement::CountNodes.text(), &[(Slot::Label, label)]);
+            counts
+                .nodes
+                .insert(label.clone(), self.count(&text, scope.as_str()).await?);
+        }
+        for kind in like.edges.keys() {
+            let text = bind(TypedStatement::CountEdges.text(), &[(Slot::Type, kind)]);
+            counts
+                .edges
+                .insert(kind.clone(), self.count(&text, scope.as_str()).await?);
+        }
+        Ok(counts)
     }
 
     /// Runs a statement once per `size` rows, the rows as its `$rows` parameter.

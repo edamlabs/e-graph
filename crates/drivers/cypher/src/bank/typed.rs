@@ -63,6 +63,8 @@ pub enum TypedStatement {
     ReadNodes,
     ReadEdges,
     Linked,
+    CountNodes,
+    CountEdges,
 }
 
 impl TypedStatement {
@@ -81,6 +83,10 @@ impl TypedStatement {
             Self::Linked => {
                 "MATCH (a:EGraph:{from} {scope: $scope})-[:{type}]->(b:EGraph:{to} {scope: $scope}) \
                  RETURN a.id AS from, b.id AS to"
+            }
+            Self::CountNodes => "MATCH (n:EGraph:{label} {scope: $scope}) RETURN count(n) AS count",
+            Self::CountEdges => {
+                "MATCH (:EGraph {scope: $scope})-[e:{type}]->(:EGraph {scope: $scope}) RETURN count(e) AS count"
             }
         }
     }

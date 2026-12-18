@@ -1,11 +1,13 @@
 //! The three engines behind one door: open one, load a graph, read it back, run an algorithm.
 
 use std::collections::BTreeSet;
+use std::path::Path;
 
 use egraph_core::model::graph::Graph;
 use egraph_naming::Scope;
 
-use crate::error::Result;
+use crate::counts::Counts;
+use crate::error::{Error, Result};
 use crate::ladybug::LadybugDriver;
 use crate::mapping::Mapping;
 use crate::memgraph::MemgraphDriver;
@@ -25,10 +27,27 @@ impl Provider {
     /// # Errors
     /// The engine does not answer or is another version than the statements were measured against.
     pub async fn open(engine: Engine, dialect: Dialect, threads: usize, mapping: Mapping) -> Result<Self> {
-        match engine {
-            Engine::Neo4j => Neo4jDriver::connect(dialect, mapping).await.map(Self::Neo4j),
-            Engine::Memgraph => MemgraphDriver::connect(mapping).await.map(Self::Memgraph),
-            Engine::Ladybug => LadybugDriver::open(threads, mapping).map(Self::Ladybug),
+        Self::open_at(engine, None, dialect, threads, mapping).await
+    }
+
+    /// [`Self::open`] with a server of the pinned image answering at `uri` (`host:port`) instead of the default port:
+    /// a throwaway container. Ladybug is in process and has no address.
+    ///
+    /// # Errors
+    /// The engine does not answer or is another version than the statements were measured against.
+    pub async fn open_at(
+        engine: Engine,
+        uri: Option<&str>,
+        dialect: Dialect,
+        threads: usize,
+        mapping: Mapping,
+    ) -> Result<Self> {
+        match (engine, uri) {
+            (Engine::Neo4j, None) => Neo4jDriver::connect(dialect, mapping).await.map(Self::Neo4j),
+            (Engine::Neo4j, Some(uri)) => Neo4jDriver::connect_at(uri, dialect, mapping).await.map(Self::Neo4j),
+            (Engine::Memgraph, None) => MemgraphDriver::connect(mapping).await.map(Self::Memgraph),
+            (Engine::Memgraph, Some(uri)) => MemgraphDriver::connect_at(uri, mapping).await.map(Self::Memgraph),
+            (Engine::Ladybug, _) => LadybugDriver::open(threads, mapping).map(Self::Ladybug),
         }
     }
 
@@ -94,6 +113,36 @@ impl Provider {
             Self::Neo4j(driver) => driver.load(graph).await,
             Self::Memgraph(driver) => driver.load(graph).await,
             Self::Ladybug(driver) => driver.load(graph),
+        }
+    }
+
+    /// Loads the graph by the engine's own importer, staging its files in `dir`: Memgraph's `LOAD CSV` (the server must
+    /// see `dir` at that same path) and Ladybug's `COPY`, which is its only path. Neo4j's importer builds a whole database
+    /// with the server stopped, so a connected driver cannot run it: stage with [`crate::native::neo4j::stage`], import
+    /// offline, start the server and call [`Neo4jDriver::index`].
+    ///
+    /// # Errors
+    /// The engine is Neo4j, the files cannot be staged, or the engine refuses a statement.
+    pub async fn import(&self, graph: &Graph, dir: &Path) -> Result<()> {
+        match self {
+            Self::Neo4j(_) => Err(Error::Offline(
+                "stage the files, run neo4j-admin with the server stopped, start it, then index",
+            )),
+            Self::Memgraph(driver) => driver.import(graph, dir).await,
+            Self::Ladybug(driver) => driver.load(graph),
+        }
+    }
+
+    /// How many nodes of each label and edges of each type `like` names the scope holds: what an import is checked
+    /// against when the graph is too large to read back.
+    ///
+    /// # Errors
+    /// The mapping is flat or has no scope, or the engine refuses a statement.
+    pub async fn counts(&self, like: &Counts) -> Result<Counts> {
+        match self {
+            Self::Neo4j(driver) => driver.counts(like).await,
+            Self::Memgraph(driver) => driver.counts(like).await,
+            Self::Ladybug(driver) => driver.counts(like),
         }
     }
 

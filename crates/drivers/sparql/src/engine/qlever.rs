@@ -11,8 +11,8 @@ use std::time::Duration;
 
 use oxigraph::model::{GraphName, Triple};
 
-use crate::bank::{QLEVER_CONTAINER, QLEVER_IMAGE, QLEVER_PORT};
-use crate::engine::docker::{Container, docker};
+use crate::bank::{QLEVER_BUILDER, QLEVER_CONTAINER, QLEVER_IMAGE, QLEVER_PORT};
+use crate::engine::docker::Container;
 use crate::engine::http::{Endpoint, nquads, ntriples};
 use crate::error::{Error, Result};
 use crate::store::{Row, Triplestore};
@@ -34,6 +34,8 @@ pub struct QleverStore {
     flat: bool,
     /// One N-Quads file per graph replaced alone, by graph name; the default graph under the empty name.
     graphs: BTreeMap<String, PathBuf>,
+    /// The index builder's peak memory in kB: its container is gone by the time the server answers.
+    build_peak_kb: Option<u64>,
 }
 
 impl QleverStore {
@@ -49,7 +51,15 @@ impl QleverStore {
             server: None,
             flat: false,
             graphs: BTreeMap::new(),
+            build_peak_kb: None,
         })
+    }
+
+    /// The larger peak of the index builder and the server, kB.
+    #[must_use]
+    pub fn peak_kb(&self) -> Option<u64> {
+        self.build_peak_kb
+            .max(self.server.as_ref().and_then(|(container, _, _)| container.peak_kb()))
     }
 
     fn run_options(&self) -> Result<Vec<String>> {
@@ -126,12 +136,16 @@ impl QleverStore {
     /// Builds the index from `file` (in `format`) and starts the server over it.
     fn start(&mut self, file: &str, format: &str) -> Result<()> {
         let options = self.run_options()?;
-        let mut build = vec!["run".to_owned(), "--rm".to_owned()];
-        build.extend(options.iter().cloned());
-        build.extend(["--entrypoint".to_owned(), INDEX.to_owned(), QLEVER_IMAGE.to_owned()]);
-        build.extend(["-i", "/data/index", "-f"].map(str::to_owned));
+        let mut builder = options.clone();
+        builder.extend(["--entrypoint".to_owned(), INDEX.to_owned()]);
+        let mut build = ["-i", "/data/index", "-f"].map(str::to_owned).to_vec();
         build.extend([format!("/data/{file}"), "-F".to_owned(), format.to_owned()]);
-        docker(&build)?;
+        let index = Container::start(QLEVER_BUILDER, &self.records, &builder, QLEVER_IMAGE, &build)?;
+        let (status, peak, logs) = index.finish()?;
+        self.build_peak_kb = peak;
+        (status == 0)
+            .then_some(())
+            .ok_or_else(|| Error::Docker(format!("qlever-index exited {status}: {logs}")))?;
         let mut serve = options;
         serve.extend(["--entrypoint".to_owned(), SERVER.to_owned()]);
         serve.extend(["-p".to_owned(), format!("127.0.0.1:{QLEVER_PORT}:{INTERNAL_PORT}")]);
