@@ -1,0 +1,79 @@
+# LDBC Graphalytics datasets, https://datasets.ldbcouncil.org/graphalytics/<name>.tar.zst (flat tar: .v .e .properties
+# and the reference outputs). `md5` is the published ETag (single-part uploads); the two big archives are multipart
+# uploads whose ETag is not an md5 of the file, so they carry a `sha256` pinned on 2026-12-18 at the first download
+# (trust on first use) and their published size.
+
+[[dataset]]
+name = "example-directed"
+bytes = 1104
+md5 = "b9edf2f6258968a7b6bebeb12e4bfbdd"
+
+[[dataset]]
+name = "test-bfs-directed"
+bytes = 504
+md5 = "136a2a091e0924b5ba3af10d1c7ecb84"
+
+[[dataset]]
+name = "test-bfs-undirected"
+bytes = 504
+md5 = "50241f9007a2310c197a9fd49e6ee35c"
+
+[[dataset]]
+name = "test-cdlp-directed"
+bytes = 482
+md5 = "92009131338ee1d1e63f102b9a475c52"
+
+[[dataset]]
+name = "test-cdlp-undirected"
+bytes = 475
+md5 = "e2342918f706f957218585544d11398f"
+
+[[dataset]]
+name = "test-pr-directed"
+bytes = 1635
+md5 = "e2ab58fe2f3703a8fa42cd6e806e0aa9"
+
+[[dataset]]
+name = "test-pr-undirected"
+bytes = 1380
+md5 = "8543daf6add990744dec1d704b3c12ce"
+
+[[dataset]]
+name = "test-lcc-directed"
+bytes = 490
+md5 = "879e316e6c1b942ba1501e368db3c5ab"
+
+[[dataset]]
+name = "test-lcc-undirected"
+bytes = 468
+md5 = "3b9c7e24000789262b05f4cfc1ccad68"
+
+[[dataset]]
+name = "test-wcc-directed"
+bytes = 433
+md5 = "861efc67967b4363b97a41393931832a"
+
+[[dataset]]
+name = "test-wcc-undirected"
+bytes = 428
+md5 = "60b30aad379a7f2d4ed6a66aafc53a05"
+
+[[dataset]]
+name = "test-sssp-directed"
+bytes = 603
+md5 = "42f313fb001e0cf977705b0b04a40c86"
+
+[[dataset]]
+name = "test-sssp-undirected"
+bytes = 625
+md5 = "a91797b2cc74614e7e2b43555a12dd71"
+
+[[dataset]]
+name = "wiki-Talk"
+bytes = 36637436
+sha256 = "a575c04743a3511b917a7d1cbd9357b79c04b5262b3d6241ac38ca4d82e3ca60"
+
+[[dataset]]
+name = "cit-Patents"
+bytes = 124908991
+sha256 = "6e27f218ecc9604df59f4904f71958de74da0395dd0e9d9c2f7a7d322101684c"

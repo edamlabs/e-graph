@@ -33,6 +33,19 @@ fn degrees_count_distinct_neighbours_and_ignore_repeated_edges() {
 }
 
 #[test]
+fn depths_are_the_hops_from_a_source_along_the_edges_and_none_where_unreachable() {
+    assert_eq!(
+        graph().depths(5),
+        [Some(1), Some(2), Some(3), Some(4), Some(5), Some(0), None]
+    );
+}
+
+#[test]
+fn heights_of_each_node_count_the_longest_chain_down_to_a_sink_and_a_cycle_shares_one() {
+    assert_eq!(graph().components().heights(&graph()), [1, 1, 1, 0, 0, 2, 0]);
+}
+
+#[test]
 fn a_component_names_each_node_group() {
     let components = graph().components();
     assert_eq!(components.of[0], components.of[2]);

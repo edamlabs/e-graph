@@ -1,0 +1,29 @@
+import json
+from pathlib import Path
+
+from ebench.arms import arms_load
+from ebench.contract import Algorithm
+from ebench.harness import Harness
+
+
+async def test_harness_run_writes_a_report_where_every_arm_agrees(datasets: dict[str, Path], tmp_path: Path) -> None:
+    arms = arms_load()
+    harness = Harness(
+        {n: arms[n] for n in ("egraph", "rustworkx")}, datasets["example-directed"].parent, tmp_path, 4, 3, 1
+    )
+    report = harness.run(["example-directed"], [Algorithm.BFS, Algorithm.SCC, Algorithm.PAGERANK])
+    cells = {c.algorithm: c for c in report.cells}
+    bfs, scc, pagerank = cells["bfs"], cells["scc"], cells["pagerank"]
+    assert set(bfs.arms) == {"egraph", "rustworkx"}
+    assert [(v.ok if v else None) for v in (bfs.arms["rustworkx"].reference, bfs.arms["rustworkx"].peer)] == [
+        True,
+        True,
+    ]
+    assert [(v.ok if v else None) for v in (scc.arms["rustworkx"].reference, scc.arms["rustworkx"].peer)] == [
+        None,
+        True,
+    ]
+    assert bfs.arms["rustworkx"].vs_baseline is not None
+    assert (pagerank.arms, set(pagerank.unsupported)) == ({}, {"egraph", "rustworkx"})
+    assert json.loads((tmp_path / "report.json").read_text())["cells"][0]["rounds"] == 3
+    assert "bfs" in (tmp_path / "report.md").read_text()

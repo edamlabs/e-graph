@@ -12,7 +12,7 @@ SHELL := bash
 MAKEFLAGS += --no-print-directory
 
 ##### TARGETS #####
-.PHONY: help install wasm synth fmt lint test integration fetch parity repos boundaries duplicates acceptance oracle convert project bench deny law check build run clean sdk drivers-up drivers-down drivers-test sparql-up sparql-down sparql-test ontology
+.PHONY: help install wasm synth fmt lint test integration fetch parity repos boundaries duplicates acceptance oracle convert project bench-project bench-data bench bench-test deny law check build run clean sdk drivers-up drivers-down drivers-test sparql-up sparql-down sparql-test ontology
 
 help:
 	@printf "$(BOLD)$(CYAN)e-graph$(RESET) $(GRAY)· cargo · clippy · cargo-deny · e-law · node · vitest · prek$(RESET)\n\n"
@@ -46,11 +46,33 @@ project: ## regenerate projection.json of every Archify dataset with the release
 	@cargo build -q --release --locked -p egraph-cli
 	@for d in tests/resources/archify/*/; do ./target/release/egraph project --graph $$d/graph.json --view $$d/view.json --out $$d/projection.json; done
 
-bench: ## time `egraph project` in release on a synthetic 10k containers / 200k units graph: core apart from I/O
+bench-project: ## time `egraph project` in release on a synthetic 10k containers / 200k units graph: core apart from I/O
 	@node tools/synth/synth.mjs target/bench --seed=1 --containers=10000 --units=200000 --elements=200000 --edges=400000 --signals=100
 	@cargo build -q --release --locked -p egraph-cli
 	@echo "egraph project, 10k containers / 200k units: read + parse + core (target < 1 s) + write"
 	@TIMEFORMAT='total, I/O included: %Rs'; time ./target/release/egraph project --graph target/bench/graph.json --view target/bench/view.json --out target/bench/projection.json --timing
+
+BENCH_DATA ?= .ergon/scratch/query/datasets
+BENCH_PY := tools/bench/.venv/bin/python
+BENCH_REPOS ?= django:py
+
+bench-data: ## download the Graphalytics datasets into BENCH_DATA (git-ignored, checksums verified); convert the scanned repositories of BENCH_REPOS (name:language, after make fetch) to the same layout
+	@cd tools/bench && uv sync -q
+	@cargo build -q --release --locked -p egraph-cli
+	@PYTHONPATH=tools/bench/src $(BENCH_PY) -m ebench.fetch $(BENCH_DATA) >/dev/null
+	@for r in $(BENCH_REPOS); do n=$${r%%:*}; l=$${r##*:}; if [ -d tests/resources/repos/$$n ]; then \
+		./target/release/egraph scan tests/resources/repos/$$n --language $$l --out $(BENCH_DATA)/_scans/$$n && \
+		PYTHONPATH=tools/bench/src $(BENCH_PY) -m ebench.convert $(BENCH_DATA)/_scans/$$n/graph.json $(BENCH_DATA)/$$n-imports; \
+		else echo "bench-data: tests/resources/repos/$$n is absent, run make fetch first"; fi; done
+
+bench: ## arms interleaved over datasets and algorithms, outputs validated, report in .ergon/reports/bench: make bench ARMS=egraph,rustworkx DATASETS=wiki-Talk ALGORITHMS=scc,bfs [THREADS=4] [ROUNDS=n]
+	@cd tools/bench && uv sync -q
+	@cargo build -q --release --locked -p egraph-cli
+	@PYTHONPATH=tools/bench/src $(BENCH_PY) -m ebench.harness --arms "$(ARMS)" --datasets "$(or $(DATASETS),example-directed)" --algorithms "$(ALGORITHMS)" --threads $(or $(THREADS),4) --data $(BENCH_DATA) $(if $(ROUNDS),--rounds $(ROUNDS))
+
+bench-test: ## the bench harness: ruff, ty, then its unit and integration tests (builds the release CLI)
+	@cargo build -q --release --locked -p egraph-cli
+	@cd tools/bench && uv run ruff check src tests && uv run ty check src tests && uv run pytest tests/unit tests/integration $(ARGS)
 
 sdk: ## the Python SDK: ruff, ty, then its unit and integration tests (builds the release CLI)
 	@cd sdk/python && uv run ruff check src tests && uv run ty check src tests && uv run pytest tests/unit tests/integration $(ARGS)
