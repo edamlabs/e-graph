@@ -129,6 +129,21 @@ pub enum Statement {
     CountNodes,
     /// How many `eg:Edge` resources the graph holds.
     CountEdges,
+    /// The nodes whose IRIs `{slot}` lists, as `Nodes` returns them.
+    NodesOf,
+    /// The edges out of the nodes whose IRIs `{slot}` lists, as `Edges` returns them: the client keeps those that stay
+    /// in its set, since a second `VALUES` of the set is joined as a product before it filters.
+    EdgesFrom,
+    /// `?from` and `?id` one step out of the node IRIs in `{slot}` along `{via}`: `eg:link`, or a type's predicate.
+    HopOut,
+    /// `?from` and `?id` one step into the node IRIs in `{slot}`.
+    HopIn,
+    /// `?from` and `?id` one step from the node IRIs in `{slot}`, either way.
+    HopBoth,
+    /// One row if the node IRI in `{slot}` reaches the one in `{ends}` by any number of edges: a property path.
+    Reachable,
+    /// [`Self::Linked`] where the node at the end is named `{name}`, a string literal.
+    LinkedNamed,
 }
 
 impl Statement {
@@ -165,6 +180,35 @@ impl Statement {
             }
             Self::CountClass => "SELECT (COUNT(DISTINCT ?n) AS ?count) {dataset}WHERE { ?n a <{class}> }",
             Self::CountPredicate => "SELECT (COUNT(*) AS ?count) {dataset}WHERE { ?f <{kind}> ?t }",
+            Self::NodesOf => {
+                "SELECT ?id ?label ?name ?parent ?metrics ?props ?source {dataset}WHERE { VALUES ?n { {slot} } \
+                 ?n a eg:Node ; eg:id ?id ; eg:label ?label ; eg:name ?name . \
+                 OPTIONAL { ?n eg:parent ?p . ?p eg:id ?parent } \
+                 OPTIONAL { ?n eg:metrics ?metrics } OPTIONAL { ?n eg:props ?props } \
+                 OPTIONAL { ?n eg:source ?source } }"
+            }
+            Self::EdgesFrom => {
+                "SELECT ?from ?to ?label ?weight ?props {dataset}WHERE { VALUES ?f { {slot} } \
+                 ?e a eg:Edge ; eg:from ?f ; eg:to ?t ; eg:label ?label ; eg:weight ?weight . \
+                 ?f eg:id ?from . ?t eg:id ?to . OPTIONAL { ?e eg:props ?props } }"
+            }
+            Self::HopOut => {
+                "SELECT DISTINCT ?from ?id {dataset}WHERE { VALUES ?s { {slot} } ?s {via} ?o . ?s eg:id ?from . ?o eg:id ?id }"
+            }
+            Self::HopIn => {
+                "SELECT DISTINCT ?from ?id {dataset}WHERE { VALUES ?s { {slot} } ?o {via} ?s . ?s eg:id ?from . ?o eg:id ?id }"
+            }
+            Self::HopBoth => {
+                "SELECT DISTINCT ?from ?id {dataset}WHERE { VALUES ?s { {slot} } \
+                 { ?s {via} ?o } UNION { ?o {via} ?s } ?s eg:id ?from . ?o eg:id ?id }"
+            }
+            Self::Reachable => {
+                "SELECT ?reached {dataset}WHERE { {slot} eg:link+ {ends} BIND(true AS ?reached) } LIMIT 1"
+            }
+            Self::LinkedNamed => {
+                "SELECT DISTINCT ?from ?to {dataset}WHERE { ?f a <{from}> ; eg:id ?from . ?f <{kind}> ?t . \
+                 ?t a <{to}> ; eg:id ?to ; eg:name {name} }"
+            }
             Self::CountNodes => "SELECT (COUNT(*) AS ?count) {dataset}WHERE { ?n a eg:Node }",
             Self::CountEdges => "SELECT (COUNT(*) AS ?count) {dataset}WHERE { ?e a eg:Edge }",
         }
@@ -204,6 +248,32 @@ impl Statement {
             .replace("{kind}", kind)
             .replace("{to}", to)
     }
+}
+
+/// The placeholder for the second list of node IRIs a statement takes.
+pub const ENDS: &str = "{ends}";
+
+/// The placeholder for the predicate a hop follows.
+pub const VIA: &str = "{via}";
+
+/// The placeholder for a string literal a statement compares a name with.
+pub const NAME: &str = "{name}";
+
+/// `text` as a SPARQL string literal: the quote, the backslash and the two line terminators escaped, as the grammar
+/// requires; nothing else can end the literal early.
+#[must_use]
+pub fn literal(text: &str) -> String {
+    let escaped: String = text
+        .chars()
+        .flat_map(|c| match c {
+            '"' => vec!['\\', '"'],
+            '\\' => vec!['\\', '\\'],
+            '\n' => vec!['\\', 'n'],
+            '\r' => vec!['\\', 'r'],
+            other => vec![other],
+        })
+        .collect();
+    format!("\"{escaped}\"")
 }
 
 /// A write the driver sends to a store that takes SPARQL updates, the bank's other half.

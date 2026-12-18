@@ -14,6 +14,9 @@ use crate::store::Row;
 
 const RESULTS: &str = "application/sparql-results+json";
 const QUERY_TIMEOUT: Duration = Duration::from_mins(15);
+/// The most a SELECT answer may weigh: ureq stops at 10 MB, and the edges out of a hub (a subgraph's last statement)
+/// are more than that.
+const RESULT_LIMIT: u64 = 2 << 30;
 
 /// A SPARQL endpoint on localhost.
 pub struct Endpoint {
@@ -47,6 +50,8 @@ impl Endpoint {
         let status = response.status();
         let body = response
             .body_mut()
+            .with_config()
+            .limit(RESULT_LIMIT)
             .read_to_string()
             .map_err(|e| Error::Http(e.to_string()))?;
         if !status.is_success() {

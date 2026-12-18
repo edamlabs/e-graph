@@ -9,3 +9,4 @@ Tags: `egraph-naming-vX.Y.Z`.
   shares, kept out of the core.
 - No engine and no dialect: `compat.toml` holds its version and the `graph/0.1` contract it reads.
 - Own version, apart from the core's.
+- `retrieve`: the request (`Retrieve`: lookup, neighbours, pattern, path, subgraph), the answer, `Hops` (1 to 3) and `Reference`, the same questions answered from a graph in process, which every driver is held to; seeded request sampling.

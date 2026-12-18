@@ -53,6 +53,15 @@ pub fn bind(text: &str, slots: &[(Slot, &Ident)]) -> String {
     })
 }
 
+/// The text of `{rel}` in a hop: a colon and the quoted type, or nothing when the hop follows every type.
+#[must_use]
+pub fn bind_rel(text: &str, kind: Option<&Ident>) -> String {
+    text.replace(
+        "{rel}",
+        &kind.map_or_else(String::new, |kind| format!(":{}", kind.quoted())),
+    )
+}
+
 /// The label every node a typed ingest writes carries beside its own, and the name of the table on Ladybug that
 /// lists the scopes: what tells the importer's nodes from the user's. A document label named like it is refused.
 pub const MARKER: &str = "EGraph";
@@ -65,6 +74,18 @@ pub enum TypedStatement {
     Linked,
     CountNodes,
     CountEdges,
+    /// The nodes of `$ids` in the scope, as `ReadNodes` returns them.
+    NodesOf,
+    /// The edges between two nodes of `$ids`, as `ReadEdges` returns them.
+    EdgesAmong,
+    /// The ids one edge out of `$ids`, over `{rel}`, as `from` and `to`; each id is an index seek, never a scan.
+    HopOut,
+    /// The ids one edge into `$ids`.
+    HopIn,
+    /// The ids one edge from `$ids` either way.
+    HopBoth,
+    /// [`Self::Linked`] where the node at the end is named `$name`.
+    LinkedNamed,
 }
 
 impl TypedStatement {
@@ -82,6 +103,31 @@ impl TypedStatement {
             }
             Self::Linked => {
                 "MATCH (a:EGraph:{from} {scope: $scope})-[:{type}]->(b:EGraph:{to} {scope: $scope}) \
+                 RETURN a.id AS from, b.id AS to"
+            }
+            Self::NodesOf => {
+                "MATCH (n:EGraph {scope: $scope}) WHERE n.id IN $ids \
+                 RETURN n.id AS id, n.label AS label, n.name AS name, n.parent AS parent, \
+                 n.metrics AS metrics, n.props AS props, n.source AS source, n.traits AS traits"
+            }
+            Self::EdgesAmong => {
+                "UNWIND $ids AS i MATCH (a:EGraph {scope: $scope, id: i})-[e]->(b:EGraph {scope: $scope}) WHERE b.id IN $ids \
+                 RETURN a.id AS from, b.id AS to, e.label AS label, e.weight AS weight, e.props AS props"
+            }
+            Self::HopOut => {
+                "UNWIND $ids AS i MATCH (a:EGraph {scope: $scope, id: i})-[e{rel}]->(b:EGraph {scope: $scope}) \
+                 RETURN DISTINCT a.id AS from, b.id AS to"
+            }
+            Self::HopIn => {
+                "UNWIND $ids AS i MATCH (a:EGraph {scope: $scope, id: i})<-[e{rel}]-(b:EGraph {scope: $scope}) \
+                 RETURN DISTINCT a.id AS from, b.id AS to"
+            }
+            Self::HopBoth => {
+                "UNWIND $ids AS i MATCH (a:EGraph {scope: $scope, id: i})-[e{rel}]-(b:EGraph {scope: $scope}) \
+                 RETURN DISTINCT a.id AS from, b.id AS to"
+            }
+            Self::LinkedNamed => {
+                "MATCH (a:EGraph:{from} {scope: $scope})-[:{type}]->(b:EGraph:{to} {scope: $scope, name: $name}) \
                  RETURN a.id AS from, b.id AS to"
             }
             Self::CountNodes => "MATCH (n:EGraph:{label} {scope: $scope}) RETURN count(n) AS count",

@@ -5,6 +5,7 @@ use std::path::Path;
 
 use egraph_core::model::graph::Graph;
 use egraph_naming::Scope;
+use egraph_naming::retrieve::{Answer, Retrieve};
 
 use crate::counts::Counts;
 use crate::error::{Error, Result};
@@ -86,6 +87,7 @@ impl Provider {
     ///
     /// # Errors
     /// The engine refuses it, or the first column is not text (the servers read the column named `value`).
+    #[cfg(feature = "raw")]
     pub async fn query(&self, text: &str) -> Result<BTreeSet<String>> {
         match self {
             Self::Neo4j(driver) => driver.query(text).await,
@@ -168,6 +170,19 @@ impl Provider {
             Self::Neo4j(driver) => driver.linked(from, kind, to).await,
             Self::Memgraph(driver) => driver.linked(from, kind, to).await,
             Self::Ladybug(driver) => driver.linked(from, kind, to),
+        }
+    }
+
+    /// The answer to a retrieval request, read inside the mapping's scope: a lookup, neighbours, a labelled pattern, a
+    /// shortest path or a subgraph, each as a typed answer. The basic retrieval that shows what an ingest wrote.
+    ///
+    /// # Errors
+    /// The mapping is flat or has no scope, a label or type has no name, or the engine refuses a statement.
+    pub async fn retrieve(&self, request: &Retrieve) -> Result<Answer> {
+        match self {
+            Self::Neo4j(driver) => driver.retrieve(request).await,
+            Self::Memgraph(driver) => driver.retrieve(request).await,
+            Self::Ladybug(driver) => driver.retrieve(request).await,
         }
     }
 

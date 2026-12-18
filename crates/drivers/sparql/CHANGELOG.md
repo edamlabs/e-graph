@@ -16,3 +16,4 @@ Tags: `egraph-sparql-vX.Y.Z`.
 - Own version, apart from the core's.
 - The engines' own bulk paths (`egraph-sparql-import`): Oxigraph's bulk loader over N-Quads, Fuseki `tdb.tdbloader`
   (TDB1, offline, refuses a non-empty directory); QLever's index build is its only path.
+- Retrieval over a typed, scoped ingest (`retrieve::retrieve`): lookup, neighbours, a labelled pattern with a name filter, a shortest path (property-path reachability, then a client breadth-first search) and a subgraph of up to 3 hops, held equal to the in-process oracle on the fixture and SNB SF0.1 on Oxigraph, Fuseki and QLever; `egraph-sparql-retrieve`.

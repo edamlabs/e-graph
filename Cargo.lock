@@ -746,6 +746,7 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "egraph-core",
+ "egraph-cypher",
  "egraph-naming",
  "lbug",
  "neo4rs",

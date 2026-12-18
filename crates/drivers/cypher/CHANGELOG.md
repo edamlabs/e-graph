@@ -18,3 +18,4 @@ Tags: `egraph-cypher-vX.Y.Z`.
 - The engine's own bulk path beside the load (`egraph-cypher-import`): Neo4j `neo4j-admin database import full` (offline,
   refuses a non-empty target), Memgraph `LOAD CSV` in analytical mode (online, scoped; refuses line breaks in values),
   Ladybug `COPY FROM` (already its path). SNB SF1: Neo4j 406 → 38 s, Memgraph 341 → 99 s.
+- Retrieval over a typed, scoped ingest (`Provider::retrieve`): lookup, neighbours, a labelled pattern with a name filter, a shortest path and a subgraph of up to 3 hops, each a typed request and answer, held equal to the in-process oracle on the fixture and SNB SF0.1; native path on every engine (GQL form on Neo4j), the subgraph client-driven; `egraph-cypher-retrieve`. `Provider::query` leaves the public API (feature `raw`, on for the crate's own tests).

@@ -106,11 +106,51 @@ the destructive behaviour this removes. Flat mode has no scope: it owns `:Node` 
   that names `EGraph` is refused (`Error::Reserved`). Limits: a table of the user's with the same label as one of ours
   but another shape is refused by `COPY`, never altered; tables are never dropped, so an emptied scope leaves empty
   tables behind.
-- `Provider::scoped(scope)` gives the same store (same Ladybug database) under another scope; `Provider::query(text)`
-  runs a statement of the user's own on it (the first column, as text): how a test stands where the user stands.
+- `Provider::scoped(scope)` gives the same store (same Ladybug database) under another scope. `Provider::query(text)`, a
+  statement of the user's own (how a test stands where the user stands: seeding and checking their data, wiping a
+  server), is **not** public API: it exists only under the `raw` feature, which the crate's own tests turn on
+  (a dev-dependency on itself) and nothing else does. No path from request text to a statement remains: retrieval is
+  typed.
 
-`Provider::linked(from_label, edge_label, to_label)` is the retrieval that shows what a typed ingest wrote: the id pairs
-the type joins between two labels, in the document's words.
+`Provider::linked(from_label, edge_label, to_label)` shows what a typed ingest wrote: the id pairs the type joins
+between two labels, in the document's words.
+
+## Retrieval
+
+`Provider::retrieve(&Retrieve) -> Answer` (`egraph_naming::retrieve`, the vocabulary every driver shares) answers five
+questions over a typed, scoped ingest, and nothing else is asked of an engine here. A request names labels and types as the
+document does; the mapping turns them into `Ident`s (a label with no name is `Error::Naming`, flat is `Error::Flat`, no
+scope `Error::NoScope`), so no request text reaches a statement; the one value that is data, a name, is a parameter.
+
+| Request | Asks | Answer |
+| --- | --- | --- |
+| `Lookup { id }` | the node, with its label and every property | `Node(Option<Node>)` |
+| `Neighbours { id, direction, kind }` | the ids one edge away, `Out`, `In` or `Both`, over edges of `kind` when given | `Ids` |
+| `Pattern { from, kind, to, name }` | the id pairs `kind` joins from a `from` node to a `to` node, the `to` node named `name` when given | `Pairs` |
+| `Path { from, to }` | a shortest path by hops following edge direction; a node is at distance 0 from itself | `Path(Option<Path>)`, `length()` |
+| `Subgraph { id, hops, direction }` | the nodes within `hops` (1 to 3, `Hops`) and every edge among them, as a `graph/0.1` subset | `Subgraph(Graph)`, nodes by id, edges by ends |
+
+An id or a label the store lacks asks for nothing (no node, no neighbours, an empty pattern, no path, an empty subgraph);
+it is not an error. Everything is read inside the scope: the marker label and `scope` on the servers, the scope's keys
+and column on Ladybug. The answers are held equal, in the tests and on LDBC SNB SF0.1, to `egraph_naming::retrieve::Reference`,
+the same questions answered from the graph in process (any shortest path counts; a path is checked as a walk of the
+right ends and length).
+
+| Engine | lookup, neighbours, pattern | path | subgraph |
+| --- | --- | --- | --- |
+| Neo4j | one statement each | native: `shortestPath((a)-[*]->(b))`; GQL (`CYPHER 25`): `ANY SHORTEST (a)-[]->+(b)`; both filtered to the scope | client: one hop statement per level |
+| Memgraph | one statement each | native: `-[*BFS (r, n \| n.scope = $scope)]->`, `LIMIT 1` | client |
+| Ladybug | one statement each, by primary key (`scope:id`) | native: `-[* SHORTEST 1..N]->`, N the scope's node count | client |
+
+A subgraph is client-driven on every engine: a variable-length pattern enumerates trails, exponential on a hub, so each
+hop is one statement over the frontier (`UNWIND $ids AS i MATCH (a:EGraph {scope: $scope, id: i})`: an index seek per id; the first form, `WHERE a.id IN $ids` after the pattern, made Memgraph scan the label, 235 ms per neighbours request on SNB SF0.1), then one for the nodes and one for the edges among them.
+The GQL dialect differs from Cypher in the path statement only; the rest is the same text in both. The statements are
+members of the banks (`TypedStatement`, `Neo4jStatement::PathTyped`, `MemgraphStatement::PathTyped`,
+`LadybugStatement::*Scoped`), composed once in `retrieve.rs` over what each engine reads.
+
+`egraph-cypher-retrieve --engine ... --dataset <dir> [--dialect cypher|gql] [--seed N] [--count N] --out <dir>` ingests a
+dataset typed and scoped, answers `count` seeded requests of each kind, checks each against the oracle and writes the
+count equal and the p50 and p99 latency of one client: a smoke, not a benchmark.
 
 ## The mapping (flat)
 

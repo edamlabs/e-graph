@@ -259,6 +259,7 @@ pub fn pairs(rows: &[Row]) -> Result<BTreeSet<(String, String)>> {
 ///
 /// # Errors
 /// A row without a text `value`.
+#[cfg(feature = "raw")]
 pub fn values(rows: &[Row]) -> Result<BTreeSet<String>> {
     rows.iter().map(|row| row.get(VALUE).map_err(Error::from)).collect()
 }

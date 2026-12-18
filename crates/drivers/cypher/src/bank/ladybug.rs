@@ -32,6 +32,14 @@ pub enum LadybugStatement {
     CopyEdgesTyped,
     BfsTyped,
     SsspTyped,
+    Tables,
+    NodesOfScoped,
+    EdgesAmongScoped,
+    HopOutScoped,
+    HopInScoped,
+    HopBothScoped,
+    LinkedNamedScoped,
+    PathTyped,
     ReadNodes,
     ReadEdges,
     Bfs,
@@ -96,6 +104,34 @@ impl LadybugStatement {
             }
             Self::SsspTyped => {
                 "MATCH (s {scope: $scope, id: $source})-[e* WSHORTEST(weight) 1..{depth}]->(t) RETURN t.id AS id, cost(e) AS value"
+            }
+            Self::Tables => "CALL show_tables() RETURN name",
+            // ### The key is `scope:id`, the primary key: a lookup by key, never a scan for the id.
+            Self::NodesOfScoped => {
+                "MATCH (n) WHERE n.key IN $keys AND label(n) <> 'EGraph' \
+                 RETURN n.id AS id, n.label AS label, n.name AS name, n.parent AS parent, \
+                 n.metrics AS metrics, n.props AS props, n.source AS source, n.traits AS traits"
+            }
+            Self::EdgesAmongScoped => {
+                "MATCH (a)-[e]->(b) WHERE a.key IN $keys AND b.key IN $keys \
+                 RETURN a.id AS from, b.id AS to, e.label AS label, e.weight AS weight, e.props AS props"
+            }
+            Self::HopOutScoped => {
+                "MATCH (a)-[e{rel}]->(b) WHERE a.key IN $keys AND b.scope = $scope RETURN DISTINCT a.id AS from, b.id AS to"
+            }
+            Self::HopInScoped => {
+                "MATCH (a)<-[e{rel}]-(b) WHERE a.key IN $keys AND b.scope = $scope RETURN DISTINCT a.id AS from, b.id AS to"
+            }
+            Self::HopBothScoped => {
+                "MATCH (a)-[e{rel}]-(b) WHERE a.key IN $keys AND b.scope = $scope RETURN DISTINCT a.id AS from, b.id AS to"
+            }
+            Self::LinkedNamedScoped => {
+                "MATCH (a:{from})-[:{type}]->(b:{to}) WHERE a.scope = $scope AND b.scope = $scope AND b.name = $name \
+                 RETURN a.id AS from, b.id AS to"
+            }
+            Self::PathTyped => {
+                "MATCH p = (a {key: $from})-[* SHORTEST 1..{depth}]->(b {key: $to}) \
+                 RETURN properties(nodes(p), 'id') AS ids LIMIT 1"
             }
             Self::ReadNodes => {
                 "MATCH (n:Node) RETURN n.id AS id, n.label AS label, n.name AS name, n.parent AS parent, \

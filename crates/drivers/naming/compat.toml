@@ -7,3 +7,9 @@ release_tag = "egraph-naming-v0.1.0"
 
 [contract]
 consumes = "graph/0.1"
+
+[retrieval]
+# The questions every driver answers over a typed, scoped ingest: egraph_naming::retrieve::Shape, one word each.
+kinds = ["lookup", "neighbours", "pattern", "path", "subgraph"]
+# A subgraph reaches at most this many hops (egraph_naming::retrieve::Hops::MAX).
+max_hops = 3

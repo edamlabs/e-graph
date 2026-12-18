@@ -21,6 +21,7 @@ pub enum Neo4jStatement {
     ProjectAll,
     BfsTyped,
     SsspTyped,
+    PathTyped,
     ClearEdges,
     ClearNodes,
     LoadNodes,
@@ -90,6 +91,11 @@ impl Neo4jStatement {
                  CALL gds.allShortestPaths.dijkstra.stream($graph, \
                  {sourceNode: s, relationshipWeightProperty: 'weight', concurrency: $threads}) \
                  YIELD targetNode, totalCost RETURN gds.util.asNode(targetNode).id AS id, totalCost AS value"
+            }
+            // ### The shortest path by hops between two ids; the predicate keeps it inside the scope, as the pattern says it.
+            Self::PathTyped => {
+                "MATCH (a:EGraph {scope: $scope, id: $from}), (b:EGraph {scope: $scope, id: $to}) \
+                 {shortest} WHERE all(n IN nodes(p) WHERE n.scope = $scope) RETURN [n IN nodes(p) | n.id] AS ids"
             }
             // ### Edges first: a batch of hub nodes under DETACH DELETE drags millions of edges into one transaction.
             Self::ClearEdges => "MATCH ()-[e:EDGE]->() CALL (e) { DELETE e } IN TRANSACTIONS OF 50000 ROWS",
@@ -164,9 +170,21 @@ impl Neo4jStatement {
     /// The statement as the dialect writes it.
     #[must_use]
     pub fn text(self, dialect: Dialect) -> String {
-        let (each, create, and, prefix) = match dialect {
-            Dialect::Cypher => ("UNWIND $rows AS r", "CREATE", ":", ""),
-            Dialect::Gql => ("FOR r IN $rows", "INSERT", "&", GQL_PREFIX),
+        let (each, create, and, shortest, prefix) = match dialect {
+            Dialect::Cypher => (
+                "UNWIND $rows AS r",
+                "CREATE",
+                ":",
+                "MATCH p = shortestPath((a)-[*]->(b))",
+                "",
+            ),
+            Dialect::Gql => (
+                "FOR r IN $rows",
+                "INSERT",
+                "&",
+                "MATCH p = ANY SHORTEST (a)-[]->+(b)",
+                GQL_PREFIX,
+            ),
         };
         format!(
             "{prefix}{}",
@@ -174,6 +192,7 @@ impl Neo4jStatement {
                 .replace("{each}", each)
                 .replace("{create}", create)
                 .replace("{and}", and)
+                .replace("{shortest}", shortest)
         )
     }
 

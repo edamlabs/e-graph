@@ -40,4 +40,8 @@ pub mod param {
     pub const DAMPING: &str = "damping";
     pub const ITERATIONS: &str = "iterations";
     pub const THREADS: &str = "threads";
+    pub const IDS: &str = "ids";
+    pub const NAME: &str = "name";
+    pub const FROM: &str = "from";
+    pub const TO: &str = "to";
 }

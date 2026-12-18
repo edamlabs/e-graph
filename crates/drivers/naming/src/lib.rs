@@ -12,6 +12,8 @@ use std::str::FromStr;
 
 use egraph_core::model::graph::Graph;
 
+pub mod retrieve;
+
 /// How a driver writes a graph into a store.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub enum Mode {
@@ -82,6 +84,8 @@ pub enum NamingError {
     },
     #[error("node label `{node}` and edge label `{edge}` are both named `{name}`, in one namespace")]
     Overlap { name: String, node: String, edge: String },
+    #[error("a subgraph reaches 1 to 3 hops, not {0}")]
+    Hops(u8),
     #[error("the scope `{0}` has no name: ASCII letters, digits, `_` and `-`, not starting with `-`, and not empty")]
     Scope(String),
 }

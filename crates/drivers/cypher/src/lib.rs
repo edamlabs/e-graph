@@ -19,3 +19,4 @@ pub mod model;
 pub mod native;
 pub mod neo4j;
 pub mod provider;
+pub mod retrieve;

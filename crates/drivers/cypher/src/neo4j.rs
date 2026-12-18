@@ -33,9 +33,9 @@ const fn endpoint(uri: &str) -> Endpoint<'_> {
 /// The Neo4j provider.
 #[derive(Clone)]
 pub struct Neo4jDriver {
-    bolt: Bolt,
-    dialect: Dialect,
-    mapping: Mapping,
+    pub(crate) bolt: Bolt,
+    pub(crate) dialect: Dialect,
+    pub(crate) mapping: Mapping,
     version: String,
 }
 
@@ -86,6 +86,7 @@ impl Neo4jDriver {
     ///
     /// # Errors
     /// The server refuses it, or a row has no text `value`.
+    #[cfg(feature = "raw")]
     pub async fn query(&self, text: &str) -> Result<BTreeSet<String>> {
         bolt::values(&self.bolt.rows(text, Vec::new()).await?)
     }

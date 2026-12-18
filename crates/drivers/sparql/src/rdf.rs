@@ -184,7 +184,7 @@ pub fn linked(
         .collect()
 }
 
-fn text<'a>(row: &'a Row, key: &str) -> Result<&'a str> {
+pub(crate) fn text<'a>(row: &'a Row, key: &str) -> Result<&'a str> {
     row.get(key)
         .map(String::as_str)
         .ok_or_else(|| Error::Sparql(format!("a solution lacks ?{key}")))
@@ -195,6 +195,44 @@ fn json(row: &Row, key: &str) -> Result<Option<Value>> {
         .map(|s| serde_json::from_str(s))
         .transpose()
         .map_err(Error::from)
+}
+
+/// The node a row of [`Statement::Nodes`] describes.
+///
+/// # Errors
+/// A column that is missing or is not the JSON it should be.
+pub fn node_of(row: &Row) -> Result<Node> {
+    Ok(Node {
+        metrics: row
+            .get("metrics")
+            .map(|s| serde_json::from_str::<BTreeMap<String, f64>>(s))
+            .transpose()?
+            .unwrap_or_default(),
+        props: json(row, "props")?,
+        source: json(row, "source")?,
+        ..build::node(
+            text(row, "id")?,
+            text(row, "label")?,
+            text(row, "name")?,
+            row.get("parent").cloned(),
+        )
+    })
+}
+
+/// The edge a row of [`Statement::Edges`] describes.
+///
+/// # Errors
+/// A column that is missing or is not the value it should be.
+pub fn edge_of(row: &Row) -> Result<Edge> {
+    Ok(Edge {
+        from: text(row, "from")?.into(),
+        to: text(row, "to")?.into(),
+        label: text(row, "label")?.into(),
+        weight: text(row, "weight")?
+            .parse()
+            .map_err(|_| Error::Sparql("a weight is not a number".into()))?,
+        props: json(row, "props")?,
+    })
 }
 
 /// The graph a store holds, read back through the statements of the bank: the named graph `dataset` (a scope's), or
@@ -214,38 +252,12 @@ pub fn decode(store: &dyn Triplestore, dataset: Option<&str>) -> Result<Graph> {
     let nodes = store
         .select(&Statement::Nodes.render_in("", dataset))?
         .iter()
-        .map(|row| {
-            Ok(Node {
-                metrics: row
-                    .get("metrics")
-                    .map(|s| serde_json::from_str::<BTreeMap<String, f64>>(s))
-                    .transpose()?
-                    .unwrap_or_default(),
-                props: json(row, "props")?,
-                source: json(row, "source")?,
-                ..build::node(
-                    text(row, "id")?,
-                    text(row, "label")?,
-                    text(row, "name")?,
-                    row.get("parent").cloned(),
-                )
-            })
-        })
+        .map(node_of)
         .collect::<Result<_>>()?;
     let edges = store
         .select(&Statement::Edges.render_in("", dataset))?
         .iter()
-        .map(|row| {
-            Ok(Edge {
-                from: text(row, "from")?.into(),
-                to: text(row, "to")?.into(),
-                label: text(row, "label")?.into(),
-                weight: text(row, "weight")?
-                    .parse()
-                    .map_err(|_| Error::Sparql("a weight is not a number".into()))?,
-                props: json(row, "props")?,
-            })
-        })
+        .map(edge_of)
         .collect::<Result<_>>()?;
     Ok(build::graph(
         meta.get("domain").cloned(),

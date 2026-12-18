@@ -28,6 +28,7 @@ pub enum MemgraphStatement {
     LoadEdgesCsv,
     BfsTyped,
     SsspTyped,
+    PathTyped,
     Clear,
     LoadNodes,
     LoadEdges,
@@ -84,6 +85,11 @@ impl MemgraphStatement {
             Self::SsspTyped => {
                 "MATCH (s:EGraph {scope: $scope, id: $source})-[r *WSHORTEST (r, n | r.weight) total]->(t) \
                  RETURN t.id AS id, total AS value"
+            }
+            // ### Breadth-first from the source, kept in the scope by its filter, then the one target.
+            Self::PathTyped => {
+                "MATCH p = (a:EGraph {scope: $scope, id: $from})-[*BFS (r, n | n.scope = $scope)]->(b:EGraph {scope: $scope, id: $to}) \
+                 RETURN [n IN nodes(p) | n.id] AS ids LIMIT 1"
             }
             Self::Clear => "MATCH (n) DETACH DELETE n",
             Self::LoadNodes => {

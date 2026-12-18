@@ -6,6 +6,7 @@ use std::fs;
 use std::path::Path;
 
 use egraph_core::model::graph;
+use egraph_naming::retrieve::{Hops, Shape};
 use toml::Table;
 
 fn manifest() -> Table {
@@ -28,4 +29,18 @@ fn compat_contract_is_what_the_core_emits() {
 #[test]
 fn compat_has_no_engine() {
     assert!(!manifest().contains_key("engine"));
+}
+
+#[test]
+fn compat_retrieval_is_the_questions_the_code_asks() {
+    let manifest = manifest();
+    let retrieval = manifest["retrieval"].as_table().unwrap();
+    let kinds: Vec<&str> = retrieval["kinds"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|k| k.as_str().unwrap())
+        .collect();
+    assert_eq!(kinds, Shape::ALL.map(Shape::name));
+    assert_eq!(retrieval["max_hops"].as_integer().unwrap(), i64::from(Hops::MAX));
 }

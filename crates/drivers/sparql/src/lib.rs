@@ -13,4 +13,5 @@ pub mod mapping;
 pub mod ontology;
 pub mod rdf;
 pub mod resource;
+pub mod retrieve;
 pub mod store;

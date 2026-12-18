@@ -33,8 +33,8 @@ const fn endpoint(uri: &str) -> Endpoint<'_> {
 /// The Memgraph provider.
 #[derive(Clone)]
 pub struct MemgraphDriver {
-    bolt: Bolt,
-    mapping: Mapping,
+    pub(crate) bolt: Bolt,
+    pub(crate) mapping: Mapping,
     version: String,
 }
 
@@ -80,6 +80,7 @@ impl MemgraphDriver {
     ///
     /// # Errors
     /// The server refuses it, or a row has no text `value`.
+    #[cfg(feature = "raw")]
     pub async fn query(&self, text: &str) -> Result<BTreeSet<String>> {
         bolt::values(&self.bolt.rows(text, Vec::new()).await?)
     }

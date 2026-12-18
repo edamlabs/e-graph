@@ -28,16 +28,16 @@ use crate::model::{Algorithm, Engine, Output, Params, Run, Value};
 /// The Ladybug provider.
 #[derive(Clone)]
 pub struct LadybugDriver {
-    db: Arc<Database>,
-    mapping: Mapping,
+    pub(crate) db: Arc<Database>,
+    pub(crate) mapping: Mapping,
     version: String,
 }
 
-fn collect(result: lbug::QueryResult<'_>) -> Result<Vec<Vec<Cell>>> {
+pub(crate) fn collect(result: lbug::QueryResult<'_>) -> Result<Vec<Vec<Cell>>> {
     result.map(|row| row.map_err(Error::from)).collect()
 }
 
-fn cell_text(cell: &Cell) -> Result<String> {
+pub(crate) fn cell_text(cell: &Cell) -> Result<String> {
     match cell {
         Cell::String(text) => Ok(text.clone()),
         other => Err(Error::Shape(format!("expected text, got {other:?}"))),
@@ -66,6 +66,31 @@ fn cell_value(cell: &Cell, real: bool) -> Result<Value> {
         (Cell::Double(value), true) => Ok(Value::Real(*value)),
         (other, _) => Err(Error::Shape(format!("expected a number, got {other:?}"))),
     }
+}
+
+/// A node row of the columns the read statements return.
+pub(crate) fn node_row(row: &[Cell]) -> Result<NodeRow> {
+    Ok(NodeRow {
+        id: cell_text(&row[0])?,
+        label: cell_text(&row[1])?,
+        name: cell_text(&row[2])?,
+        parent: cell_optional(&row[3])?,
+        metrics: cell_text(&row[4])?,
+        props: cell_optional(&row[5])?,
+        source: cell_optional(&row[6])?,
+        traits: cell_text(&row[7])?,
+    })
+}
+
+/// An edge row of the columns the read statements return.
+pub(crate) fn edge_row(row: &[Cell]) -> Result<EdgeRow> {
+    Ok(EdgeRow {
+        from: cell_text(&row[0])?,
+        to: cell_text(&row[1])?,
+        label: cell_text(&row[2])?,
+        weight: cell_real(&row[3])?,
+        props: cell_optional(&row[4])?,
+    })
 }
 
 /// One CSV field: quoted, a quote doubled, nothing at all for an absent value.
@@ -291,6 +316,7 @@ impl LadybugDriver {
     ///
     /// # Errors
     /// The engine refuses it, or a first cell is not text.
+    #[cfg(feature = "raw")]
     pub fn query(&self, text: &str) -> Result<BTreeSet<String>> {
         let conn = Connection::new(&self.db)?;
         collect(conn.query(text)?)?
@@ -324,33 +350,8 @@ impl LadybugDriver {
                 )?,
             ),
         };
-        let nodes = nodes
-            .into_iter()
-            .map(|row| -> Result<NodeRow> {
-                Ok(NodeRow {
-                    id: cell_text(&row[0])?,
-                    label: cell_text(&row[1])?,
-                    name: cell_text(&row[2])?,
-                    parent: cell_optional(&row[3])?,
-                    metrics: cell_text(&row[4])?,
-                    props: cell_optional(&row[5])?,
-                    source: cell_optional(&row[6])?,
-                    traits: cell_text(&row[7])?,
-                })
-            })
-            .collect::<Result<_>>()?;
-        let edges = edges
-            .into_iter()
-            .map(|row| -> Result<EdgeRow> {
-                Ok(EdgeRow {
-                    from: cell_text(&row[0])?,
-                    to: cell_text(&row[1])?,
-                    label: cell_text(&row[2])?,
-                    weight: cell_real(&row[3])?,
-                    props: cell_optional(&row[4])?,
-                })
-            })
-            .collect::<Result<_>>()?;
+        let nodes = nodes.iter().map(|row| node_row(row)).collect::<Result<_>>()?;
+        let edges = edges.iter().map(|row| edge_row(row)).collect::<Result<_>>()?;
         flat::graph(nodes, edges)
     }
 

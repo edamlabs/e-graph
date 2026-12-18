@@ -16,6 +16,14 @@ path = "src/main.rs"
 name = "egraph-cypher-import"
 path = "src/import.rs"
 
+[[bin]]
+name = "egraph-cypher-retrieve"
+path = "src/verify.rs"
+
+[features]
+### A statement of the user's own on the store: how a test stands where the user stands. Never in the public API by default.
+raw = []
+
 [dependencies]
 clap.workspace = true
 egraph-core.workspace = true
@@ -28,6 +36,8 @@ thiserror.workspace = true
 tokio.workspace = true
 
 [dev-dependencies]
+### The crate's own tests stand where the user stands: they turn `raw` on for themselves.
+egraph-cypher = { path = ".", features = ["raw"] }
 toml.workspace = true
 
 [lints]

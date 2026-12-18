@@ -49,6 +49,8 @@ client = "neo4rs"
 client_version = "0.8.1"
 dialects = ["cypher", "gql"]
 algorithms = ["bfs", "sssp", "wcc", "scc", "pagerank", "cdlp", "louvain", "layers", "lcc"]
+retrieval = ["lookup", "neighbours", "pattern", "path", "subgraph"]
+retrieval_client = ["subgraph"]
 verified = "2026-12-18"
 
 [[engine]]
@@ -61,6 +63,8 @@ client = "neo4rs"
 client_version = "0.8.1"
 dialects = ["cypher"]
 algorithms = ["bfs", "sssp", "wcc", "scc", "pagerank", "louvain", "lcc"]
+retrieval = ["lookup", "neighbours", "pattern", "path", "subgraph"]
+retrieval_client = ["subgraph"]
 verified = "2026-12-18"
 
 [[engine]]
@@ -73,7 +77,14 @@ client = "lbug"
 client_version = "0.23.1"
 dialects = ["cypher"]
 algorithms = ["bfs", "sssp"]
+retrieval = ["lookup", "neighbours", "pattern", "path", "subgraph"]
+retrieval_client = ["subgraph"]
 verified = "2026-12-18"
+
+##### RETRIEVAL #####
+# The basic retrieval of a typed, scoped ingest (docs/spec/14-DRIVERS.md "Retrieval"): `retrieval` is what each engine
+# answers, `retrieval_client` the questions it composes from native statements (one per frontier) because no single
+# statement of its dialect bounds the work. Held equal to egraph_naming::retrieve::Shape by tests/compat.rs.
 
 ##### DEVIATIONS (measured; docs/spec/14-DRIVERS.md "Differences measured") #####
 
@@ -132,3 +143,23 @@ text = "the default database `neo4j` is refused: the driver names `memgraph`"
 [[deviation]]
 engine = "memgraph"
 text = "BFS/WSHORTEST leave the source out of the result (so does Ladybug's recursive match); the driver adds it at distance 0"
+
+[[deviation]]
+engine = "neo4j"
+text = "retrieval path is shortestPath() under Cypher 5 and ANY SHORTEST (a)-[]->+(b) under CYPHER 25 (the GQL dialect, the only retrieval statement that differs), both held to the scope by a predicate on the nodes of the path"
+
+[[deviation]]
+engine = "memgraph"
+text = "retrieval path is a *BFS expansion with a scope filter lambda, LIMIT 1"
+
+[[deviation]]
+engine = "ladybug"
+text = "retrieval path is a recursive `* SHORTEST 1..N` with N the scope's node count (var_length_extend_max_depth raised on the connection); a label or type with no table answers empty, as on the servers, instead of the engine's binder error"
+
+[[deviation]]
+engine = "all"
+text = "retrieval subgraph is client-driven on every engine: one native statement per hop over the frontier, then the nodes and the edges among them; a variable-length pattern enumerates trails and is exponential on a hub"
+
+[[deviation]]
+engine = "all"
+text = "Provider::query, a statement of the user's own, is behind the `raw` feature (the crate's own tests turn it on) and is not part of the public API"

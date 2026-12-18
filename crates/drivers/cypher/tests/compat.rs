@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 
 use egraph_core::model::graph;
 use egraph_cypher::bank::server;
+use egraph_naming::retrieve::Shape;
 use toml::{Table, Value};
 
 fn root() -> PathBuf {
@@ -138,6 +139,31 @@ fn compat_tested_engines_have_a_test_named_after_them() {
         assert!(
             source.contains(&format!("fn {name}_")),
             "`{name}` is tested but no test is named `{name}_...`"
+        );
+    }
+}
+
+#[test]
+fn compat_retrieval_is_every_question_each_engine_answers() {
+    let questions: Vec<&str> = Shape::ALL.iter().map(|shape| shape.name()).collect();
+    for found in engines(&manifest()) {
+        let name = text(found, "name");
+        let words = |key: &str| -> Vec<&str> {
+            found[key]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| v.as_str().unwrap())
+                .collect()
+        };
+        assert_eq!(words("retrieval"), questions, "{name} answers every question");
+        assert!(
+            words("retrieval_client").iter().all(|asked| questions.contains(asked)),
+            "{name} composes only questions it answers"
+        );
+        assert!(
+            tests_source().contains(&format!("fn {name}_retrieval_matches_the_oracle")),
+            "`{name}` has no test `{name}_retrieval_matches_the_oracle`"
         );
     }
 }

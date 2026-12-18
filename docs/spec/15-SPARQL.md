@@ -86,6 +86,24 @@ Engine differences measured by the test (a user triple in the default graph and 
 A and B, then A again with another graph): Fuseki's unqualified default graph is the union of the named graphs (the
 real one is `urn:x-arq:DefaultGraph`); QLever's is the union of every graph. A read under `FROM` is exact on all three.
 
+## Retrieval
+
+`retrieve(store, mapping, &Retrieve) -> Answer` (`src/retrieve.rs`; the request and answer types are
+`egraph_naming::retrieve`, described in `14-DRIVERS.md`) answers the five basic questions over a typed, scoped ingest,
+each `SELECT` reading `FROM <graph of the scope>`:
+
+| Request | In SPARQL | Native or client |
+| --- | --- | --- |
+| lookup | `Statement::NodesOf`: the node's `eg:` properties | native |
+| neighbours | `HopOut`, `HopIn`, `HopBoth` along `eg:link`, or along the type's predicate when `kind` is given | native |
+| pattern | `Linked`, or `LinkedNamed` with `eg:name "<name>"` | native; the name is a literal escaped by `bank::literal` |
+| path | `Reachable` (`<a> eg:link+ <b>` `LIMIT 1`) says whether, then a breadth-first search says how far | reachability native, **distance client-side**: a property path returns the set, never the length |
+| subgraph | one `Hop*` per level over the frontier, then `NodesOf` and `EdgesFrom` (the edges out of the set; the client keeps those that stay in it, because a second `VALUES` of the set is joined as a product, 10^8 rows on a 3-hop hub, before it filters) | client-driven |
+
+A label is a class IRI and a type a predicate IRI, both from the mapping; the only text a request adds is a name, as a
+string literal. The same answers on Oxigraph, Fuseki and QLever, equal to the in-process oracle, on the fixture and on
+LDBC SNB SF0.1 (`egraph-sparql-retrieve`, results in the bench report).
+
 ## BFS
 
 SPARQL 1.1 has no graph algorithms, and a property path (`eg:link+`, `eg:link*`) returns the set a path reaches, never
