@@ -119,7 +119,7 @@ class Harness:
             algorithm_ms=_stat(times),
             load_ms=_stat([r.load_ms for r in results]),
             project_ms=_stat([r.project_ms for r in results]),
-            rss_kb=_stat([float(r.rss_kb) for r in results]),
+            rss_kb=_stat([np.nan if r.rss_kb is None else float(r.rss_kb) for r in results]),
             vs_baseline=paired,
             reference=verdicts[0],
             peer=verdicts[1],

@@ -103,10 +103,10 @@ class Result:
     algorithm: str
     dataset: str
     threads: int
-    load_ms: float
-    project_ms: float
-    algorithm_ms: float
-    rss_kb: int
+    load_ms: float = 0.0
+    project_ms: float = 0.0
+    algorithm_ms: float = 0.0
+    rss_kb: int | None = None
     output: str | None = None
     unsupported: bool = False
     notes: str = ""

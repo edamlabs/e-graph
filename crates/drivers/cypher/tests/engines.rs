@@ -144,7 +144,7 @@ async fn arm_valid(engine: Engine) {
     valid_result(&result, engine, Algorithm::Bfs);
     assert_eq!(result["output"], "output.tsv");
     let tsv = std::fs::read_to_string(out.join("output.tsv")).unwrap();
-    assert_eq!(tsv, "1\t0\n2\t1\n3\t2\n4\t3\n5\t4\n");
+    assert_eq!(tsv, "1\t0\n2\t1\n3\t2\n4\t3\n5\t4\n6\t9223372036854775807\n");
     std::fs::remove_dir_all(out).unwrap();
 }
 
@@ -178,6 +178,15 @@ async fn ladybug_algorithms_beyond_traversals_are_unsupported() {
 #[tokio::test]
 async fn ladybug_arm_writes_a_valid_result() {
     arm_valid(Engine::Ladybug).await;
+}
+
+#[tokio::test]
+async fn ladybug_arm_lists_an_unreached_vertex_at_an_infinite_distance() {
+    let (out, _) = arm_writes(Engine::Ladybug, Algorithm::Sssp).await;
+    let tsv = std::fs::read_to_string(out.join("output.tsv")).unwrap();
+    assert_eq!(tsv.lines().last(), Some("6\tinf"));
+    assert_eq!(tsv.lines().count(), 6, "every vertex of the dataset");
+    std::fs::remove_dir_all(out).unwrap();
 }
 
 #[tokio::test]

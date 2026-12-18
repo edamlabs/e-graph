@@ -11,7 +11,7 @@ use serde::Serialize;
 use crate::error::Result;
 use crate::graphalytics::Dataset;
 use crate::memory;
-use crate::model::{Algorithm, Dialect, Engine, Output};
+use crate::model::{Algorithm, Dialect, Engine, Output, Value};
 use crate::provider::Provider;
 
 const SCHEMA: &str = "bench/1";
@@ -64,6 +64,22 @@ pub struct Report {
 
 fn millis(duration: Duration) -> f64 {
     duration.as_secs_f64() * 1000.0
+}
+
+/// Every vertex of the dataset in the output: the engines return only what a search reached, Graphalytics lists
+/// the rest as unreached (`i64::MAX` hops, an infinite distance).
+fn complete(algorithm: Algorithm, dataset: &Dataset, mut output: Output) -> Output {
+    let unreached = match algorithm {
+        Algorithm::Bfs => Some(Value::Int(i64::MAX)),
+        Algorithm::Sssp => Some(Value::Real(f64::INFINITY)),
+        _ => None,
+    };
+    if let Some(value) = unreached {
+        dataset.graph.nodes.iter().for_each(|node| {
+            output.entry(node.id.clone()).or_insert(value);
+        });
+    }
+    output
 }
 
 /// Vertex order of the output: numeric when every id is, else by text.
@@ -123,7 +139,7 @@ pub async fn run(args: &Args) -> Result<Report> {
     report.rss_kb = peak;
     report.notes = note.map(str::to_owned);
     report.output = Some(OUTPUT);
-    write(&args.out, report, Some(&run.output))
+    write(&args.out, report, Some(&complete(args.algorithm, &dataset, run.output)))
 }
 
 fn write(out: &Path, report: Report, output: Option<&Output>) -> Result<Report> {
