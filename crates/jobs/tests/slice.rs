@@ -14,7 +14,9 @@ use std::sync::Arc;
 
 use egraph_core::model::annotation::{Depth, ErrorKind, Namespace};
 use egraph_core::model::graph::Graph;
-use egraph_engine::annotator::{API_VERSION, Annotator, Content, Failure, Input, Manifest, Mode, Patch, Put, Scope};
+use egraph_engine::annotator::{
+    API_VERSION, Annotator, Cascade, Content, Failure, Input, Manifest, Mode, Patch, Put, Scope,
+};
 use egraph_jobs::exec::Exec;
 use egraph_jobs::state::{JobId, Spec};
 use egraph_jobs::store::Store;
@@ -66,6 +68,7 @@ fn reader(content: Content) -> Arc<dyn Annotator> {
             reads: vec![],
             languages: vec![],
             content,
+            cascade: Cascade::None,
             api_version: API_VERSION,
         },
     })
