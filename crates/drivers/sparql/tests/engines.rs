@@ -15,7 +15,7 @@ use egraph_sparql::bank::{Engine, UNREACHED};
 use egraph_sparql::dataset;
 use egraph_sparql::error::Error;
 use egraph_sparql::mapping::Mapping;
-use egraph_sparql::rdf::{decode, encode};
+use egraph_sparql::rdf::{decode, encode, triples};
 use egraph_sparql::store::Triplestore;
 use serde_json::json;
 
@@ -51,14 +51,14 @@ fn fixture() -> Graph {
 
 fn roundtrip(store: &mut dyn Triplestore) {
     let graph = fixture();
-    store.load(encode(&graph, &Mapping::new(Mode::Flat)).unwrap()).unwrap();
+    store.load(triples(&graph, &Mapping::new(Mode::Flat)).unwrap()).unwrap();
     assert_eq!(decode(store, None).unwrap(), graph);
 }
 
 fn depths(store: &mut dyn Triplestore, name: &str) -> HashMap<String, i64> {
     let data = dataset::read(&resources(name)).unwrap();
     store
-        .load(encode(&data.graph(), &Mapping::new(Mode::Flat)).unwrap())
+        .load(triples(&data.graph(), &Mapping::new(Mode::Flat)).unwrap())
         .unwrap();
     bfs(
         store,

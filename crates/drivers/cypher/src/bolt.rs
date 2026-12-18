@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 
 use neo4rs::{BoltList, BoltMap, BoltString, BoltType, ConfigBuilder, Graph, Row, query};
 
+use egraph_core::model::graph::{Edge, Node};
 use egraph_naming::Scope;
 
 use crate::bank::row::{COUNT, ID, VALUE, edge, node, param};
@@ -70,6 +71,30 @@ pub fn edge_param(row: &EdgeRow) -> BoltType {
         (edge::WEIGHT, BoltType::from(row.weight)),
         (edge::PROPS, optional(row.props.as_deref())),
     ])
+}
+
+/// The statement parameters of nodes, one made per pull.
+pub fn node_params<'g>(nodes: impl Iterator<Item = &'g Node> + 'g) -> impl Iterator<Item = Result<BoltType>> + 'g {
+    nodes.map(|node| NodeRow::of(node).map(|row| node_param(&row)))
+}
+
+/// The statement parameters of edges, one made per pull.
+pub fn edge_params<'g>(edges: impl Iterator<Item = &'g Edge> + 'g) -> impl Iterator<Item = Result<BoltType>> + 'g {
+    edges.map(|edge| EdgeRow::of(edge).map(|row| edge_param(&row)))
+}
+
+/// Rows as lists of `size`, the last one shorter, each made when pulled: one list lives at a time.
+pub fn chunked(
+    mut rows: impl Iterator<Item = Result<BoltType>>,
+    size: usize,
+) -> impl Iterator<Item = Result<BoltType>> {
+    std::iter::from_fn(move || {
+        let batch: Result<Vec<BoltType>> = rows.by_ref().take(size).collect();
+        match batch {
+            Ok(list) if list.is_empty() => None,
+            other => Some(other.map(|list| BoltType::List(BoltList::from(list)))),
+        }
+    })
 }
 
 /// A node row read back.
@@ -217,28 +242,28 @@ impl Bolt {
         Ok(counts)
     }
 
-    /// Runs a statement once per `size` rows, the rows as its `$rows` parameter.
+    /// Runs a statement once per `size` rows, the rows as its `$rows` parameter. The rows are pulled as the batches
+    /// are sent: the load holds one batch, not the graph.
     ///
     /// # Errors
-    /// The server refuses a batch.
-    pub async fn batches(&self, text: &str, rows: Vec<BoltType>, size: usize) -> Result<()> {
+    /// A row cannot be made, or the server refuses a batch.
+    pub async fn batches(&self, text: &str, rows: impl Iterator<Item = Result<BoltType>>, size: usize) -> Result<()> {
         self.batches_with(text, rows, size, Vec::new()).await
     }
 
     /// [`Self::batches`] with `params` beside `$rows` in every request.
     ///
     /// # Errors
-    /// The server refuses a batch.
+    /// A row cannot be made, or the server refuses a batch.
     pub async fn batches_with(
         &self,
         text: &str,
-        rows: Vec<BoltType>,
+        rows: impl Iterator<Item = Result<BoltType>>,
         size: usize,
         params: Vec<(&str, BoltType)>,
     ) -> Result<()> {
-        for chunk in rows.chunks(size) {
-            let list = BoltType::List(BoltList::from(chunk.to_vec()));
-            self.run(text, [vec![(param::ROWS, list)], params.clone()].concat())
+        for list in chunked(rows, size) {
+            self.run(text, [vec![(param::ROWS, list?)], params.clone()].concat())
                 .await?;
         }
         Ok(())

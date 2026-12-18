@@ -16,7 +16,7 @@ use crate::bank::{self, Statement, Term};
 use crate::build;
 use crate::error::{Error, Result};
 use crate::mapping::Mapping;
-use crate::store::{Row, Triplestore};
+use crate::store::{Row, Triples, Triplestore};
 
 fn named(iri: &str) -> Result<NamedNode> {
     NamedNode::new(iri).map_err(|e| Error::Rdf(format!("{iri}: {e}")))
@@ -50,13 +50,24 @@ fn refuse(graph: &Graph) -> Result<()> {
     }
 }
 
-/// The triples being written: one method per object kind, so the encoder reads as the vocabulary.
-struct Sink(Vec<Triple>);
+/// The triples of one resource being written: one method per object kind, so the encoder reads as the vocabulary. A
+/// failure ends the resource with its error as the last item.
+#[derive(Default)]
+struct Sink(Vec<Result<Triple>>);
 
 impl Sink {
     fn put(&mut self, subject: &NamedNode, predicate: Term, object: impl Into<oxigraph::model::Term>) -> Result<()> {
-        self.0.push(Triple::new(subject.clone(), term(predicate)?, object));
+        self.0.push(Ok(Triple::new(subject.clone(), term(predicate)?, object)));
         Ok(())
+    }
+
+    fn raw(&mut self, triple: Triple) {
+        self.0.push(Ok(triple));
+    }
+
+    fn finish(mut self, outcome: Result<()>) -> std::vec::IntoIter<Result<Triple>> {
+        outcome.err().into_iter().for_each(|error| self.0.push(Err(error)));
+        self.0.into_iter()
     }
 
     fn text(&mut self, subject: &NamedNode, predicate: Term, value: &str) -> Result<()> {
@@ -73,7 +84,7 @@ impl Sink {
     }
 
     fn class(&mut self, subject: &NamedNode, class: Term) -> Result<()> {
-        self.0.push(Triple::new(subject.clone(), rdf::TYPE, term(class)?));
+        self.raw(Triple::new(subject.clone(), rdf::TYPE, term(class)?));
         Ok(())
     }
 }
@@ -85,56 +96,88 @@ impl Sink {
 /// The graph carries what the vocabulary has no term for, an id is not an IRI once encoded, or typed, two labels
 /// share a name (a node and an edge too, as one base holds both) or the base is not an IRI.
 pub fn encode(graph: &Graph, mapping: &Mapping) -> Result<Vec<Triple>> {
+    triples(graph, mapping)?.collect()
+}
+
+/// [`encode`] as it is made: the triples of one resource at a time, each when pulled, so a store that writes as it
+/// reads holds one resource beside the graph. What [`encode`] refuses up front is refused here before the first
+/// triple; an id or a base that is not an IRI is the error item of the resource it names, and ends the stream.
+///
+/// # Errors
+/// The graph carries what the vocabulary has no term for, or typed, two labels share a name (a node and an edge too).
+pub fn triples<'g>(graph: &'g Graph, mapping: &'g Mapping) -> Result<Triples<'g>> {
     refuse(graph)?;
-    let typed = mapping.mode == Mode::Typed;
-    typed
+    (mapping.mode == Mode::Typed)
         .then(|| Names::of(graph, None).and_then(|names| names.disjoint()))
         .transpose()?;
-    let mut out = Sink(Vec::with_capacity(graph.nodes.len() * 9 + graph.edges.len() * 10 + 4));
+    let mut head = Sink::default();
+    let outcome = fill_graph(&mut head, graph);
+    Ok(Box::new(
+        head.finish(outcome)
+            .chain(graph.nodes.iter().enumerate().flat_map(move |(seq, node)| {
+                let mut out = Sink::default();
+                let outcome = fill_node(&mut out, mapping, seq, node);
+                out.finish(outcome)
+            }))
+            .chain(graph.edges.iter().enumerate().flat_map(move |(index, edge)| {
+                let mut out = Sink::default();
+                let outcome = fill_edge(&mut out, mapping, index, edge);
+                out.finish(outcome)
+            })),
+    ))
+}
+
+/// Triples already in hand, as the port takes them.
+pub fn held(triples: Vec<Triple>) -> Triples<'static> {
+    Box::new(triples.into_iter().map(Ok))
+}
+
+fn fill_graph(out: &mut Sink, graph: &Graph) -> Result<()> {
     let root = named(&bank::graph_iri())?;
     out.class(&root, Term::Graph)?;
     out.text(&root, Term::Schema, &graph.schema)?;
     graph.domain.iter().try_for_each(|d| out.text(&root, Term::Domain, d))?;
-    graph.title.iter().try_for_each(|t| out.text(&root, Term::Title, t))?;
-    for (seq, node) in graph.nodes.iter().enumerate() {
-        let n = named(&bank::node_iri(&node.id))?;
-        out.class(&n, Term::Node)?;
-        typed
-            .then(|| mapping.class(&node.label).and_then(|class| named(&class)))
-            .transpose()?
-            .into_iter()
-            .for_each(|class| out.0.push(Triple::new(n.clone(), rdf::TYPE, class)));
-        out.text(&n, Term::Id, &node.id)?;
-        out.int(&n, Term::Seq, seq)?;
-        out.text(&n, Term::Label, &node.label)?;
-        out.text(&n, Term::Name, &node.name)?;
-        node.parent
-            .iter()
-            .try_for_each(|p| named(&bank::node_iri(p)).and_then(|p| out.put(&n, Term::Parent, p)))?;
-        (!node.metrics.is_empty())
-            .then(|| out.json(&n, Term::Metrics, &node.metrics))
-            .transpose()?;
-        node.props.iter().try_for_each(|v| out.json(&n, Term::Props, v))?;
-        node.source.iter().try_for_each(|v| out.json(&n, Term::Source, v))?;
-    }
-    for (index, edge) in graph.edges.iter().enumerate() {
-        let e = named(&bank::edge_iri(index))?;
-        let (from, to) = (named(&bank::node_iri(&edge.from))?, named(&bank::node_iri(&edge.to))?);
-        out.class(&e, Term::Edge)?;
-        out.int(&e, Term::Index, index)?;
-        out.put(&e, Term::From, from.clone())?;
-        out.put(&e, Term::To, to.clone())?;
-        out.text(&e, Term::Label, &edge.label)?;
-        out.put(&e, Term::Weight, Literal::from(edge.weight))?;
-        edge.props.iter().try_for_each(|v| out.json(&e, Term::Props, v))?;
-        typed
-            .then(|| mapping.predicate(&edge.label).and_then(|predicate| named(&predicate)))
-            .transpose()?
-            .into_iter()
-            .for_each(|predicate| out.0.push(Triple::new(from.clone(), predicate, to.clone())));
-        out.put(&from, Term::Link, to)?;
-    }
-    Ok(out.0)
+    graph.title.iter().try_for_each(|t| out.text(&root, Term::Title, t))
+}
+
+fn fill_node(out: &mut Sink, mapping: &Mapping, seq: usize, node: &Node) -> Result<()> {
+    let n = named(&bank::node_iri(&node.id))?;
+    out.class(&n, Term::Node)?;
+    (mapping.mode == Mode::Typed)
+        .then(|| mapping.class(&node.label).and_then(|class| named(&class)))
+        .transpose()?
+        .into_iter()
+        .for_each(|class| out.raw(Triple::new(n.clone(), rdf::TYPE, class)));
+    out.text(&n, Term::Id, &node.id)?;
+    out.int(&n, Term::Seq, seq)?;
+    out.text(&n, Term::Label, &node.label)?;
+    out.text(&n, Term::Name, &node.name)?;
+    node.parent
+        .iter()
+        .try_for_each(|p| named(&bank::node_iri(p)).and_then(|p| out.put(&n, Term::Parent, p)))?;
+    (!node.metrics.is_empty())
+        .then(|| out.json(&n, Term::Metrics, &node.metrics))
+        .transpose()?;
+    node.props.iter().try_for_each(|v| out.json(&n, Term::Props, v))?;
+    node.source.iter().try_for_each(|v| out.json(&n, Term::Source, v))
+}
+
+fn fill_edge(out: &mut Sink, mapping: &Mapping, index: usize, edge: &Edge) -> Result<()> {
+    let e = named(&bank::edge_iri(index))?;
+    let (from, to) = (named(&bank::node_iri(&edge.from))?, named(&bank::node_iri(&edge.to))?);
+    out.class(&e, Term::Edge)?;
+    out.int(&e, Term::Index, index)?;
+    out.put(&e, Term::From, from.clone())?;
+    out.put(&e, Term::To, to.clone())?;
+    out.text(&e, Term::Label, &edge.label)?;
+    out.put(&e, Term::Weight, Literal::from(edge.weight))?;
+    edge.props.iter().try_for_each(|v| out.json(&e, Term::Props, v))?;
+    (mapping.mode == Mode::Typed)
+        .then(|| mapping.predicate(&edge.label).and_then(|predicate| named(&predicate)))
+        .transpose()?
+        .into_iter()
+        .for_each(|predicate| out.raw(Triple::new(from.clone(), predicate, to.clone())));
+    out.put(&from, Term::Link, to)
 }
 
 /// The graph written into the store: flat, it replaces the whole store (the bench owns it); typed, it replaces the
@@ -143,14 +186,14 @@ pub fn encode(graph: &Graph, mapping: &Mapping) -> Result<Vec<Triple>> {
 /// # Errors
 /// [`encode`] refused the graph, the mapping is typed and has no scope, or the store failed.
 pub fn ingest(store: &mut dyn Triplestore, graph: &Graph, mapping: &Mapping) -> Result<()> {
-    put(store, encode(graph, mapping)?, mapping)
+    put(store, triples(graph, mapping)?, mapping)
 }
 
-/// [`ingest`] for triples already encoded.
+/// [`ingest`] for triples already made.
 ///
 /// # Errors
 /// The mapping is typed and has no scope, or the store failed.
-pub fn put(store: &mut dyn Triplestore, triples: Vec<Triple>, mapping: &Mapping) -> Result<()> {
+pub fn put(store: &mut dyn Triplestore, triples: Triples<'_>, mapping: &Mapping) -> Result<()> {
     match mapping.graph()? {
         None => store.load(triples),
         Some(name) => store.replace(GraphName::NamedNode(named(&name)?), triples),

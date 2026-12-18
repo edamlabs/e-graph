@@ -4,18 +4,19 @@
 //! (`qlever-index`), start `qlever-server` over it. All three count as load time.
 
 use std::collections::BTreeMap;
-use std::fs;
+use std::fs::{self, File};
+use std::io::{self, BufWriter, Write};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use oxigraph::model::{GraphName, Triple};
+use oxigraph::model::GraphName;
 
 use crate::bank::{QLEVER_BUILDER, QLEVER_CONTAINER, QLEVER_IMAGE, QLEVER_PORT};
 use crate::engine::docker::Container;
-use crate::engine::http::{Endpoint, nquads, ntriples};
+use crate::engine::http::{Endpoint, nquads};
 use crate::error::{Error, Result};
-use crate::store::{Row, Triplestore};
+use crate::store::{Row, Triples, Triplestore};
 
 const READY: Duration = Duration::from_secs(120);
 const INDEX: &str = "/qlever/qlever-index";
@@ -82,15 +83,15 @@ impl Triplestore for QleverStore {
             .map_or_else(|| "qlever".to_owned(), |(_, _, version)| version.clone())
     }
 
-    fn load(&mut self, triples: Vec<Triple>) -> Result<()> {
+    fn load(&mut self, triples: Triples<'_>) -> Result<()> {
         self.server = None;
         self.flat = true;
         self.graphs.clear();
-        fs::write(self.work.join("graph.nt"), ntriples(&triples)?)?;
+        Self::write(&self.work.join("graph.nt"), triples, &GraphName::DefaultGraph)?;
         self.start("graph.nt", "nt")
     }
 
-    fn replace(&mut self, graph: GraphName, triples: Vec<Triple>) -> Result<()> {
+    fn replace(&mut self, graph: GraphName, triples: Triples<'_>) -> Result<()> {
         self.server = None;
         // ### The default graph replaced alone is no longer the bench's `graph.nt`.
         self.flat &= matches!(graph, GraphName::NamedNode(_));
@@ -100,20 +101,14 @@ impl Triplestore for QleverStore {
         };
         let file = self.work.join(format!("graph-{}.nq", self.graphs.len()));
         let file = self.graphs.entry(name).or_insert(file).clone();
-        fs::write(&file, nquads(&triples, &graph)?)?;
-        let mut all = Vec::new();
+        Self::write(&file, triples, &graph)?;
+        let mut all = BufWriter::new(File::create(self.work.join("all.nq"))?);
         self.flat
-            .then(|| fs::read(self.work.join("graph.nt")))
-            .transpose()?
-            .into_iter()
-            .chain(
-                self.graphs
-                    .values()
-                    .map(fs::read)
-                    .collect::<std::io::Result<Vec<_>>>()?,
-            )
-            .for_each(|bytes| all.extend(bytes));
-        fs::write(self.work.join("all.nq"), all)?;
+            .then(|| self.work.join("graph.nt"))
+            .iter()
+            .chain(self.graphs.values())
+            .try_for_each(|part| io::copy(&mut File::open(part)?, &mut all).map(drop))?;
+        all.flush()?;
         self.start("all.nq", "nq")
     }
 
@@ -133,6 +128,13 @@ impl Triplestore for QleverStore {
 }
 
 impl QleverStore {
+    /// `triples` of `graph` written to `path` as they are pulled.
+    fn write(path: &Path, triples: Triples<'_>, graph: &GraphName) -> Result<()> {
+        let mut out = BufWriter::new(File::create(path)?);
+        nquads(triples, graph, &mut out)?;
+        Ok(out.flush()?)
+    }
+
     /// Builds the index from `file` (in `format`) and starts the server over it.
     fn start(&mut self, file: &str, format: &str) -> Result<()> {
         let options = self.run_options()?;

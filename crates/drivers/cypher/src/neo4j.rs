@@ -138,24 +138,24 @@ impl Neo4jDriver {
     }
 
     async fn load_typed(&self, graph: &Graph) -> Result<()> {
-        let plan = self.mapping.plan(graph)?;
+        let cut = self.mapping.cut(graph)?;
         self.load_run(Neo4jStatement::ConstraintScope, Vec::new()).await?;
         self.load_run(Neo4jStatement::ClearScopeEdges, self.scope_param()?)
             .await?;
         self.load_run(Neo4jStatement::ClearScopeNodes, self.scope_param()?)
             .await?;
-        for group in &plan.nodes {
+        for group in &cut.nodes {
             let slots = [(Slot::Label, &group.label)];
             self.bolt
                 .batches_with(
                     &Neo4jStatement::LoadNodesTyped.bound(self.dialect, &slots),
-                    group.rows.iter().map(bolt::node_param).collect(),
+                    bolt::node_params(group.nodes(graph)),
                     BATCH,
                     self.scope_param()?,
                 )
                 .await?;
         }
-        for group in &plan.edges {
+        for group in &cut.edges {
             let slots = [
                 (Slot::From, &group.from),
                 (Slot::To, &group.to),
@@ -164,7 +164,7 @@ impl Neo4jDriver {
             self.bolt
                 .batches_with(
                     &Neo4jStatement::LoadEdgesTyped.bound(self.dialect, &slots),
-                    group.rows.iter().map(bolt::edge_param).collect(),
+                    bolt::edge_params(group.edges(graph)),
                     BATCH,
                     self.scope_param()?,
                 )
@@ -174,17 +174,22 @@ impl Neo4jDriver {
     }
 
     async fn load_flat(&self, graph: &Graph) -> Result<()> {
-        let (nodes, edges) = flat::rows(graph)?;
         self.load_run(Neo4jStatement::ClearEdges, Vec::new()).await?;
         self.load_run(Neo4jStatement::ClearNodes, Vec::new()).await?;
         self.load_run(Neo4jStatement::Constraint, Vec::new()).await?;
-        let nodes = nodes.iter().map(bolt::node_param).collect();
-        let edges = edges.iter().map(bolt::edge_param).collect();
         self.bolt
-            .batches(&Neo4jStatement::LoadNodes.text(self.dialect), nodes, BATCH)
+            .batches(
+                &Neo4jStatement::LoadNodes.text(self.dialect),
+                bolt::node_params(graph.nodes.iter()),
+                BATCH,
+            )
             .await?;
         self.bolt
-            .batches(&Neo4jStatement::LoadEdges.text(self.dialect), edges, BATCH)
+            .batches(
+                &Neo4jStatement::LoadEdges.text(self.dialect),
+                bolt::edge_params(graph.edges.iter()),
+                BATCH,
+            )
             .await
     }
 

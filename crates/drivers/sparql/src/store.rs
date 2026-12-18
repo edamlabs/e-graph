@@ -9,23 +9,27 @@ use crate::error::Result;
 /// One solution of a SELECT: variable name to the lexical value; an unbound variable is absent.
 pub type Row = BTreeMap<String, String>;
 
+/// Triples as they are made, each when pulled: a load holds one batch of them, not the graph. An error is an item, and
+/// ends what the store takes.
+pub type Triples<'a> = Box<dyn Iterator<Item = Result<Triple>> + 'a>;
+
 /// A triple store that loads triples in bulk and answers SELECT statements.
 pub trait Triplestore {
     /// The engine's name and version as it reports them.
     fn version(&self) -> String;
 
-    /// Replace the content with `triples`, in the engine's fastest bulk path.
+    /// Replace the content with `triples`, in the engine's fastest bulk path, pulling them as it writes.
     ///
     /// # Errors
     /// The engine refused the data or could not be reached.
-    fn load(&mut self, triples: Vec<Triple>) -> Result<()>;
+    fn load(&mut self, triples: Triples<'_>) -> Result<()>;
 
     /// Replace one graph with `triples` and touch no other: the default graph or a named one. A typed ingest lives here;
     /// [`Self::load`] is the bench's, which owns the whole store.
     ///
     /// # Errors
     /// The engine refused the data or could not be reached.
-    fn replace(&mut self, graph: GraphName, triples: Vec<Triple>) -> Result<()>;
+    fn replace(&mut self, graph: GraphName, triples: Triples<'_>) -> Result<()>;
 
     /// Run a SELECT and return its solutions.
     ///

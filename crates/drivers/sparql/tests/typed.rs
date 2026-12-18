@@ -14,8 +14,8 @@ use egraph_sparql::bank::{Engine, TYPE_BASE, UNREACHED};
 use egraph_sparql::dataset;
 use egraph_sparql::error::Error;
 use egraph_sparql::mapping::Mapping;
-use egraph_sparql::rdf::{decode, encode, ingest, linked};
-use egraph_sparql::store::Triplestore;
+use egraph_sparql::rdf::{decode, encode, held, ingest, linked};
+use egraph_sparql::store::{Triples, Triplestore};
 use oxigraph::model::vocab::rdf;
 use oxigraph::model::{GraphName, Literal, NamedNode, Triple};
 use serde_json::json;
@@ -113,12 +113,12 @@ const FOREIGN_SUBJECT: &str = "http://example.org/user/s";
 const FOREIGN_PREDICATE: &str = "http://example.org/user/p";
 const FOREIGN_GRAPH: &str = "http://example.org/user/graph";
 
-fn foreign(value: &str) -> Vec<Triple> {
-    vec![Triple::new(
+fn foreign(value: &str) -> Triples<'static> {
+    held(vec![Triple::new(
         NamedNode::new(FOREIGN_SUBJECT).unwrap(),
         NamedNode::new(FOREIGN_PREDICATE).unwrap(),
         Literal::from(value),
-    )]
+    )])
 }
 
 fn values(store: &dyn Triplestore, pattern: &str) -> BTreeSet<String> {

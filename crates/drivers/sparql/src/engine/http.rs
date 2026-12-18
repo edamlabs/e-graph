@@ -1,16 +1,16 @@
 //! The SPARQL protocol over HTTP, the part `QLever` and Fuseki share: a SELECT by POST, results as JSON.
 
+use std::io::{self, Read, Write};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
-use oxigraph::io::{RdfFormat, RdfSerializer};
-use oxigraph::model::{GraphName, Triple};
+use oxigraph::model::GraphName;
 use serde_json::Value;
-use ureq::Agent;
+use ureq::{Agent, SendBody};
 
 use crate::bank::Statement;
 use crate::error::{Error, Result};
-use crate::store::Row;
+use crate::store::{Row, Triples};
 
 const RESULTS: &str = "application/sparql-results+json";
 const QUERY_TIMEOUT: Duration = Duration::from_mins(15);
@@ -63,17 +63,20 @@ impl Endpoint {
         rows(&serde_json::from_str(&body)?)
     }
 
-    /// PUT `body` to `url` as N-Triples: the Graph Store protocol replaces the graph with it.
+    /// PUT `triples` to `url` as N-Triples, streamed (chunked) as they are made: the Graph Store protocol replaces the
+    /// graph with them.
     ///
     /// # Errors
-    /// The server is unreachable or refuses the data.
-    pub fn put_ntriples(&self, url: &str, body: Vec<u8>) -> Result<()> {
-        let mut response = self
+    /// A triple failed, or the server is unreachable or refuses the data.
+    pub fn put_ntriples(&self, url: &str, triples: Triples<'_>) -> Result<()> {
+        let mut body = NTriples::new(triples);
+        let sent = self
             .agent
             .put(url)
             .header("Content-Type", "application/n-triples")
-            .send(body)
-            .map_err(|e| Error::Http(e.to_string()))?;
+            .send(SendBody::from_reader(&mut body));
+        // ### A triple that failed ends the body with an I/O error: the triple's error is the cause, the client's the symptom.
+        let mut response = sent.map_err(|e| body.failure().unwrap_or_else(|| Error::Http(e.to_string())))?;
         let status = response.status();
         let text = response
             .body_mut()
@@ -119,28 +122,73 @@ fn rows(document: &Value) -> Result<Vec<Row>> {
         .collect())
 }
 
-/// The triples as one N-Triples document, the form every engine reads.
+/// The triples of one graph written as N-Quads, one line each as they are pulled (the default graph's are plain
+/// N-Triples, which N-Quads contains): a writer that streams, so nothing but one line is held.
 ///
 /// # Errors
-/// A triple could not be written.
-pub fn ntriples(triples: &[Triple]) -> Result<Vec<u8>> {
-    let mut writer = RdfSerializer::from_format(RdfFormat::NTriples).for_writer(Vec::new());
-    for triple in triples {
-        writer.serialize_triple(triple).map_err(|e| Error::Rdf(e.to_string()))?;
-    }
-    writer.finish().map_err(|e| Error::Rdf(e.to_string()))
+/// A triple failed, or the writer did.
+pub fn nquads(triples: Triples<'_>, graph: &GraphName, out: &mut impl Write) -> Result<()> {
+    triples
+        .into_iter()
+        .try_for_each(|triple| Ok(writeln!(out, "{} .", triple?.as_ref().in_graph(graph.as_ref()))?))
 }
 
-/// The triples of one graph as an N-Quads document: the default graph's are plain N-Triples, which N-Quads contains.
-///
-/// # Errors
-/// A quad could not be written.
-pub fn nquads(triples: &[Triple], graph: &GraphName) -> Result<Vec<u8>> {
-    let mut writer = RdfSerializer::from_format(RdfFormat::NQuads).for_writer(Vec::new());
-    for triple in triples {
-        writer
-            .serialize_quad(triple.as_ref().in_graph(graph.as_ref()))
-            .map_err(|e| Error::Rdf(e.to_string()))?;
+/// How much N-Triples [`NTriples`] makes before it hands it out.
+const CHUNK: usize = 64 << 10;
+
+/// The triples as an N-Triples document read as it is made: a request body that never holds the graph, only a chunk.
+/// A failing triple ends the read with an I/O error; [`Self::failure`] has the real one.
+pub struct NTriples<'a> {
+    triples: Triples<'a>,
+    pending: Vec<u8>,
+    at: usize,
+    failure: Option<Error>,
+}
+
+impl<'a> NTriples<'a> {
+    /// A document of `triples`, none pulled yet.
+    #[must_use]
+    pub fn new(triples: Triples<'a>) -> Self {
+        Self {
+            triples,
+            pending: Vec::with_capacity(CHUNK + 4096),
+            at: 0,
+            failure: None,
+        }
     }
-    writer.finish().map_err(|e| Error::Rdf(e.to_string()))
+
+    /// Why the document ended early, if it did.
+    #[must_use]
+    pub fn failure(self) -> Option<Error> {
+        self.failure
+    }
+
+    /// The next chunk of lines; empty when the triples are done.
+    fn fill(&mut self) -> io::Result<()> {
+        self.pending.clear();
+        self.at = 0;
+        while self.pending.len() < CHUNK {
+            match self.triples.next() {
+                None => break,
+                Some(Ok(triple)) => writeln!(self.pending, "{triple} .")?,
+                Some(Err(error)) => {
+                    self.failure = Some(error);
+                    return Err(io::Error::other("a triple could not be made"));
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+impl Read for NTriples<'_> {
+    fn read(&mut self, out: &mut [u8]) -> io::Result<usize> {
+        if self.at == self.pending.len() {
+            self.fill()?;
+        }
+        let taken = out.len().min(self.pending.len() - self.at);
+        out[..taken].copy_from_slice(&self.pending[self.at..self.at + taken]);
+        self.at += taken;
+        Ok(taken)
+    }
 }

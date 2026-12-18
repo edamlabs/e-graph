@@ -78,8 +78,39 @@ pub struct Measured {
     pub peak_kb: Option<u64>,
     /// The embedded engine's: the process's resident set before the engine started (the graph it was handed).
     pub baseline_kb: Option<u64>,
+    /// This process's own memory across the load (the servers' figures above do not include it): Bolt's parameters
+    /// and the staged files are made here.
+    pub client: Client,
     pub verified: Verified,
     pub load_average: String,
+}
+
+/// This process's memory around a load, in kB.
+#[derive(Debug, Clone, Copy, Serialize)]
+pub struct Client {
+    /// The resident set before the load: the graph it was handed.
+    pub baseline_kb: Option<u64>,
+    /// The high-water resident set since then.
+    pub peak_kb: Option<u64>,
+}
+
+impl Client {
+    /// Forgets the high-water mark and reads the level the load starts from.
+    fn begin() -> Self {
+        memory::reset();
+        Self {
+            baseline_kb: memory::resident(),
+            peak_kb: None,
+        }
+    }
+
+    /// The same, with the peak read now.
+    fn end(self) -> Self {
+        Self {
+            peak_kb: memory::high_water(),
+            ..self
+        }
+    }
 }
 
 /// Steps timed one after the other.
@@ -200,18 +231,20 @@ impl Race<'_> {
     }
 
     async fn ladybug(&self) -> Result<Measured> {
+        let client = Client::begin();
         let mut clock = Clock::default();
-        memory::reset();
-        let baseline = memory::resident();
+        let baseline = client.baseline_kb;
         let provider = Provider::open(Engine::Ladybug, Dialect::Cypher, self.threads, self.mapping()).await?;
         clock.step("load", provider.load(self.graph)).await?;
         let peak = memory::high_water();
+        let client = client.end();
         let verified = self.verify(&provider).await?;
         Ok(Measured {
             total_ms: clock.total(),
             steps: clock.0,
             peak_kb: peak,
             baseline_kb: baseline,
+            client,
             verified,
             load_average: load_average(),
         })
@@ -228,15 +261,18 @@ impl Race<'_> {
             &owner,
         ))?;
         let provider = self.connect(Engine::Neo4j, port).await?;
+        let client = Client::begin();
         let mut clock = Clock::default();
         clock.step("load", provider.load(self.graph)).await?;
         let peak = server.peak_kb();
+        let client = client.end();
         let verified = self.verify(&provider).await?;
         Ok(Measured {
             total_ms: clock.total(),
             steps: clock.0,
             peak_kb: peak,
             baseline_kb: None,
+            client,
             verified,
             load_average: load_average(),
         })
@@ -249,6 +285,7 @@ impl Race<'_> {
             fresh(&work.join("logs"))?,
             fresh(&work.join("csv"))?,
         );
+        let client = Client::begin();
         let mut clock = Clock::default();
         clock
             .step("stage", async {
@@ -276,12 +313,14 @@ impl Race<'_> {
         };
         clock.step("index", driver.index()).await?;
         let peak = server.peak_kb().max(import_peak);
+        let client = client.end();
         let verified = self.verify(&provider).await?;
         Ok(Measured {
             total_ms: clock.total(),
             steps: clock.0,
             peak_kb: peak,
             baseline_kb: None,
+            client,
             verified,
             load_average: load_average(),
         })
@@ -295,15 +334,18 @@ impl Race<'_> {
             None,
         ))?;
         let provider = self.connect(Engine::Memgraph, port).await?;
+        let client = Client::begin();
         let mut clock = Clock::default();
         clock.step("load", provider.load(self.graph)).await?;
         let peak = server.peak_kb();
+        let client = client.end();
         let verified = self.verify(&provider).await?;
         Ok(Measured {
             total_ms: clock.total(),
             steps: clock.0,
             peak_kb: peak,
             baseline_kb: None,
+            client,
             verified,
             load_average: load_average(),
         })
@@ -321,6 +363,7 @@ impl Race<'_> {
         let Provider::Memgraph(driver) = &provider else {
             return Err(Error::Shape("a Memgraph connection is not Memgraph".to_owned()));
         };
+        let client = Client::begin();
         let mut clock = Clock::default();
         let staged = clock
             .step("stage", async {
@@ -329,12 +372,14 @@ impl Race<'_> {
             .await?;
         clock.step("load", driver.load_staged(&staged)).await?;
         let peak = server.peak_kb();
+        let client = client.end();
         let verified = self.verify(&provider).await?;
         Ok(Measured {
             total_ms: clock.total(),
             steps: clock.0,
             peak_kb: peak,
             baseline_kb: None,
+            client,
             verified,
             load_average: load_average(),
         })

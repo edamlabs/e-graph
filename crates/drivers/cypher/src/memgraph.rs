@@ -171,7 +171,7 @@ impl MemgraphDriver {
     }
 
     async fn load_typed(&self, graph: &Graph) -> Result<()> {
-        let plan = self.mapping.plan(graph)?;
+        let cut = self.mapping.cut(graph)?;
         // ### An index or a constraint that exists already is not an error.
         for statement in [
             MemgraphStatement::DropIndexTyped,
@@ -186,18 +186,18 @@ impl MemgraphDriver {
         self.bolt
             .run(MemgraphStatement::ClearScopeNodes.text(), self.scope_param()?)
             .await?;
-        for group in &plan.nodes {
+        for group in &cut.nodes {
             let slots = [(Slot::Label, &group.label)];
             self.bolt
                 .batches_with(
                     &MemgraphStatement::LoadNodesTyped.bound(&slots),
-                    group.rows.iter().map(bolt::node_param).collect(),
+                    bolt::node_params(group.nodes(graph)),
                     BATCH,
                     self.scope_param()?,
                 )
                 .await?;
         }
-        for group in &plan.edges {
+        for group in &cut.edges {
             let slots = [
                 (Slot::From, &group.from),
                 (Slot::To, &group.to),
@@ -206,7 +206,7 @@ impl MemgraphDriver {
             self.bolt
                 .batches_with(
                     &MemgraphStatement::LoadEdgesTyped.bound(&slots),
-                    group.rows.iter().map(bolt::edge_param).collect(),
+                    bolt::edge_params(group.edges(graph)),
                     BATCH,
                     self.scope_param()?,
                 )
@@ -216,7 +216,6 @@ impl MemgraphDriver {
     }
 
     async fn load_flat(&self, graph: &Graph) -> Result<()> {
-        let (nodes, edges) = flat::rows(graph)?;
         self.bolt.run(MemgraphStatement::Clear.text(), Vec::new()).await?;
         // ### An index that does not exist yet is not an error.
         self.bolt
@@ -224,13 +223,19 @@ impl MemgraphDriver {
             .await
             .ok();
         self.bolt.run(MemgraphStatement::CreateIndex.text(), Vec::new()).await?;
-        let nodes = nodes.iter().map(bolt::node_param).collect();
-        let edges = edges.iter().map(bolt::edge_param).collect();
         self.bolt
-            .batches(MemgraphStatement::LoadNodes.text(), nodes, BATCH)
+            .batches(
+                MemgraphStatement::LoadNodes.text(),
+                bolt::node_params(graph.nodes.iter()),
+                BATCH,
+            )
             .await?;
         self.bolt
-            .batches(MemgraphStatement::LoadEdges.text(), edges, BATCH)
+            .batches(
+                MemgraphStatement::LoadEdges.text(),
+                bolt::edge_params(graph.edges.iter()),
+                BATCH,
+            )
             .await
     }
 

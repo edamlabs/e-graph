@@ -242,12 +242,16 @@ impl Names {
 
     fn table<'a>(
         kind: Kind,
-        labels: impl Iterator<Item = &'a str>,
+        mut labels: impl Iterator<Item = &'a str>,
         prefix: Option<&str>,
     ) -> Result<BTreeMap<String, Ident>, NamingError> {
-        let table = labels
-            .map(|label| Ident::of(kind, label, prefix).map(|ident| (label.to_owned(), ident)))
-            .collect::<Result<BTreeMap<_, _>, _>>()?;
+        // ### One entry per distinct label, made on first sight: collecting a pair per node or edge holds the whole graph.
+        let table = labels.try_fold(BTreeMap::new(), |mut table, label| {
+            if !table.contains_key(label) {
+                table.insert(label.to_owned(), Ident::of(kind, label, prefix)?);
+            }
+            Ok::<_, NamingError>(table)
+        })?;
         let mut by_name: BTreeMap<&Ident, Vec<&String>> = BTreeMap::new();
         for (label, ident) in &table {
             by_name.entry(ident).or_default().push(label);

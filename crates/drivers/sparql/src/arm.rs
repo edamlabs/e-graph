@@ -92,7 +92,7 @@ pub fn run(run: &Run) -> Result<()> {
         scope: run.scope.clone(),
         ..Mapping::new(run.mode)
     };
-    let triples = rdf::encode(&data.graph(), &mapping)?;
+    let triples = rdf::held(rdf::encode(&data.graph(), &mapping)?);
     let project_ms = millis(project);
     let load = Instant::now();
     rdf::put(store.as_mut(), triples, &mapping)?;

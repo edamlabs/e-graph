@@ -4,7 +4,7 @@
 #![allow(clippy::unwrap_used, reason = "a failed write or lookup is the test failing")]
 
 use std::collections::HashSet;
-use std::fs;
+use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 
 use egraph_core::model::graph::Graph;
@@ -17,7 +17,7 @@ use egraph_sparql::engine::memory::MemoryStore;
 use egraph_sparql::error::Error;
 use egraph_sparql::ingest::{Load, Race, Verified};
 use egraph_sparql::mapping::Mapping;
-use egraph_sparql::rdf::{decode, encode};
+use egraph_sparql::rdf::{decode, encode, held, triples};
 use egraph_sparql::store::Triplestore;
 use oxigraph::model::{GraphName, NamedNode};
 
@@ -106,21 +106,26 @@ fn oxigraph_file_load_replaces_its_graph_and_keeps_the_rest() {
     let mut store = MemoryStore::open().unwrap();
     let user = GraphName::NamedNode(NamedNode::new("http://example.org/user/graph").unwrap());
     let theirs = encode(&typed(), &Mapping::new(egraph_naming::Mode::Flat)).unwrap();
-    store.replace(user.clone(), theirs.clone()).unwrap();
+    store.replace(user.clone(), held(theirs.clone())).unwrap();
     let map = alpha();
     let name = GraphName::NamedNode(NamedNode::new(map.graph().unwrap().unwrap()).unwrap());
     let file = dir.join("alpha.nq");
     for _ in 0..2 {
-        fs::write(&file, nquads(&encode(&typed(), &map).unwrap(), &name).unwrap()).unwrap();
+        nquads(
+            triples(&typed(), &map).unwrap(),
+            &name,
+            &mut File::create(&file).unwrap(),
+        )
+        .unwrap();
         store.load_file(&name, &file).unwrap();
         assert_eq!(decode(&store, map.graph().unwrap().as_deref()).unwrap(), typed());
     }
-    let held = store
+    let counted = store
         .select("SELECT (COUNT(*) AS ?count) FROM <http://example.org/user/graph> WHERE { ?s ?p ?o }")
         .unwrap();
     // ### A graph is a set: the parallel edge's repeated `eg:link` triple is one.
     assert_eq!(
-        held[0]["count"],
+        counted[0]["count"],
         theirs.iter().collect::<HashSet<_>>().len().to_string()
     );
 }

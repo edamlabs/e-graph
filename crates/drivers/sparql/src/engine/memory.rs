@@ -5,14 +5,14 @@ use std::io::BufReader;
 use std::path::Path;
 
 use oxigraph::io::RdfFormat;
-use oxigraph::model::{GraphName, Term, Triple};
+use oxigraph::model::{GraphName, Term};
 use oxigraph::sparql::{QueryResults, SparqlEvaluator};
 use oxigraph::store::Store;
 
 use crate::bank::{OXIGRAPH_VERSION, Update};
 use crate::error::{Error, Result};
 use crate::resource;
-use crate::store::{Row, Triplestore};
+use crate::store::{Row, Triples, Triplestore};
 
 /// Oxigraph in memory, no `RocksDB`.
 pub struct MemoryStore {
@@ -72,11 +72,15 @@ impl MemoryStore {
     ///
     /// # Errors
     /// The store refused a quad.
-    pub fn insert(&mut self, graph: &GraphName, triples: Vec<Triple>) -> Result<()> {
+    pub fn insert(&mut self, graph: &GraphName, triples: Triples<'_>) -> Result<()> {
         self.drop_graph(graph)?;
-        self.store
-            .extend(triples.into_iter().map(|triple| triple.in_graph(graph.clone())))
-            .map_err(|e| Error::Rdf(e.to_string()))
+        // ### `extend` takes quads, not results: the first failing triple ends the quads and is raised once it has returned.
+        let mut failure = None;
+        let quads = triples
+            .map_while(|triple| triple.map_err(|error| failure = Some(error)).ok())
+            .map(|triple| triple.in_graph(graph.clone()));
+        self.store.extend(quads).map_err(|e| Error::Rdf(e.to_string()))?;
+        failure.map_or(Ok(()), Err)
     }
 }
 
@@ -85,22 +89,18 @@ impl Triplestore for MemoryStore {
         format!("oxigraph {OXIGRAPH_VERSION}")
     }
 
-    fn load(&mut self, triples: Vec<Triple>) -> Result<()> {
+    fn load(&mut self, triples: Triples<'_>) -> Result<()> {
         self.store.clear().map_err(|e| Error::Rdf(e.to_string()))?;
         let mut loader = self.store.bulk_loader();
-        loader
-            .load_quads(triples.into_iter().map(|t| t.in_graph(GraphName::DefaultGraph)))
-            .map_err(|e| Error::Rdf(e.to_string()))?;
+        loader.load_ok_quads::<Error, Error>(triples.map(|t| t.map(|t| t.in_graph(GraphName::DefaultGraph))))?;
         // ### The bulk loader only publishes its batches on commit.
         loader.commit().map_err(|e| Error::Rdf(e.to_string()))
     }
 
-    fn replace(&mut self, graph: GraphName, triples: Vec<Triple>) -> Result<()> {
+    fn replace(&mut self, graph: GraphName, triples: Triples<'_>) -> Result<()> {
         self.drop_graph(&graph)?;
         let mut loader = self.store.bulk_loader();
-        loader
-            .load_quads(triples.into_iter().map(|t| t.in_graph(graph.clone())))
-            .map_err(|e| Error::Rdf(e.to_string()))?;
+        loader.load_ok_quads::<Error, Error>(triples.map(|t| t.map(|t| t.in_graph(graph.clone()))))?;
         loader.commit().map_err(|e| Error::Rdf(e.to_string()))
     }
 

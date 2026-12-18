@@ -31,5 +31,11 @@ pub enum Error {
     NoScope,
 }
 
+impl From<oxigraph::store::StorageError> for Error {
+    fn from(error: oxigraph::store::StorageError) -> Self {
+        Self::Rdf(error.to_string())
+    }
+}
+
 /// The driver's result.
 pub type Result<T> = std::result::Result<T, Error>;
