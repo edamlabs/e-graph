@@ -33,6 +33,13 @@ class Content(StrEnum):
     NODE = "node"
 
 
+class Cascade(StrEnum):
+    """Whether a node annotator runs children first and is handed what it wrote for each node's children."""
+
+    NONE = "none"
+    UP = "up"
+
+
 class Rollup(StrEnum):
     """How a key aggregates up the containment, over a node and everything below it."""
 
@@ -65,4 +72,5 @@ class Manifest(msgspec.Struct, frozen=True):
     reads: tuple[str, ...] = ()
     languages: tuple[str, ...] = ()
     content: Content = Content.NONE
+    cascade: Cascade = Cascade.NONE
     api_version: int = API_VERSION

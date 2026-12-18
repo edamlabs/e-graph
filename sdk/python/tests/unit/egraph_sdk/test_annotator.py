@@ -5,9 +5,9 @@ import pytest
 
 from egraph_sdk.annotator import GraphAnnotator, NodeAnnotator, PartitionAnnotator, SourceAnnotator
 from egraph_sdk.errors import DefinitionError, RunError, ValuesError
-from egraph_sdk.models.graph import Graph, Node
+from egraph_sdk.models.graph import Graph, Json, Node
 from egraph_sdk.models.input import GraphInput, NodeInput, PartitionInput, SourceInput
-from egraph_sdk.models.manifest import Content, Mode, Namespace, Rollup, Scope
+from egraph_sdk.models.manifest import Cascade, Content, Mode, Namespace, Rollup, Scope
 from egraph_sdk.values import Values
 
 
@@ -251,6 +251,17 @@ def _content_out_of_node_scope() -> type:
     return Bad
 
 
+def _cascade_out_of_node_scope() -> type:
+    class Bad(PartitionAnnotator[Chars]):
+        namespace = NS
+        cascade = Cascade.UP
+
+        async def run(self, partition: PartitionInput) -> Mapping[str, Chars]:
+            return {}
+
+    return Bad
+
+
 def _no_concurrency() -> type:
     class Bad(NodeAnnotator[Chars]):
         namespace = NS
@@ -275,6 +286,7 @@ REFUSED: dict[str, tuple[Callable[[], type], str]] = {
     "source-in-job-mode": (_source_in_job_mode, "job"),
     "no-concurrency": (_no_concurrency, "concurrency"),
     "content-out-of-node-scope": (_content_out_of_node_scope, "content"),
+    "cascade-out-of-node-scope": (_cascade_out_of_node_scope, "cascade"),
 }
 
 
@@ -297,3 +309,18 @@ async def test_annotator_subclass_of_a_concrete_one_is_checked_too() -> None:
 
     assert Fine.manifest.namespace.name == "acme.fine"
     assert Fine.manifest.stage == 1
+
+
+async def test_annotator_cascade_is_declared_and_its_children_values_arrive_in_below() -> None:
+    class Subtree(NodeAnnotator[Chars]):
+        namespace = Namespace("acme.subtree", version="1")
+        cascade = Cascade.UP
+
+        async def run(self, node: NodeInput) -> Chars | None:
+            return Chars(chars=1 + sum(n for v in node.below.values() if isinstance(n := v["chars"], int)), has_x=False)
+
+    assert CharsAnnotator.manifest.cascade is Cascade.NONE
+    assert Subtree.manifest.cascade is Cascade.UP
+    below: dict[str, dict[str, Json]] = {"n:child": {"chars": 4, "has_x": False}}
+    [put] = [p for p in await Subtree().patch(NodeInput(node=a_node(), below=below)) if p.key == "chars"]
+    assert put.value == 5

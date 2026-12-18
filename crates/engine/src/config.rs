@@ -5,6 +5,11 @@
 //! command = ["python3", "probe.py"]
 //! mode = "job"        # optional: overrides the manifest's
 //! timeout_ms = 5000   # optional: silence allowed before the process is killed
+//!
+//! [tuning]            # optional: every key too, each defaulting to what the engine always did
+//! batch = 256         # most nodes in one message
+//! workers = 0         # threads for the annotators; 0 is one per core
+//! inline_limit = 5000 # most nodes a door runs inline
 //! ```
 
 use std::collections::BTreeMap;
@@ -17,6 +22,7 @@ use serde::Deserialize;
 
 use crate::annotator::{Annotator, Registry};
 use crate::stdio::{Spec, StdioAnnotator};
+use crate::tuning::Tuning;
 
 /// A config that cannot be read.
 #[derive(Debug, thiserror::Error)]
@@ -33,6 +39,8 @@ pub enum Error {
 pub struct Config {
     #[serde(default, rename = "annotator")]
     pub annotators: Vec<Spec>,
+    #[serde(default)]
+    pub tuning: Tuning,
 }
 
 /// A registry started from a config, and how each of its annotators was started (a job needs it again).
@@ -40,6 +48,7 @@ pub struct Loaded {
     pub registry: Registry,
     /// By namespace.
     pub specs: BTreeMap<String, Spec>,
+    pub tuning: Tuning,
 }
 
 impl Config {
@@ -65,6 +74,7 @@ impl Config {
         let mut loaded = Loaded {
             registry: Registry::new(),
             specs: BTreeMap::new(),
+            tuning: self.tuning,
         };
         for spec in &self.annotators {
             let namespace = spec.command.join(" ");

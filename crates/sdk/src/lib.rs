@@ -31,7 +31,7 @@ pub use annotator::{
     SourceView, Targets,
 };
 pub use egraph_core::model::annotation::Aggregation;
-pub use egraph_engine::annotator::{Content, Failure, Mode};
+pub use egraph_engine::annotator::{Cascade, Content, Failure, Mode};
 pub use serde_json;
 pub use typed::Typed;
 pub use values::Values;

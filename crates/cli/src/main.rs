@@ -202,7 +202,12 @@ fn scan(job: &Scan<'_>) -> Result<(), Failure> {
     };
     let mut emit = match registry {
         None => egraph_engine::run(&code, job.root),
-        Some(registry) => egraph_engine::run_with(&code, job.root, registry),
+        Some(registry) => egraph_engine::run_tuned(
+            &code,
+            job.root,
+            registry,
+            loaded.as_ref().map_or_else(Default::default, |l| l.tuning),
+        ),
     }
     .map_err(|e| Failure("io", format!("{}: {}", e.path.display(), e.source)))?;
     clock.lap(job.timing, "scan");

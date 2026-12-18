@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;
 
-use egraph_core::model::annotation::{AnnotationError, ErrorKind, Layers, Namespace};
+use egraph_core::model::annotation::{AnnotationError, ErrorKind, Layers, Namespace, Values};
 use egraph_core::model::graph::{Edge, Graph, Node};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -58,6 +58,24 @@ impl Content {
     }
 }
 
+/// Whether a node annotator is also handed what it wrote for each node's children, run from the deepest level up.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Cascade {
+    #[default]
+    None,
+    /// Children before parents: each node's input carries `below`, its direct children's values of this namespace.
+    Up,
+}
+
+impl Cascade {
+    /// Whether nothing is asked: the manifest then says nothing about it.
+    #[must_use]
+    pub const fn is_none(&self) -> bool {
+        matches!(self, Self::None)
+    }
+}
+
 /// Everything an annotator declares about itself.
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -79,6 +97,9 @@ pub struct Manifest {
     /// The literal text it is handed; a node annotator of a direct scan only, whose node's file was read as its bytes.
     #[serde(default, skip_serializing_if = "Content::is_none")]
     pub content: Content,
+    /// Run bottom-up over the containment, each parent handed its children's values; a node annotator only.
+    #[serde(default, skip_serializing_if = "Cascade::is_none")]
+    pub cascade: Cascade,
     pub api_version: u32,
 }
 
@@ -179,6 +200,9 @@ pub enum Input<'a> {
         /// The text the node stands for, when the manifest asks for it and the scan still holds it.
         #[serde(skip_serializing_if = "Option::is_none")]
         content: Option<&'a str>,
+        /// Under a [`Cascade::Up`] manifest: what this annotator wrote for each direct child, by child id.
+        #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+        below: BTreeMap<&'a str, &'a Values>,
     },
     /// A root container and everything below it, with every edge that touches the subtree.
     Partition {
@@ -227,6 +251,8 @@ pub enum Refusal {
     Version { namespace: String, found: u32 },
     #[error("namespace `{0}` is a source-scope annotator in job mode: a job reads a finished graph")]
     Source(String),
+    #[error("namespace `{0}` cascades outside the node scope: only a node has children to read")]
+    Cascade(String),
 }
 
 impl Refusal {
@@ -234,7 +260,10 @@ impl Refusal {
     #[must_use]
     pub fn namespace(&self) -> &str {
         match self {
-            Self::Writer(namespace) | Self::Version { namespace, .. } | Self::Source(namespace) => namespace,
+            Self::Writer(namespace)
+            | Self::Version { namespace, .. }
+            | Self::Source(namespace)
+            | Self::Cascade(namespace) => namespace,
         }
     }
 
@@ -288,16 +317,18 @@ impl Registry {
         match (
             manifest.api_version == API_VERSION,
             manifest.mode == Mode::Job && manifest.scope == Scope::Source,
+            manifest.cascade == Cascade::Up && manifest.scope != Scope::Node,
             self.entries
                 .iter()
                 .any(|e| e.annotator.manifest().namespace.name == name),
         ) {
-            (false, _, _) => Err(Refusal::Version {
+            (false, ..) => Err(Refusal::Version {
                 namespace: name,
                 found: manifest.api_version,
             }),
-            (_, true, _) => Err(Refusal::Source(name)),
-            (_, _, true) => Err(Refusal::Writer(name)),
+            (_, true, ..) => Err(Refusal::Source(name)),
+            (_, _, true, _) => Err(Refusal::Cascade(name)),
+            (.., true) => Err(Refusal::Writer(name)),
             _ => {
                 self.entries.push(Entry { annotator, deadline });
                 self.entries.sort_by(|a, b| {

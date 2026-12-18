@@ -2,7 +2,7 @@
 
 import msgspec
 
-from egraph_sdk.models.graph import Edge, Graph, Layers, Node
+from egraph_sdk.models.graph import Edge, Graph, Json, Layers, Node
 
 
 class SourceInput(msgspec.Struct, frozen=True):
@@ -21,6 +21,7 @@ class NodeInput(msgspec.Struct, frozen=True):
     outgoing: tuple[Edge, ...] = ()
     reads: Layers = {}
     content: str | None = None
+    below: dict[str, dict[str, Json]] = {}
 
 
 class PartitionInput(msgspec.Struct, frozen=True):

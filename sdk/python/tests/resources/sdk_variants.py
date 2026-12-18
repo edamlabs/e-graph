@@ -7,7 +7,7 @@ from typing import Annotated
 
 from egraph_sdk.annotator import GraphAnnotator, NodeAnnotator
 from egraph_sdk.models.input import GraphInput, NodeInput
-from egraph_sdk.models.manifest import Content, Mode, Namespace, Rollup
+from egraph_sdk.models.manifest import Cascade, Content, Mode, Namespace, Rollup
 from egraph_sdk.stdio import serve
 from egraph_sdk.values import Values
 
@@ -58,7 +58,23 @@ class ReaderAnnotator(NodeAnnotator[Size]):
         return None if node.content is None else Size(size=len(node.content.encode()))
 
 
-VARIANTS = {"noisy": NoisyAnnotator, "failing": FailingAnnotator, "job": JobAnnotator, "reader": ReaderAnnotator}
+class CascadeAnnotator(NodeAnnotator[Size]):
+    """Children first: each node is one, plus what its children said, so each says its subtree's size."""
+
+    namespace = Namespace("acme.cascade", version="1")
+    cascade = Cascade.UP
+
+    async def run(self, node: NodeInput) -> Size | None:
+        return Size(size=1 + sum(n for below in node.below.values() if isinstance(n := below["size"], int)))
+
+
+VARIANTS = {
+    "noisy": NoisyAnnotator,
+    "failing": FailingAnnotator,
+    "job": JobAnnotator,
+    "reader": ReaderAnnotator,
+    "cascade": CascadeAnnotator,
+}
 
 if __name__ == "__main__":
     serve(VARIANTS[sys.argv[1]]())

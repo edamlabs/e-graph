@@ -15,7 +15,7 @@ use std::time::Duration;
 use egraph_core::model::annotation::{Aggregation, ErrorKind, Namespace};
 use egraph_core::model::graph::Graph;
 use egraph_engine::annotator::{
-    API_VERSION, Annotator, Content, Failure, Input, Manifest, Mode, Patch, Put, Refusal, Registry, Scope,
+    API_VERSION, Annotator, Cascade, Content, Failure, Input, Manifest, Mode, Patch, Put, Refusal, Registry, Scope,
 };
 use serde_json::{Value, json};
 use toy::{Toy, scan, tree};
@@ -55,6 +55,7 @@ fn manifest(name: &str, scope: Scope, stage: u32, reads: &[&str]) -> Manifest {
         reads: reads.iter().map(|r| (*r).into()).collect(),
         languages: vec![],
         content: Content::None,
+        cascade: Cascade::None,
         api_version: API_VERSION,
     }
 }

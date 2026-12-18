@@ -16,7 +16,7 @@ use egraph_core::hash::sha256 as digest;
 use egraph_core::model::annotation::Namespace;
 use egraph_core::model::graph::{Graph, Node};
 use egraph_engine::annotator::{
-    API_VERSION, Annotator, Content, Failure, Input, Manifest, Mode, Patch, Put, Registry, Scope,
+    API_VERSION, Annotator, Cascade, Content, Failure, Input, Manifest, Mode, Patch, Put, Registry, Scope,
 };
 use serde_json::{Value, json};
 
@@ -203,6 +203,7 @@ fn reading() -> Registry {
             reads: vec![],
             languages: vec![],
             content: Content::Node,
+            cascade: Cascade::None,
             api_version: API_VERSION,
         })))
         .unwrap();

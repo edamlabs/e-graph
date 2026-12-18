@@ -38,7 +38,9 @@ command = ["python", "chars.py"]
 ```
 
 `egraph scan <root> --annotators annotators.toml`. Scope, roll-up, schema and `api_version` of the manifest are derived;
-`mode`, `stage`, `reads`, `languages` and `concurrency` (default 16) are class attributes.
+`mode`, `stage`, `reads`, `languages`, `content`, `cascade` and `concurrency` (default 16) are class attributes.
+`cascade = Cascade.UP` (node scope only) runs children first: `NodeInput.below` maps each direct child's id to the values
+this annotator put for it.
 
 - A class that has no `run`, a non-`async` one, or one whose parameter or return does not fit its scope is refused with
   a `TypeError` (`DefinitionError`) when the class is created.

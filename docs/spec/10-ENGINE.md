@@ -152,8 +152,8 @@ pub fn run_with<D: Domain>(domain: &D, root: &Path, registry: &Registry) -> Resu
 
 **Manifest**: `namespace` (the core's declaration: name, version, provenance, roll-up per key), `scope`, `mode`
 (`direct`, the default, or `job`), `stage` (0), `reads` (namespaces of earlier stages), `languages` (file extensions;
-every source when empty), `content` (`none`, the default and left out, or `node`) and `api_version` (1). A registry refuses a second writer of a namespace, an `api_version`
-this engine does not speak, and a `source` annotator in job mode (a job reads a finished graph). Registration order
+every source when empty), `content` (`none`, the default and left out, or `node`), `cascade` (`none`, the default and left out, or `up`) and `api_version` (1). A registry refuses a second writer of a namespace, an `api_version`
+this engine does not speak, a `source` annotator in job mode (a job reads a finished graph), and a `cascade` outside the node scope. Registration order
 never matters: entries are kept in namespace order.
 
 **Scopes** — what `Input` carries:
@@ -161,7 +161,7 @@ never matters: entries are kept in namespace order.
 | Scope | Input | Runs |
 | --- | --- | --- |
 | `source` | `{path, text}` of one source | inside the rayon parse, beside the domain's own `parse`; one call per matching source |
-| `node` | the node, its ancestors (nearest first), incoming and outgoing edges, and the `reads` layers | in chunks of 256 nodes, in parallel |
+| `node` | the node, its ancestors (nearest first), incoming and outgoing edges, and the `reads` layers | in batches of `Tuning.batch` nodes (256), in parallel |
 | `partition` | a root container (`parent` absent) and its whole subtree, every edge touching it, the `reads` layers | one call per root, in parallel |
 | `graph` | the whole graph, with what earlier stages wrote | alone, one annotator at a time |
 
@@ -170,6 +170,23 @@ literal text its node stands for — the whole file when the locator has no rang
 (`13-CONTENT.md`). The texts are those the parse already read, kept past the emit only when an entry asks, so content
 costs nothing to a scan that does not. A node without a locator and a file that was not UTF-8 get none: the field is
 absent, never a guess. A job reads a finished graph, so it resolves its content from disk instead (see Jobs).
+
+**Cascade**: a node annotator whose manifest says `cascade: "up"` runs bottom-up. The scheduler cuts the graph into
+levels by containment depth (`parent`) and runs them from the deepest to the roots; inside a level the calls are
+parallel batches, and a level starts only when the one below it has finished. Each node's input carries `below`:
+`{child id → the key-values this annotator put for that child}`, its direct children only, left out when empty. `below`
+is what was put, before the roll-up check; a child the annotator skipped (`languages`) or wrote nothing for is absent.
+A node inside a containment cycle, or below one, is its own root: no level above it, nothing below. Failure stays all or
+nothing: a failing level ends the cascade and the annotator's values are discarded. The bytes depend on neither workers
+nor batch (patches are sorted `(target, key)` at the barrier).
+
+**Tuning**: `Tuning { batch: 256, workers: 0, inline_limit: 5000 }`, `Default` is what the engine did before it could be
+tuned; `Schedule::new(..).tuned(t)` and `run_tuned(domain, root, registry, t)` take it, `run_with` is `run_tuned` with the
+default. `annotators.toml` may carry it as a `[tuning]` table (any key; an unknown one is refused) and the CLI hands it
+to the scan. `workers` set bounds the annotators' parallel calls to a pool of that size and the batch of a run becomes
+`clamp(nodes / workers, 1, batch)`, so a small load spreads over every worker; `workers = 0` is rayon's default pool with
+the fixed `batch`, as before. `inline_limit` is the most nodes a door runs inline; the engine only carries it (the doors
+read it).
 
 **Stages**: after the emit, per stage in ascending order: node and partition annotators in parallel, then graph
 annotators alone, then a barrier where the patches are sorted `(target, key)`, checked and merged through
@@ -244,7 +261,7 @@ viewer's panel shows a probe's roll-up. On django, the empty registry is timed a
 ### The Rust SDK (`egraph-sdk`)
 
 A typed layer over the trait above. An annotator implements `Declare` (its `Identity`, its `Values` type, and the
-manifest's defaults: mode, stage, reads, languages, content — `NodeView.content` carries the text when asked) and the one scope trait it serves — `SourceAnnotator`,
+manifest's defaults: mode, stage, reads, languages, content, cascade — `NodeView.content` carries the text when asked, `NodeView.below` the children's values under `cascade() -> Cascade::Up`, as the raw key-values record, not decoded back into `Values`) and the one scope trait it serves — `SourceAnnotator`,
 `NodeAnnotator`, `PartitionAnnotator`, `GraphAnnotator` — whose `async fn run` takes the scope's view and answers its
 `Values` (one target) or `Targets<Values>` (many). `values!` declares a `Values` type: each field a key, `=> Sum`
 (any `Aggregation`) its roll-up. `Typed::node(annotator)` (and `source`, `partition`, `graph`) is the engine

@@ -6,6 +6,7 @@ pub mod annotator;
 pub mod config;
 pub mod schedule;
 pub mod stdio;
+pub mod tuning;
 
 use std::borrow::Cow;
 use std::fs;
@@ -17,6 +18,7 @@ use rayon::prelude::*;
 
 use crate::annotator::{Mode, Registry};
 use crate::schedule::{Schedule, SourceRun};
+use crate::tuning::Tuning;
 
 /// What a domain does with a path of the tree.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -184,10 +186,18 @@ pub fn run<D: Domain>(domain: &D, root: &Path) -> Result<Emit, Error> {
 /// # Errors
 /// As [`run`]; an annotator's own failure never is one, it becomes an `annotationErrors` record.
 pub fn run_with<D: Domain>(domain: &D, root: &Path, registry: &Registry) -> Result<Emit, Error> {
+    run_tuned(domain, root, registry, Tuning::default())
+}
+
+/// [`run_with`] spread as `tuning` says: the same bytes whatever it is, only the messages and threads differ.
+///
+/// # Errors
+/// As [`run_with`].
+pub fn run_tuned<D: Domain>(domain: &D, root: &Path, registry: &Registry, tuning: Tuning) -> Result<Emit, Error> {
     if registry.is_empty() {
         return run(domain, root);
     }
-    let schedule = Schedule::new(registry, Mode::Direct);
+    let schedule = Schedule::new(registry, Mode::Direct).tuned(tuning);
     let (harvest, sides): (_, Vec<Vec<SourceRun>>) = run_harvest(domain, root, &|source| schedule.source(source))?;
     let asks = schedule.asks();
     let texts: schedule::Texts = harvest
@@ -198,6 +208,7 @@ pub fn run_with<D: Domain>(domain: &D, root: &Path, registry: &Registry) -> Resu
         .collect();
     let Emit { graph, view } = domain.emit(harvest);
     let graph = Schedule::new(registry, Mode::Direct)
+        .tuned(tuning)
         .reading(&texts)
         .run(graph, sides.into_iter().flatten().collect(), &|_| ())?
         .graph;

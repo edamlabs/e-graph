@@ -4,9 +4,9 @@
 use std::collections::BTreeMap;
 use std::future::Future;
 
-use egraph_core::model::annotation::Layers;
+use egraph_core::model::annotation::{Layers, Values as Written};
 use egraph_core::model::graph::{Edge, Graph, Node};
-use egraph_engine::annotator::{Content, Failure, Mode};
+use egraph_engine::annotator::{Cascade, Content, Failure, Mode};
 
 use crate::values::Values;
 
@@ -61,6 +61,11 @@ pub trait Declare: Send + Sync + 'static {
     fn content(&self) -> Content {
         Content::None
     }
+
+    /// [`Cascade::Up`] runs a node annotator children first and puts what it wrote for them in [`NodeView::below`].
+    fn cascade(&self) -> Cascade {
+        Cascade::None
+    }
 }
 
 /// One source, as the domain parsed it.
@@ -80,6 +85,9 @@ pub struct NodeView<'a> {
     pub reads: &'a Layers,
     /// The text the node stands for, when [`Declare::content`] asks and the scan still holds it.
     pub content: Option<&'a str>,
+    /// Under [`Declare::cascade`] `Up`: what this annotator wrote for each direct child, by child id, as the raw
+    /// key-value record (the SDK does not decode it back into [`Declare::Values`]). Empty otherwise.
+    pub below: &'a BTreeMap<&'a str, &'a Written>,
 }
 
 /// A root container, everything below it, every edge touching it, and what earlier stages wrote per node.
