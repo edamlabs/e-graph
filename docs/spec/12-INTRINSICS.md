@@ -85,12 +85,20 @@ egraph serve --graph G --view V [--doc annotation.json …] [--host 127.0.0.1] [
 GET /projection                                   # byte for byte what `egraph project` writes
 GET /annotations?node=<id>&depth=node|subtree&ns=<a,b>
     → { "node": id, "layers": { id: { ns: { key: value } } }, "rollups": { id: { ns: { key: value } } } }
+GET /load?node=<id>&depth=node|subtree
+    → { "nodes": n, "levels": [n0, n1, …], "bytes": b }
 ```
 
 - `depth=node` answers the node's own layers and its roll-up; `subtree` those of every node under it, so a preloaded
   subtree needs no further request. Roll-ups cover every declared namespace, preloaded or not. `ns` keeps only the
   named ones (all when absent).
 - With `--root <dir>` the same door answers `GET /content`: the literal text a node stands for ([13-CONTENT](13-CONTENT.md)).
+- `/load` says what a node, or its subtree, weighs before anything runs, so a caller can size batches and choose inline
+  or async: `nodes` the count, `levels` the nodes per containment level (level 0 is the node), `bytes` the sum of
+  `source.range.end - start` over those nodes. A whole-file node (a `uri`, no range) counts no bytes: the file's size is
+  the content crate's business, and its functions' ranges already count the text. `egraph_core::lookup::Lookup::load`
+  answers from tables built once with the index (O(n)), in O(levels · log n) per ask: it never walks the subtree.
+  Gate: `crates/core/tests/load.rs` (against a naive walk, every node), `crates/cli/tests/serve.rs`.
 - Refusals are the core's codes: `unknown-node` (404), `undeclared-namespace` and a malformed query (400).
 - The graph is validated and indexed once (`egraph_core::lookup::Lookup`); a request walks only the subtree asked.
   Answers are open to any origin: the door is local, the viewer is served elsewhere.

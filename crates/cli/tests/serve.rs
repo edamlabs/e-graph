@@ -158,6 +158,31 @@ fn an_unknown_node_is_a_404_with_its_code() {
 }
 
 #[test]
+fn a_subtree_answers_what_it_weighs() {
+    let door = Door::open();
+    let (code, load) = door.json("/load?node=m-core&depth=subtree");
+    assert_eq!(code, 200);
+    let levels: Vec<u64> = load["levels"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|n| n.as_u64().unwrap())
+        .collect();
+    assert_eq!(load["nodes"].as_u64().unwrap(), levels.iter().sum::<u64>(), "{load}");
+    assert!(load["bytes"].is_u64(), "{load}");
+    let (_, alone) = door.json("/load?node=m-core");
+    assert_eq!(alone["nodes"], 1, "{alone}");
+    assert_eq!(alone["levels"], json!([1]), "{alone}");
+}
+
+#[test]
+fn an_unknown_node_is_a_404_on_the_load_door_too() {
+    let (code, error) = Door::open().json("/load?node=ghost");
+    assert_eq!(code, 404);
+    assert_eq!(error["code"], "unknown-node");
+}
+
+#[test]
 fn an_undeclared_namespace_is_a_400_with_its_code() {
     let (code, error) = Door::open().json("/annotations?node=m-core&ns=ghost");
     assert_eq!(code, 400);

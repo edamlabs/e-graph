@@ -23,6 +23,7 @@ use crate::Failure;
 const PROJECTION: &str = "/projection";
 const ANNOTATIONS: &str = "/annotations";
 const CONTENT: &str = "/content";
+const LOAD: &str = "/load";
 const NO_ROOT: &str = "no-root";
 const JSON: &str = "application/json";
 const ANY: &str = "*";
@@ -101,6 +102,17 @@ async fn annotations(State(door): State<Arc<Door>>, Query(ask): Query<Ask>) -> R
     }
 }
 
+/// `/load?node=<id>&depth=node|subtree`: what the node, or its subtree, weighs; the node alone when `depth` is left out.
+async fn load(State(door): State<Arc<Door>>, Query(fetch): Query<Fetch>) -> Response {
+    let depth = fetch.depth.unwrap_or(Depth::Node);
+    let answer = tokio::task::spawn_blocking(move || door.lookup.load(&fetch.node, depth)).await;
+    match answer {
+        Ok(Ok(weight)) => axum::Json(weight).into_response(),
+        Ok(Err(error)) => Refusal::Core(error).into_response(),
+        Err(join) => (StatusCode::INTERNAL_SERVER_ERROR, join.to_string()).into_response(),
+    }
+}
+
 async fn content(State(door): State<Arc<Door>>, Query(fetch): Query<Fetch>) -> Response {
     let depth = fetch.depth.unwrap_or(Depth::Node);
     let answer = tokio::task::spawn_blocking(move || {
@@ -130,6 +142,7 @@ async fn listen(door: Door, address: SocketAddr) -> io::Result<()> {
         .route(PROJECTION, get(projection))
         .route(ANNOTATIONS, get(annotations))
         .route(CONTENT, get(content))
+        .route(LOAD, get(load))
         .layer(axum::middleware::map_response(open))
         .with_state(Arc::new(door));
     let listener = tokio::net::TcpListener::bind(address).await?;
