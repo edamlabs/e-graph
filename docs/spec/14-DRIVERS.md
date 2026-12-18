@@ -14,6 +14,14 @@ schema, load, read back, projection, algorithm calls): no Cypher text lives in l
 
 A startup probe reads the server version and refuses one that is not the pinned prefix (`Error::Version`).
 
+## Scope
+
+e-graph parses a domain (code, an ontology) into a graph and **imports** it into a database; the SDK drives that
+ingest. What a system then does on the database is its own business: e-graph is not an SDK over Neo4j or FalkorDB. A
+driver therefore owns two things: **ingest** — the load, bulk and exact, measured against the engine's native importer —
+and a **basic retrieval** in its dialect (point lookup, neighbours, a filtered pattern, a path, a subgraph), there for
+testing and verifying what was imported, not to rival the engine's own clients. The native algorithms serve the bench.
+
 ## The mapping
 
 One model for the three engines, so one fixture, one test and one arm serve them all:
