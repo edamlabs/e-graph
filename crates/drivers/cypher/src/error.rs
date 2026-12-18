@@ -1,0 +1,41 @@
+//! What a driver can fail with.
+
+use crate::model::{Algorithm, Engine};
+
+/// A driver failure: the engine's own words, or what the document could not carry.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("bolt: {0}")]
+    Bolt(#[from] neo4rs::Error),
+    #[error("bolt value: {0}")]
+    Value(#[from] neo4rs::DeError),
+    #[error("ladybug: {0}")]
+    Ladybug(#[from] lbug::Error),
+    #[error("ladybug value: {0}")]
+    Conversion(#[from] lbug::ConversionError),
+    #[error("json: {0}")]
+    Json(#[from] serde_json::Error),
+    #[error("io: {0}")]
+    Io(#[from] std::io::Error),
+    #[error("{engine} does not run {algorithm}: {reason}")]
+    Unsupported {
+        engine: Engine,
+        algorithm: Algorithm,
+        reason: &'static str,
+    },
+    #[error("{engine} is {found}, the statements are measured against {pinned}")]
+    Version {
+        engine: Engine,
+        found: String,
+        pinned: &'static str,
+    },
+    #[error("{algorithm} needs a source vertex")]
+    Source { algorithm: Algorithm },
+    #[error("unexpected result: {0}")]
+    Shape(String),
+    #[error("dataset: {0}")]
+    Dataset(String),
+}
+
+/// A driver result.
+pub type Result<T> = std::result::Result<T, Error>;

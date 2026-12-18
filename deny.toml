@@ -2,11 +2,21 @@
 [advisories]
 version = 2
 yanked = "deny"
+# ### neo4rs 0.8.1 (the Bolt client of Neo4j and Memgraph) is the only road to these, and it reaches only egraph-cypher.
+ignore = [
+    { id = "RUSTSEC-2024-0384", reason = "instant: unmaintained, behind neo4rs's backoff" },
+    { id = "RUSTSEC-2024-0436", reason = "paste: unmaintained, a macro helper of neo4rs" },
+    { id = "RUSTSEC-2025-0012", reason = "backoff: unmaintained, neo4rs's retry" },
+    { id = "RUSTSEC-2025-0134", reason = "rustls-pemfile: unmaintained, neo4rs's TLS" },
+    { id = "RUSTSEC-2026-0543", reason = "chrono: unmaintained, neo4rs's temporal types" },
+    { id = "RUSTSEC-2026-0555", reason = "chrono-tz: unmaintained, neo4rs's temporal types" },
+    { id = "RUSTSEC-2026-0559", reason = "chrono-tz-build: unmaintained, neo4rs's temporal types" },
+]
 
 ##### LICENSES #####
 [licenses]
 version = 2
-allow = ["MIT", "Apache-2.0", "Apache-2.0 WITH LLVM-exception", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Unicode-3.0", "Unicode-DFS-2016", "Zlib", "BSL-1.0"]
+allow = ["MIT", "Apache-2.0", "Apache-2.0 WITH LLVM-exception", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Unicode-3.0", "Unicode-DFS-2016", "Zlib", "BSL-1.0", "CDLA-Permissive-2.0"]
 confidence-threshold = 0.9
 unused-allowed-license = "allow"
 
@@ -27,6 +37,8 @@ deny = [
     # The triple stores' client and RDF parsers are reachable only through their driver.
     { crate = "oxigraph", wrappers = ["egraph-sparql"] },
     { crate = "ureq", wrappers = ["egraph-sparql"] },
+    { crate = "neo4rs", wrappers = ["egraph-cypher"] },
+    { crate = "lbug", wrappers = ["egraph-cypher"] },
 ]
 
 ##### SOURCES #####

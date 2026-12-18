@@ -1,0 +1,125 @@
+//! Neo4j statements: schema, load, read back, GDS projection and algorithm calls.
+//!
+//! Where Cypher and GQL differ the text carries a marker, `{each}` or `{create}`, that the dialect fills.
+
+use crate::model::Dialect;
+
+/// One Neo4j statement, by what it does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Neo4jStatement {
+    Version,
+    GdsVersion,
+    Constraint,
+    Clear,
+    LoadNodes,
+    LoadEdges,
+    ReadNodes,
+    ReadEdges,
+    Project,
+    Drop,
+    Wcc,
+    Scc,
+    Bfs,
+    Sssp,
+    Pagerank,
+    Cdlp,
+    Louvain,
+    Layers,
+    Lcc,
+}
+
+/// Relationship orientations of a GDS projection.
+pub const NATURAL: &str = "NATURAL";
+pub const UNDIRECTED: &str = "UNDIRECTED";
+
+const GQL_PREFIX: &str = "CYPHER 25 ";
+
+impl Neo4jStatement {
+    const fn body(self) -> &'static str {
+        match self {
+            Self::Version => {
+                "CALL dbms.components() YIELD name, versions WHERE name = 'Neo4j Kernel' RETURN versions[0] AS version"
+            }
+            Self::GdsVersion => "RETURN gds.version() AS version",
+            Self::Constraint => "CREATE CONSTRAINT node_id IF NOT EXISTS FOR (n:Node) REQUIRE n.id IS UNIQUE",
+            Self::Clear => "MATCH (n:Node) CALL (n) { DETACH DELETE n } IN TRANSACTIONS OF 50000 ROWS",
+            Self::LoadNodes => {
+                "{each} {create} (:Node {id: r.id, label: r.label, name: r.name, parent: r.parent, \
+                 metrics: r.metrics, props: r.props, source: r.source, traits: r.traits})"
+            }
+            Self::LoadEdges => {
+                "{each} MATCH (a:Node {id: r.from}), (b:Node {id: r.to}) \
+                 {create} (a)-[:EDGE {label: r.label, weight: r.weight, props: r.props}]->(b)"
+            }
+            Self::ReadNodes => {
+                "MATCH (n:Node) RETURN n.id AS id, n.label AS label, n.name AS name, n.parent AS parent, \
+                 n.metrics AS metrics, n.props AS props, n.source AS source, n.traits AS traits"
+            }
+            Self::ReadEdges => {
+                "MATCH (a:Node)-[e:EDGE]->(b:Node) \
+                 RETURN a.id AS from, b.id AS to, e.label AS label, e.weight AS weight, e.props AS props"
+            }
+            Self::Project => {
+                "CALL gds.graph.project($graph, 'Node', {EDGE: {orientation: $orientation, properties: ['weight']}}) \
+                 YIELD nodeCount RETURN nodeCount"
+            }
+            Self::Drop => "CALL gds.graph.drop($graph, false) YIELD graphName RETURN graphName",
+            Self::Wcc => {
+                "CALL gds.wcc.stream($graph, {concurrency: $threads}) YIELD nodeId, componentId \
+                 RETURN gds.util.asNode(nodeId).id AS id, componentId AS value"
+            }
+            Self::Scc => {
+                "CALL gds.scc.stream($graph, {concurrency: $threads}) YIELD nodeId, componentId \
+                 RETURN gds.util.asNode(nodeId).id AS id, componentId AS value"
+            }
+            // ### gds.bfs.stream returns the visit order, not depths: the unweighted single-source shortest path is the depth.
+            Self::Bfs => {
+                "MATCH (s:Node {id: $source}) \
+                 CALL gds.allShortestPaths.dijkstra.stream($graph, {sourceNode: s, concurrency: $threads}) \
+                 YIELD targetNode, totalCost RETURN gds.util.asNode(targetNode).id AS id, toInteger(totalCost) AS value"
+            }
+            Self::Sssp => {
+                "MATCH (s:Node {id: $source}) \
+                 CALL gds.allShortestPaths.dijkstra.stream($graph, \
+                 {sourceNode: s, relationshipWeightProperty: 'weight', concurrency: $threads}) \
+                 YIELD targetNode, totalCost RETURN gds.util.asNode(targetNode).id AS id, totalCost AS value"
+            }
+            Self::Pagerank => {
+                "CALL gds.pageRank.stream($graph, {maxIterations: $iterations, dampingFactor: $damping, \
+                 tolerance: 0.0, concurrency: $threads}) YIELD nodeId, score \
+                 RETURN gds.util.asNode(nodeId).id AS id, score AS value"
+            }
+            Self::Cdlp => {
+                "CALL gds.labelPropagation.stream($graph, {maxIterations: $iterations, concurrency: $threads}) \
+                 YIELD nodeId, communityId RETURN gds.util.asNode(nodeId).id AS id, communityId AS value"
+            }
+            Self::Louvain => {
+                "CALL gds.louvain.stream($graph, {concurrency: $threads}) YIELD nodeId, communityId \
+                 RETURN gds.util.asNode(nodeId).id AS id, communityId AS value"
+            }
+            // ### Longest path from any source of a DAG: the layer index of each vertex.
+            Self::Layers => {
+                "CALL gds.dag.longestPath.stream($graph, {concurrency: $threads}) YIELD targetNode, totalCost \
+                 RETURN gds.util.asNode(targetNode).id AS id, toInteger(max(totalCost)) AS value"
+            }
+            Self::Lcc => {
+                "CALL gds.localClusteringCoefficient.stream($graph, {concurrency: $threads}) \
+                 YIELD nodeId, localClusteringCoefficient \
+                 RETURN gds.util.asNode(nodeId).id AS id, localClusteringCoefficient AS value"
+            }
+        }
+    }
+
+    /// The statement as the dialect writes it.
+    #[must_use]
+    pub fn text(self, dialect: Dialect) -> String {
+        let (each, create, prefix) = match dialect {
+            Dialect::Cypher => ("UNWIND $rows AS r", "CREATE", ""),
+            Dialect::Gql => ("FOR r IN $rows", "INSERT", GQL_PREFIX),
+        };
+        format!(
+            "{prefix}{}",
+            self.body().replace("{each}", each).replace("{create}", create)
+        )
+    }
+}

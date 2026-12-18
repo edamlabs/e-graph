@@ -12,7 +12,7 @@ SHELL := bash
 MAKEFLAGS += --no-print-directory
 
 ##### TARGETS #####
-.PHONY: sparql-up sparql-down sparql-test ontology help install wasm synth fmt lint test integration fetch parity repos boundaries duplicates acceptance oracle convert project bench deny law check build run clean sdk
+.PHONY: help install wasm synth fmt lint test integration fetch parity repos boundaries duplicates acceptance oracle convert project bench deny law check build run clean sdk drivers-up drivers-down drivers-test sparql-up sparql-down sparql-test ontology
 
 help:
 	@printf "$(BOLD)$(CYAN)e-graph$(RESET) $(GRAY)· cargo · clippy · cargo-deny · e-law · node · vitest · prek$(RESET)\n\n"
@@ -54,6 +54,15 @@ bench: ## time `egraph project` in release on a synthetic 10k containers / 200k 
 
 sdk: ## the Python SDK: ruff, ty, then its unit and integration tests (builds the release CLI)
 	@cd sdk/python && uv run ruff check src tests && uv run ty check src tests && uv run pytest tests/unit tests/integration $(ARGS)
+
+drivers-up: ## Neo4j (+GDS) and Memgraph (+MAGE) as containers on 45790-45792, started by id (needs docker; downloads the GDS jar once)
+	@bash tools/drivers/up.sh
+
+drivers-down: ## stop and remove the containers `drivers-up` started, by the ids it kept
+	@bash tools/drivers/down.sh
+
+drivers-test: ## the Cypher drivers against the live servers (make drivers-up first); one thread, the servers hold one graph
+	@cargo test -q --locked -p egraph-cypher --test engines -- --ignored --test-threads=1 $(ARGS)
 
 sparql-up: ## pull the QLever and Jena Fuseki images the SPARQL driver starts (the driver itself starts and removes its containers)
 	@docker pull adfreiburg/qlever

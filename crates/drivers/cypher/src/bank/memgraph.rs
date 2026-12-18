@@ -1,0 +1,75 @@
+//! Memgraph statements: schema, load, read back and MAGE calls.
+
+/// One Memgraph statement, by what it does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MemgraphStatement {
+    Version,
+    DropIndex,
+    CreateIndex,
+    Clear,
+    LoadNodes,
+    LoadEdges,
+    ReadNodes,
+    ReadEdges,
+    Wcc,
+    Scc,
+    Bfs,
+    Sssp,
+    Pagerank,
+    Louvain,
+    Lcc,
+}
+
+impl MemgraphStatement {
+    /// The statement text.
+    #[must_use]
+    pub const fn text(self) -> &'static str {
+        match self {
+            Self::Version => "SHOW VERSION",
+            Self::DropIndex => "DROP INDEX ON :Node(id)",
+            Self::CreateIndex => "CREATE INDEX ON :Node(id)",
+            Self::Clear => "MATCH (n) DETACH DELETE n",
+            Self::LoadNodes => {
+                "UNWIND $rows AS r CREATE (:Node {id: r.id, label: r.label, name: r.name, parent: r.parent, \
+                 metrics: r.metrics, props: r.props, source: r.source, traits: r.traits})"
+            }
+            Self::LoadEdges => {
+                "UNWIND $rows AS r MATCH (a:Node {id: r.from}), (b:Node {id: r.to}) \
+                 CREATE (a)-[:EDGE {label: r.label, weight: r.weight, props: r.props}]->(b)"
+            }
+            Self::ReadNodes => {
+                "MATCH (n:Node) RETURN n.id AS id, n.label AS label, n.name AS name, n.parent AS parent, \
+                 n.metrics AS metrics, n.props AS props, n.source AS source, n.traits AS traits"
+            }
+            Self::ReadEdges => {
+                "MATCH (a:Node)-[e:EDGE]->(b:Node) \
+                 RETURN a.id AS from, b.id AS to, e.label AS label, e.weight AS weight, e.props AS props"
+            }
+            Self::Wcc => {
+                "CALL weakly_connected_components.get() YIELD node, component_id \
+                 RETURN node.id AS id, component_id AS value"
+            }
+            // ### MAGE has no native SCC: the NetworkX-backed module returns the components as lists of nodes.
+            Self::Scc => {
+                "CALL nxalg.strongly_connected_components() YIELD components \
+                 UNWIND range(0, size(components) - 1) AS component \
+                 UNWIND components[component] AS member RETURN member.id AS id, component AS value"
+            }
+            // ### The BFS expansion excludes its source: the driver adds it at depth 0.
+            Self::Bfs => "MATCH p = (s:Node {id: $source})-[*BFS]->(t:Node) RETURN t.id AS id, size(p) AS value",
+            Self::Sssp => {
+                "MATCH (s:Node {id: $source})-[r:EDGE *WSHORTEST (r, n | r.weight) total]->(t:Node) \
+                 RETURN t.id AS id, total AS value"
+            }
+            Self::Pagerank => {
+                "CALL pagerank.get($iterations, $damping, 0.0, $threads) YIELD node, rank \
+                 RETURN node.id AS id, rank AS value"
+            }
+            Self::Louvain => {
+                "CALL community_detection.get('weight', false, 100000, 0.000001, 0.01, $threads) \
+                 YIELD node, community_id RETURN node.id AS id, community_id AS value"
+            }
+            Self::Lcc => "CALL nxalg.clustering() YIELD node, clustering RETURN node.id AS id, clustering AS value",
+        }
+    }
+}
