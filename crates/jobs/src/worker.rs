@@ -33,7 +33,7 @@ impl Worker {
     /// # Errors
     /// The worker cannot be started.
     pub fn spawn(exe: &Path, dir: &Path, store: &Store, id: &JobId) -> Result<u32, Error> {
-        let child = Command::new(exe)
+        let mut child = Command::new(exe)
             .args(["jobs", "work", id.as_str(), "--dir"])
             .arg(dir)
             .stdin(Stdio::null())
@@ -42,8 +42,11 @@ impl Worker {
             .process_group(0)
             .spawn()
             .map_err(|e| Error::Launch(format!("{}: {e}", exe.display())))?;
-        store.note(id, child.id())?;
-        Ok(child.id())
+        let pid = child.id();
+        store.note(id, pid)?;
+        // ### A door outlives its workers: waiting for each is what keeps an ended one from staying a zombie.
+        std::thread::spawn(move || child.wait());
+        Ok(pid)
     }
 
     fn run_end(store: &Store, status: Status, state: State, message: Option<String>) -> Result<State, Error> {

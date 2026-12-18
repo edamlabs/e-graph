@@ -137,10 +137,10 @@ impl Door {
             }));
         }
         self.work.admit(load.nodes)?;
-        resolver
+        let content = resolver
             .resolve(&self.lookup, &[&fetch.node], depth)
-            .map(|content| axum::Json(json!({ "node": fetch.node, "content": content })).into_response())
-            .map_err(Refusal::Core)
+            .map_err(Refusal::Core)?;
+        work::document(&json!({ "node": fetch.node, "content": content }))
     }
 }
 
