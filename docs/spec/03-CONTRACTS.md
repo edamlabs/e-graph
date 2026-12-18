@@ -8,6 +8,7 @@ Three JSON documents join the pieces. Their schemas are in `schemas/` and there 
 | View | `schemas/view.schema.json` | Core input |
 | Projection | `schemas/projection.schema.json` | Core output, renderer input |
 | Annotation | `schemas/annotation.schema.json` | One annotator's contribution, merged into a graph |
+| Relabel | `schemas/relabel.schema.json` | A map of old labels to new ones, applied to a graph |
 
 Each carries a `schema` field with name and version (`graph/0.1`, `view/0.1`, `projection/0.1`, `annotation/0.1`). An incompatible change bumps the number.
 
@@ -92,6 +93,23 @@ What one annotator, in or out of process, hands back; `egraph annotate` and `egr
 - The document has one namespace, so it cannot write under another: `graph` and `nodes` are `{ <key>: <value> }`.
 - `digest` (optional) is the hex SHA-256 of the graph it read: the canonical JSON of the graph (object keys sorted, no whitespace) without `namespaces`, `annotations` and `annotationErrors`. Merging refuses a graph whose digest differs (`digest-mismatch`), so a stale annotation is detectable. Because annotations are stripped, the digest does not change as documents are merged.
 - Merging refuses a namespace the graph or another document already holds (`duplicate-namespace`): one writer per namespace.
+
+#### Relabel document (`relabel/0.1`)
+
+What a domain's parse is renamed by before any driver, the SDK export or the viewer reads it: `egraph relabel` and `egraph_core::relabel` apply it to a graph. Drivers never rename; the labels that land in a database are the ones decided here. Schema: `schemas/relabel.schema.json`.
+
+```json
+{
+  "schema": "relabel/0.1",
+  "nodes": { "Class": "Type", "Struct": "Type" },
+  "edges": { "calls": "CALLS" }
+}
+```
+
+- `nodes` and `edges` each map an old label to its new one; both are optional, and an empty document is the identity. A label the map does not name is kept. Two old labels may name one new: merging kinds is legitimate.
+- A target must be non-empty (`empty-label`); a document of another schema is refused (`unsupported-schema`).
+- A key no label of the graph carries is not an error: the core returns it beside the graph (`Relabeled.unused`, sorted, nodes and edges apart) and the CLI prints `unused node label: <key>` or `unused edge label: <key>` on stderr, exit 0.
+- Only `label` changes. Node ids, edge endpoints, weights, metrics, props, traits, signals and annotations are untouched, so the result is still a `graph/0.1`; it validates against a view whose roles name the new labels (a view that still names the old ones fails with `unknown-role`). Renaming is not conditional, pattern-based or derived from traits.
 
 ## 2. View (`view.json`)
 

@@ -18,6 +18,7 @@ use egraph_content::resolver::Resolver;
 use egraph_core::lookup::Lookup;
 use egraph_core::model::annotation::Document;
 use egraph_core::model::graph::Graph;
+use egraph_core::model::relabel::Relabel;
 use egraph_core::model::view::{Cut, Preload, View};
 use egraph_engine::config::Config;
 use serde::de::DeserializeOwned;
@@ -60,6 +61,14 @@ enum Command {
         /// An `annotation/0.1` document; repeat for several.
         #[arg(long = "doc", required = true)]
         docs: Vec<PathBuf>,
+        #[arg(long)]
+        out: PathBuf,
+    },
+    /// Rename the labels of a graph by a `relabel/0.1` document and write the renamed graph; unused keys go to stderr.
+    Relabel {
+        graph: PathBuf,
+        #[arg(long)]
+        rules: PathBuf,
         #[arg(long)]
         out: PathBuf,
     },
@@ -308,6 +317,20 @@ fn run(command: Command) -> Result<(), Failure> {
                 .map(|path| read::<Document>(path, &mut clock, false))
                 .collect::<Result<Vec<_>, _>>()?;
             write(&egraph_core::merge(graph, &docs).map_err(core)?, &out)
+        }
+        Command::Relabel { graph, rules, out } => {
+            let graph = read::<Graph>(&graph, &mut clock, false)?;
+            let rules = read::<Relabel>(&rules, &mut clock, false)?;
+            let done = egraph_core::relabel(graph, &rules).map_err(core)?;
+            done.unused
+                .nodes
+                .iter()
+                .for_each(|label| eprintln!("unused node label: {label}"));
+            done.unused
+                .edges
+                .iter()
+                .for_each(|label| eprintln!("unused edge label: {label}"));
+            write(&done.graph, &out)
         }
         Command::Scan {
             root,

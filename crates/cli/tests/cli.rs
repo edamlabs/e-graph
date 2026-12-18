@@ -208,6 +208,49 @@ fn annotate_refuses_a_graph_that_is_not_the_one_the_document_read() {
     assert!(stderr(&out).starts_with("digest-mismatch: "), "{}", stderr(&out));
 }
 
+fn relabel(rules: &str, out: &Path) -> Output {
+    let doc = out.with_extension("rules.json");
+    fs::write(&doc, rules).unwrap();
+    egraph([
+        OsStr::new("relabel"),
+        contracts("graph.json").as_os_str(),
+        OsStr::new("--rules"),
+        doc.as_os_str(),
+        OsStr::new("--out"),
+        out.as_os_str(),
+    ])
+}
+
+#[test]
+fn relabel_writes_the_renamed_graph_and_reports_the_unused_keys() {
+    let written = scratch("relabeled.json");
+    let out = relabel(
+        r#"{"schema":"relabel/0.1","nodes":{"Function":"Method","Trait":"T"},"edges":{"imports":"DEPENDS"}}"#,
+        &written,
+    );
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert_eq!(stderr(&out), "unused node label: Trait\n");
+    let graph: serde_json::Value = serde_json::from_str(&fs::read_to_string(&written).unwrap()).unwrap();
+    let labels = |key: &str| -> std::collections::BTreeSet<String> {
+        graph[key]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|item| item["label"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    assert_eq!(labels("nodes"), ["File", "Method", "Module"].map(String::from).into());
+    assert_eq!(labels("edges"), ["DEPENDS"].map(String::from).into());
+}
+
+#[test]
+fn relabel_refuses_a_label_renamed_to_nothing() {
+    let written = scratch("never-relabeled.json");
+    let out = relabel(r#"{"schema":"relabel/0.1","nodes":{"File":""}}"#, &written);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(stderr(&out).starts_with("empty-label: "), "{}", stderr(&out));
+}
+
 #[test]
 fn the_annotated_graph_validates_and_projects_to_the_committed_projection() {
     let graph = contracts("annotated/graph.json");
