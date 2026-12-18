@@ -1,0 +1,243 @@
+//! Every literal that means something: the `egraph:` vocabulary, each SPARQL statement, the container images.
+
+/// The namespace of the vocabulary, bound to `eg:` in every statement.
+pub const NS: &str = "https://github.com/edamlabs/e-graph/ns/";
+
+/// Vocabulary terms. The graph is one `eg:Graph`; nodes and edges are resources; a plain `eg:link` triple repeats every
+/// edge from its source node to its target so that property paths can walk it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Term {
+    Graph,
+    Node,
+    Edge,
+    Schema,
+    Domain,
+    Title,
+    Id,
+    Seq,
+    Label,
+    Name,
+    Parent,
+    Metrics,
+    Props,
+    Source,
+    Index,
+    From,
+    To,
+    Weight,
+    Link,
+}
+
+impl Term {
+    /// The local name inside the namespace.
+    #[must_use]
+    pub const fn local(self) -> &'static str {
+        match self {
+            Self::Graph => "Graph",
+            Self::Node => "Node",
+            Self::Edge => "Edge",
+            Self::Schema => "schema",
+            Self::Domain => "domain",
+            Self::Title => "title",
+            Self::Id => "id",
+            Self::Seq => "seq",
+            Self::Label => "label",
+            Self::Name => "name",
+            Self::Parent => "parent",
+            Self::Metrics => "metrics",
+            Self::Props => "props",
+            Self::Source => "source",
+            Self::Index => "index",
+            Self::From => "from",
+            Self::To => "to",
+            Self::Weight => "weight",
+            Self::Link => "link",
+        }
+    }
+
+    /// The absolute IRI.
+    #[must_use]
+    pub fn iri(self) -> String {
+        format!("{NS}{}", self.local())
+    }
+}
+
+/// The named graph the Graph Store protocol writes into.
+pub const DATA_GRAPH: &str = "https://github.com/edamlabs/e-graph/ns/data";
+
+/// The IRI of the one `eg:Graph` resource.
+#[must_use]
+pub fn graph_iri() -> String {
+    format!("{NS}graph")
+}
+
+/// The IRI of the node `id`, percent-encoded outside the unreserved characters.
+#[must_use]
+pub fn node_iri(id: &str) -> String {
+    let encoded: String = id
+        .bytes()
+        .map(|b| match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => char::from(b).to_string(),
+            _ => format!("%{b:02X}"),
+        })
+        .collect();
+    format!("{NS}node/{encoded}")
+}
+
+/// The IRI of the edge at position `index`.
+#[must_use]
+pub fn edge_iri(index: usize) -> String {
+    format!("{NS}edge/{index}")
+}
+
+/// The placeholder a statement holds where the caller's values go.
+pub const SLOT: &str = "{slot}";
+
+/// Every SPARQL statement the driver runs. A statement is a member of this bank, never an inline string.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Statement {
+    /// Graph-level values: schema, domain, title.
+    Meta,
+    /// Nodes in their original order, parent resolved to its id.
+    Nodes,
+    /// Edges in their original order, ends resolved to ids.
+    Edges,
+    /// The ids one step out of the node IRIs listed in `{slot}`, following the edge direction.
+    Step,
+    /// The ids one step out of the node IRIs listed in `{slot}`, ignoring the edge direction.
+    StepUndirected,
+    /// The ids reachable from the node IRI in `{slot}` by any number of edges, itself included: a property path.
+    Reach,
+    /// How many triples the store holds.
+    Count,
+}
+
+impl Statement {
+    /// The statement text, `eg:` bound by the preamble `render` adds.
+    #[must_use]
+    pub const fn text(self) -> &'static str {
+        match self {
+            Self::Meta => {
+                "SELECT ?schema ?domain ?title WHERE { ?g a eg:Graph ; eg:schema ?schema . \
+                 OPTIONAL { ?g eg:domain ?domain } OPTIONAL { ?g eg:title ?title } }"
+            }
+            Self::Nodes => {
+                "SELECT ?id ?label ?name ?parent ?metrics ?props ?source WHERE { \
+                 ?n a eg:Node ; eg:seq ?seq ; eg:id ?id ; eg:label ?label ; eg:name ?name . \
+                 OPTIONAL { ?n eg:parent ?p . ?p eg:id ?parent } \
+                 OPTIONAL { ?n eg:metrics ?metrics } OPTIONAL { ?n eg:props ?props } \
+                 OPTIONAL { ?n eg:source ?source } } ORDER BY ?seq"
+            }
+            Self::Edges => {
+                "SELECT ?from ?to ?label ?weight ?props WHERE { \
+                 ?e a eg:Edge ; eg:index ?index ; eg:from ?f ; eg:to ?t ; eg:label ?label ; eg:weight ?weight . \
+                 ?f eg:id ?from . ?t eg:id ?to . OPTIONAL { ?e eg:props ?props } } ORDER BY ?index"
+            }
+            Self::Step => "SELECT DISTINCT ?id WHERE { VALUES ?s { {slot} } ?s eg:link ?o . ?o eg:id ?id }",
+            Self::StepUndirected => {
+                "SELECT DISTINCT ?id WHERE { VALUES ?s { {slot} } \
+                 { ?s eg:link ?o } UNION { ?o eg:link ?s } ?o eg:id ?id }"
+            }
+            Self::Reach => "SELECT DISTINCT ?id WHERE { {slot} eg:link* ?o . ?o eg:id ?id }",
+            Self::Count => "SELECT (COUNT(*) AS ?count) WHERE { ?s ?p ?o }",
+        }
+    }
+
+    /// The statement ready to send: the prefix, then the text with `slot` in place.
+    #[must_use]
+    pub fn render(self, slot: &str) -> String {
+        format!("PREFIX eg: <{NS}>\n{}", self.text().replace(SLOT, slot))
+    }
+}
+
+/// The three stores the family is tried against.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum Engine {
+    Oxigraph,
+    Qlever,
+    Fuseki,
+}
+
+impl Engine {
+    /// The name on the command line and in `result.json`.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Oxigraph => "oxigraph",
+            Self::Qlever => "qlever",
+            Self::Fuseki => "fuseki",
+        }
+    }
+}
+
+/// The OWL words the converter reads; `rdf` and `rdfs` come from the library.
+pub const OWL_CLASS: &str = "http://www.w3.org/2002/07/owl#Class";
+/// The file extension of an OWL document: RDF/XML by convention.
+pub const OWL_EXTENSION: &str = "owl";
+/// `owl:deprecated`.
+pub const OWL_DEPRECATED: &str = "http://www.w3.org/2002/07/owl#deprecated";
+/// `owl:onProperty`.
+pub const OWL_ON_PROPERTY: &str = "http://www.w3.org/2002/07/owl#onProperty";
+/// `owl:someValuesFrom`.
+pub const OWL_SOME_VALUES_FROM: &str = "http://www.w3.org/2002/07/owl#someValuesFrom";
+/// The label of every class node an ontology yields.
+pub const CLASS_LABEL: &str = "Class";
+/// The label of the edge a second superclass becomes.
+pub const SUBCLASS_LABEL: &str = "subclass";
+/// The embedded engine's version, pinned in the workspace manifest.
+pub const OXIGRAPH_VERSION: &str = "0.5.14";
+/// The algorithms of the bench contract; SPARQL has a form for the first only.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum Algorithm {
+    Bfs,
+    Scc,
+    Wcc,
+    Pagerank,
+    Cdlp,
+    Louvain,
+    Layers,
+    Sssp,
+    Lcc,
+}
+
+impl Algorithm {
+    /// The name on the command line and in `result.json`.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Bfs => "bfs",
+            Self::Scc => "scc",
+            Self::Wcc => "wcc",
+            Self::Pagerank => "pagerank",
+            Self::Cdlp => "cdlp",
+            Self::Louvain => "louvain",
+            Self::Layers => "layers",
+            Self::Sssp => "sssp",
+            Self::Lcc => "lcc",
+        }
+    }
+}
+
+/// The container image of `QLever` (index builder and server share it).
+pub const QLEVER_IMAGE: &str = "adfreiburg/qlever";
+/// The container image of Apache Jena Fuseki.
+pub const FUSEKI_IMAGE: &str = "secoresearch/fuseki";
+/// The host port `QLever` answers on; 45xxx is this project's range.
+pub const QLEVER_PORT: u16 = 45701;
+/// The host port Fuseki answers on.
+pub const FUSEKI_PORT: u16 = 45702;
+/// Container names: the only ones this driver ever touches.
+pub const QLEVER_CONTAINER: &str = "egraph-bench-qlever";
+/// Container name of Fuseki.
+pub const FUSEKI_CONTAINER: &str = "egraph-bench-fuseki";
+
+/// Graphalytics value of a vertex the search never reaches.
+pub const UNREACHED: i64 = i64::MAX;
+/// The label every vertex of a Graphalytics dataset carries in the graph.
+pub const VERTEX_LABEL: &str = "Vertex";
+/// The label every edge of a Graphalytics dataset carries in the graph.
+pub const EDGE_LABEL: &str = "edge";
+/// The schema tag of an arm's result.
+pub const BENCH_SCHEMA: &str = "bench/1";
+/// The name of the arm in `result.json`.
+pub const ARM: &str = "egraph-sparql";

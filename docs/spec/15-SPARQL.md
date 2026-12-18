@@ -1,0 +1,91 @@
+# The SPARQL driver
+
+`crates/drivers/sparql` (`egraph-sparql`, depends on `egraph-core` only) carries a `graph/0.1` document to a triple
+store as RDF, reads it back unchanged, asks the store a question SPARQL can answer, and turns an RDF ontology into a
+graph. It is the SPARQL family of the query plan (`TODO_query`, step 6). Layer: a driver — it talks to something outside
+the process (two of the three engines run in containers).
+
+## Engines
+
+| Engine | How it runs | Bulk path | Version tried |
+| --- | --- | --- | --- |
+| Oxigraph | embedded, in memory (`default-features = false`: no RocksDB) | `BulkLoader` + `commit()` | 0.5.14 |
+| QLever | Docker `adfreiburg/qlever`, `qlever-index` then `qlever-server` | N-Triples file, index build, server start | image of 2026-12-18 (`865503d`) |
+| Apache Jena Fuseki | Docker `secoresearch/fuseki` (TDB2 + text index) | Graph Store `PUT` of N-Triples into a named graph | jena-fuseki 6.3.0 |
+
+Containers are named `egraph-bench-qlever` / `egraph-bench-fuseki`, on host ports 45701 / 45702 bound to 127.0.0.1.
+The driver starts them and removes them by id when its handle drops; the id is recorded in
+`<work>/records/<name>.cid`, which `make sparql-down` reads to remove what a crashed run left. Nothing else is touched.
+
+## The RDF form
+
+Namespace `eg:` = `https://github.com/edamlabs/e-graph/ns/`.
+
+| Triples | Meaning |
+| --- | --- |
+| `eg:graph a eg:Graph ; eg:schema, eg:domain, eg:title` | the document |
+| `eg:node/<id> a eg:Node ; eg:id, eg:seq, eg:label, eg:name` | a node; `<id>` percent-encoded; `eg:seq` keeps the order |
+| `... eg:parent eg:node/<p>` | containment |
+| `... eg:metrics, eg:props, eg:source` | JSON text, present when the node has them |
+| `eg:edge/<i> a eg:Edge ; eg:index, eg:from, eg:to, eg:label, eg:weight [; eg:props]` | an edge, one resource each |
+| `eg:node/<from> eg:link eg:node/<to>` | the same edge as a plain triple, so property paths can walk it |
+
+Edge weight and label ride on a resource, not on RDF-star: QLever does not read RDF-star, and a plain resource is what
+all three engines accept. The `eg:link` triple repeats each edge (labels are not on it); reading back ignores it.
+Signals, intrinsics, namespaces, annotations and node traits have no term: `encode` refuses them
+(`Error::Unsupported`) instead of dropping them. Round trip is exact: nodes, edges, order, weights, JSON fields.
+
+Every statement is a member of `bank::Statement`; the only text built at run time is the list of node IRIs a statement
+takes in its `{slot}`.
+
+## BFS
+
+SPARQL 1.1 has no graph algorithms, and a property path (`eg:link+`, `eg:link*`) returns the set a path reaches, never
+the length of the shortest one. So `bfs` is level-synchronous and client-driven: one `SELECT` per level over the
+frontier (`Statement::Step`, or `StepUndirected` when `graph.<name>.directed = false`); the engine is the neighbour
+oracle. `Statement::Reach` is the property-path form (`<source> eg:link* ?o`); the tests check that it names exactly the
+vertices BFS gives a depth. Every other algorithm of `bench/1` has no SPARQL form: the arm writes `unsupported`.
+
+## The arm
+
+```
+egraph-sparql-arm --engine oxigraph|qlever|fuseki --dataset <dir> --algorithm <name> --out <dir> [--threads N] [--work <dir>]
+```
+
+Writes `result.json` (`bench/1`) and `output.tsv` (`vertex<TAB>depth`, sorted by numeric vertex id; a vertex the search
+never reaches is `9223372036854775807`, Graphalytics' value). `project_ms` is graph to RDF triples; `load_ms` is the
+engine's bulk path (QLever: file write, index build and server start); `algorithm_ms` is the level loop. `rss_kb` is the
+engine's: this process' peak for Oxigraph (which includes the arm's own copy of the graph), the container's `docker
+stats` for the other two (JVM heap for Fuseki; QLever maps its index, so its figure undercounts). Container start-up is
+outside every timer.
+
+## The ontology converter
+
+`egraph-ontology --input <file.owl|ttl|rdf|nt> --out <dir>` writes `graph.json` and `view.json` (`Class` is a
+container, strategy `containment`). It is a quick-test converter inside the driver crate, not a domain: it has no
+facts/model/rules and no adapter registry. A real ontology domain would be a `crates/domains/<name>` with the
+standard layout; the converter's `ontology` module is what it would start from.
+
+- A class is an `owl:Class` IRI or the target of a `rdfs:subClassOf`; id = IRI, name = `rdfs:label` or last segment.
+- `owl:deprecated true` classes are skipped.
+- `rdfs:subClassOf` is containment. With several named superclasses the **first in the file** is `parent`, the others
+  are `subclass` edges from the class to that superclass.
+- `C subClassOf [onProperty P ; someValuesFrom D]` is an edge `C -> D` labelled by P's `rdfs:label`.
+- Other class expressions (intersections, unions, anonymous fillers) are counted and dropped.
+
+Gene Ontology (`go-basic.owl`, 118 MB RDF/XML, release 2026-07-26): 1 283 913 triples -> 38 092 nodes, 33 407 edges
+(19 367 `subclass`, 14 040 restrictions such as `part of`, `regulates`) in 1.7 s; 13 894 obsolete classes skipped,
+14 673 classes with several parents; `egraph validate` 0.12 s; `egraph project` core 2.1 s (read 5 ms, parse 29 ms,
+write 56 ms), 12 ranks, depth 13. The data is downloaded to `.ergon/scratch/query/`, never committed
+(`https://purl.obolibrary.org/obo/go/go-basic.owl`; the brief's `.../obo/go-basic.owl` answers 404).
+
+## Make targets
+
+| Target | Does |
+| --- | --- |
+| `make sparql-up` | pull the two images |
+| `make sparql-down` | remove, by recorded id, any container this driver left |
+| `make sparql-test` | the `#[ignore]` server tests (Fuseki, QLever), one at a time, then `sparql-down` |
+| `make ontology IN=f OUT=d` | convert an ontology |
+
+Oxigraph and the ontology tests run with `cargo test -p egraph-sparql`.

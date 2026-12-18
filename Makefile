@@ -12,7 +12,7 @@ SHELL := bash
 MAKEFLAGS += --no-print-directory
 
 ##### TARGETS #####
-.PHONY: help install wasm synth fmt lint test integration fetch parity repos boundaries duplicates acceptance oracle convert project bench deny law check build run clean sdk
+.PHONY: sparql-up sparql-down sparql-test ontology help install wasm synth fmt lint test integration fetch parity repos boundaries duplicates acceptance oracle convert project bench deny law check build run clean sdk
 
 help:
 	@printf "$(BOLD)$(CYAN)e-graph$(RESET) $(GRAY)· cargo · clippy · cargo-deny · e-law · node · vitest · prek$(RESET)\n\n"
@@ -54,6 +54,19 @@ bench: ## time `egraph project` in release on a synthetic 10k containers / 200k 
 
 sdk: ## the Python SDK: ruff, ty, then its unit and integration tests (builds the release CLI)
 	@cd sdk/python && uv run ruff check src tests && uv run ty check src tests && uv run pytest tests/unit tests/integration $(ARGS)
+
+sparql-up: ## pull the QLever and Jena Fuseki images the SPARQL driver starts (the driver itself starts and removes its containers)
+	@docker pull adfreiburg/qlever
+	@docker pull secoresearch/fuseki
+
+sparql-down: ## remove, by the container id recorded at start, every container the SPARQL driver left behind
+	@for f in target/sparql/records/*.cid target/tmp/sparql/records/*.cid; do [ -f "$$f" ] || continue; docker rm -f "$$(cat $$f)" >/dev/null 2>&1 || true; done
+
+sparql-test: ## the SPARQL driver against Fuseki and QLever in Docker (ignored by default; one at a time, then cleaned up)
+	@cargo test -q --locked -p egraph-sparql --test engines -- --ignored --test-threads=1 $(ARGS); status=$$?; $(MAKE) sparql-down; exit $$status
+
+ontology: ## an ontology (owl, rdf, ttl, nt) as graph.json and view.json: make ontology IN=file OUT=dir
+	@cargo run -q --release --locked -p egraph-sparql --bin egraph-ontology -- --input $(IN) --out $(OUT)
 
 deny: ## advisories, licenses, bans, sources
 	@cargo deny check

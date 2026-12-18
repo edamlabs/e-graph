@@ -1,0 +1,29 @@
+[package]
+name = "egraph-sparql"
+description = "egraph SPARQL driver: a graph as RDF in Oxigraph, QLever and Jena Fuseki, and an ontology as a graph"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "egraph-sparql-arm"
+path = "src/bin/arm.rs"
+
+[[bin]]
+name = "egraph-ontology"
+path = "src/bin/ontology.rs"
+
+[dependencies]
+clap.workspace = true
+egraph-core.workspace = true
+oxigraph.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+ureq.workspace = true
+
+[lints]
+workspace = true

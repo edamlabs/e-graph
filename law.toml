@@ -19,6 +19,10 @@ depends = ["egraph-core"]
 crates = "crates/jobs"
 depends = ["egraph-core", "egraph-engine"]
 
+[layout.drivers]
+crates = "crates/drivers/*"
+depends = ["egraph-core"]
+
 [layout.sdk]
 crates = "crates/sdk"
 depends = ["egraph-core", "egraph-engine"]

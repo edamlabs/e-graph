@@ -24,6 +24,9 @@ deny = [
     { crate = "oxc_parser", wrappers = ["egraph-code", "cpd-tokenizer"] },
     { crate = "tree-sitter-java", wrappers = ["egraph-code"] },
     { crate = "cpd-tokenizer", wrappers = ["egraph-code"] },
+    # The triple stores' client and RDF parsers are reachable only through their driver.
+    { crate = "oxigraph", wrappers = ["egraph-sparql"] },
+    { crate = "ureq", wrappers = ["egraph-sparql"] },
 ]
 
 ##### SOURCES #####

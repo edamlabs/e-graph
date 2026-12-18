@@ -1,0 +1,118 @@
+//! `QLever` in containers: the data goes through its index builder, then a server answers over the index.
+//!
+//! `QLever` has no bulk path other than building an index from a file, so `load` is: write N-Triples, build the index
+//! (`qlever-index`), start `qlever-server` over it. All three count as load time.
+
+use std::fs;
+use std::os::unix::fs::MetadataExt;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use oxigraph::model::Triple;
+
+use crate::bank::{QLEVER_CONTAINER, QLEVER_IMAGE, QLEVER_PORT};
+use crate::engine::docker::{Container, docker};
+use crate::engine::http::{Endpoint, ntriples};
+use crate::error::{Error, Result};
+use crate::store::{Row, Triplestore};
+
+const READY: Duration = Duration::from_secs(120);
+const INDEX: &str = "/qlever/qlever-index";
+const SERVER: &str = "/qlever/qlever-server";
+const INTERNAL_PORT: u16 = 7001;
+
+/// A `QLever` index and server of this driver's own, removed when dropped.
+pub struct QleverStore {
+    work: PathBuf,
+    records: PathBuf,
+    server: Option<(Container, Endpoint, String)>,
+}
+
+impl QleverStore {
+    /// A store that will keep its files under `work` and record its container in `records`.
+    ///
+    /// # Errors
+    /// `work` could not be created.
+    pub fn open(work: &Path, records: &Path) -> Result<Self> {
+        fs::create_dir_all(work)?;
+        Ok(Self {
+            work: work.canonicalize()?,
+            records: records.to_path_buf(),
+            server: None,
+        })
+    }
+
+    fn run_options(&self) -> Result<Vec<String>> {
+        let owner = fs::metadata(&self.work)?;
+        Ok(vec![
+            "-u".to_owned(),
+            format!("{}:{}", owner.uid(), owner.gid()),
+            "-v".to_owned(),
+            format!("{}:/data", self.work.display()),
+            "-w".to_owned(),
+            "/data".to_owned(),
+        ])
+    }
+}
+
+impl Triplestore for QleverStore {
+    fn version(&self) -> String {
+        self.server
+            .as_ref()
+            .map_or_else(|| "qlever".to_owned(), |(_, _, version)| version.clone())
+    }
+
+    fn load(&mut self, triples: Vec<Triple>) -> Result<()> {
+        self.server = None;
+        fs::write(self.work.join("graph.nt"), ntriples(&triples)?)?;
+        let options = self.run_options()?;
+        let mut build = vec!["run".to_owned(), "--rm".to_owned()];
+        build.extend(options.iter().cloned());
+        build.extend(["--entrypoint".to_owned(), INDEX.to_owned(), QLEVER_IMAGE.to_owned()]);
+        build.extend(["-i", "/data/index", "-f", "/data/graph.nt", "-F", "nt"].map(str::to_owned));
+        docker(&build)?;
+        let mut serve = options;
+        serve.extend(["--entrypoint".to_owned(), SERVER.to_owned()]);
+        serve.extend(["-p".to_owned(), format!("127.0.0.1:{QLEVER_PORT}:{INTERNAL_PORT}")]);
+        let command = [
+            "-i",
+            "/data/index",
+            "-p",
+            "7001",
+            "-j",
+            "4",
+            "-m",
+            "8G",
+            "-c",
+            "2G",
+            "-e",
+            "1G",
+        ]
+        .map(str::to_owned);
+        let container = Container::start(QLEVER_CONTAINER, &self.records, &serve, QLEVER_IMAGE, &command)?;
+        let endpoint = Endpoint::new(format!("http://127.0.0.1:{QLEVER_PORT}/"));
+        endpoint
+            .wait(READY)
+            .map_err(|e| Error::Http(format!("{e}; {}", container.logs())))?;
+        let version = container.exec(&[SERVER, "--version"]).map_or_else(
+            |_| String::new(),
+            |v| format!("qlever {}", v.split_whitespace().last().unwrap_or_default()),
+        );
+        self.server = Some((container, endpoint, version));
+        Ok(())
+    }
+
+    fn select(&self, statement: &str) -> Result<Vec<Row>> {
+        self.server
+            .as_ref()
+            .ok_or_else(|| Error::Sparql("QLever has no index yet: load first".into()))?
+            .1
+            .select(statement)
+    }
+
+    fn rss_kb(&self) -> u64 {
+        self.server
+            .as_ref()
+            .map_or(0, |(container, _, _)| container.memory_kb())
+    }
+}
