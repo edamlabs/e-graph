@@ -77,7 +77,7 @@ A graph may carry what annotators say about it. The fields are additive and omit
 
 #### Annotation document (`annotation/0.1`)
 
-What one annotator, in or out of process, hands back; `egraph annotate` and `egraph_core::merge` place it in a graph.
+What one annotator, in or out of process, hands back; `egraph annotate` and `kernel::merge` place it in a graph.
 
 ```json
 {
@@ -96,7 +96,7 @@ What one annotator, in or out of process, hands back; `egraph annotate` and `egr
 
 #### Relabel document (`relabel/0.1`)
 
-What a domain's parse is renamed by before any driver, the SDK export or the viewer reads it: `egraph relabel` and `egraph_core::relabel` apply it to a graph. Drivers never rename; the labels that land in a database are the ones decided here. Schema: `schemas/relabel.schema.json`.
+What a domain's parse is renamed by before any driver, the SDK export or the viewer reads it: `egraph relabel` and `kernel::relabel` apply it to a graph. Drivers never rename; the labels that land in a database are the ones decided here. Schema: `schemas/relabel.schema.json`.
 
 ```json
 {

@@ -6,10 +6,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use egraph_core::model::graph::{Edge, Graph, Node, SCHEMA};
-use egraph_naming::{Mode, Names};
+use kernel::model::graph::{Edge, Graph, Node, SCHEMA};
 use oxigraph::model::vocab::rdf;
 use oxigraph::model::{GraphName, Literal, NamedNode, Triple};
+use port::{Mode, Names};
 use serde_json::Value;
 
 use crate::bank::{self, Statement, Term};

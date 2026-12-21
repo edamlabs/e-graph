@@ -5,8 +5,8 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
 
-use egraph_core::model::annotation::{Annotations, Values};
-use egraph_core::model::graph::{Edge, Graph, Node, SCHEMA};
+use kernel::model::annotation::{Annotations, Values};
+use kernel::model::graph::{Edge, Graph, Node, SCHEMA};
 
 use crate::error::{Error, Result};
 use crate::model::{Algorithm, Params};

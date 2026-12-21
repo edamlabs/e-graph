@@ -12,7 +12,7 @@ mod parse;
 mod scope;
 mod targets;
 
-use egraph_engine::Source;
+use engine::Source;
 
 use crate::adapters::rust::parse::Walk;
 use crate::adapters::rust::scope::Project;

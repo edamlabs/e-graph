@@ -4,8 +4,8 @@ use std::collections::BTreeSet;
 
 use neo4rs::{BoltList, BoltMap, BoltString, BoltType, ConfigBuilder, Graph, Row, query};
 
-use egraph_core::model::graph::{Edge, Node};
-use egraph_naming::Scope;
+use kernel::model::graph::{Edge, Node};
+use port::Scope;
 
 use crate::bank::row::{COUNT, ID, VALUE, edge, node, param};
 use crate::bank::typed::{Slot, TypedStatement, bind};

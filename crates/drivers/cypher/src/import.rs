@@ -1,4 +1,4 @@
-//! `egraph-cypher-import`: the ingest race of the Cypher family, one engine over one load path, a number of runs.
+//! `cypher-import`: the ingest race of the Cypher family, one engine over one load path, a number of runs.
 
 use std::fs::{self, File};
 use std::io::{BufReader, Write};
@@ -6,12 +6,12 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::Parser;
-use egraph_core::model::graph::Graph;
-use egraph_cypher::error::{Error, Result};
-use egraph_cypher::graphalytics::Dataset;
-use egraph_cypher::ingest::{Load, Measured, Race};
-use egraph_cypher::model::Engine;
-use egraph_naming::Scope;
+use cypher::error::{Error, Result};
+use cypher::graphalytics::Dataset;
+use cypher::ingest::{Load, Measured, Race};
+use cypher::model::Engine;
+use kernel::model::graph::Graph;
+use port::Scope;
 use serde::Serialize;
 
 const SCHEMA: &str = "ingest/1";
@@ -19,7 +19,7 @@ const SCHEMA: &str = "ingest/1";
 /// The command line.
 #[derive(Debug, Parser)]
 #[command(
-    name = "egraph-cypher-import",
+    name = "cypher-import",
     about = "Time one engine's ingest of a typed graph, over the Bolt driver or the engine's own importer"
 )]
 struct Args {
@@ -139,7 +139,7 @@ async fn main() -> ExitCode {
         Ok(found) if found == args.runs => ExitCode::SUCCESS,
         Ok(_) => ExitCode::FAILURE,
         Err(error) => {
-            writeln!(std::io::stderr(), "egraph-cypher-import: {error}").ok();
+            writeln!(std::io::stderr(), "cypher-import: {error}").ok();
             ExitCode::FAILURE
         }
     }

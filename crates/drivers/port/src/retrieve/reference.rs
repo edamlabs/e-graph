@@ -6,7 +6,7 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 
-use egraph_core::model::graph::{Edge, Graph};
+use kernel::model::graph::{Edge, Graph};
 
 use crate::retrieve::{Answer, Direction, Hops, Path, Retrieve, Shape};
 

@@ -6,9 +6,9 @@
     reason = "test helpers: a failed read, parse or projection is the test failing"
 )]
 
-use egraph_core::error::Code;
-use egraph_core::model::graph::Graph;
-use egraph_core::model::view::View;
+use kernel::error::Code;
+use kernel::model::graph::Graph;
+use kernel::model::view::View;
 use serde_json::{Value, json};
 
 fn view() -> Value {
@@ -23,7 +23,7 @@ fn graph(nodes: &Value, edges: &Value, signals: &Value) -> Value {
 fn code(graph: &Value, view: &Value) -> Option<Code> {
     let graph: Graph = serde_json::from_value(graph.clone()).unwrap();
     let view: View = serde_json::from_value(view.clone()).unwrap();
-    egraph_core::validate(&graph, &view).err().map(|e| e.code)
+    kernel::validate(&graph, &view).err().map(|e| e.code)
 }
 
 fn base() -> Value {

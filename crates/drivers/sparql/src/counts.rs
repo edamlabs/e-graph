@@ -5,8 +5,8 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use egraph_core::model::graph::Graph;
-use egraph_naming::{Ident, Names};
+use kernel::model::graph::Graph;
+use port::{Ident, Names};
 
 use crate::bank::Statement;
 use crate::error::{Error, Result};

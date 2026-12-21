@@ -11,13 +11,13 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use egraph_code::engine::Code;
-use egraph_core::hash::sha256 as digest;
-use egraph_core::model::annotation::Namespace;
-use egraph_core::model::graph::{Graph, Node};
-use egraph_engine::annotator::{
+use code::engine::Code;
+use engine::annotator::{
     API_VERSION, Annotator, Cascade, Content, Failure, Input, Manifest, Mode, Patch, Put, Registry, Scope,
 };
+use kernel::hash::sha256 as digest;
+use kernel::model::annotation::Namespace;
+use kernel::model::graph::{Graph, Node};
 use serde_json::{Value, json};
 
 /// One function per language, each preceded by something multi-byte so a char column is not a byte offset.
@@ -66,7 +66,7 @@ fn scan_with(name: &str, files: &[(&str, &[u8])], registry: &Registry) -> Graph 
         fs::create_dir_all(at.parent().unwrap()).unwrap();
         fs::write(at, bytes).unwrap();
     }
-    let emit = egraph_engine::run_with(&Code::of(&[]), &root, registry).unwrap();
+    let emit = engine::run_with(&Code::of(&[]), &root, registry).unwrap();
     fs::remove_dir_all(&root).unwrap();
     emit.graph
 }

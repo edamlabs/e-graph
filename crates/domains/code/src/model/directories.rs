@@ -3,9 +3,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use egraph_core::model::annotation::Values;
-use egraph_core::model::graph::Node;
 use foldhash::HashMap;
+use kernel::model::annotation::Values;
+use kernel::model::graph::Node;
 use serde_json::json;
 
 use crate::bank;

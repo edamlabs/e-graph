@@ -6,10 +6,10 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use egraph_core::model::annotation::Document;
-use egraph_core::model::graph::Graph;
-use egraph_engine::annotator::Annotator;
-use egraph_engine::tuning::Tuning;
+use engine::annotator::Annotator;
+use engine::tuning::Tuning;
+use kernel::model::annotation::Document;
+use kernel::model::graph::Graph;
 use tokio::sync::Semaphore;
 
 use crate::exec::Exec;
@@ -56,7 +56,7 @@ impl Jobs {
     /// The store cannot be written.
     pub async fn submit_over(&self, graph: Graph, annotator: Arc<dyn Annotator>, aim: Aim) -> Result<Status, Error> {
         let digest_graph = graph.clone();
-        let digest = tokio::task::spawn_blocking(move || egraph_core::digest(&digest_graph))
+        let digest = tokio::task::spawn_blocking(move || kernel::digest(&digest_graph))
             .await
             .map_err(|e| Error::Engine(e.to_string()))?;
         let spec = Spec::annotate(

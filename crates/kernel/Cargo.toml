@@ -1,5 +1,5 @@
 [package]
-name = "egraph-core"
+name = "kernel"
 description = "Generic graph core: validates a graph and its view, computes structure, emits a projection"
 version.workspace = true
 edition.workspace = true

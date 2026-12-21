@@ -4,9 +4,9 @@ use std::collections::BTreeSet;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use egraph_core::model::graph::Graph;
-use egraph_naming::Mode;
+use kernel::model::graph::Graph;
 use neo4rs::BoltType;
+use port::Mode;
 
 use crate::bank::memgraph::MemgraphStatement;
 use crate::bank::row::param;
@@ -19,7 +19,7 @@ use crate::flat;
 use crate::mapping::Mapping;
 use crate::model::{Algorithm, Engine, Output, Params, Run, Value};
 use crate::native;
-use egraph_naming::Scope;
+use port::Scope;
 
 const fn endpoint(uri: &str) -> Endpoint<'_> {
     Endpoint {

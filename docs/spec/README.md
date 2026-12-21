@@ -5,7 +5,7 @@ Work package for a coding agent. It describes how to build, from scratch and in 
 1. **Core** (Rust): takes a generic graph, computes its structure (cycles, layers, trunk, branches, totals) and emits a **projection** ready to draw.
 2. **Renderer** (JavaScript, three.js): draws that projection as a 3D particle tree, with the look of Archify's Atlas 3D view.
 
-The project is named `egraph`. Its crates are `egraph-core`, `egraph-cli`, `egraph-wasm`, `egraph-engine` and one per domain (`egraph-code`), unpublished (`publish = false`) until a public name is chosen.
+The project is named `egraph`. Its crates are `kernel`, `cli`, `wasm`, `engine` and one per domain (`code`), unpublished (`publish = false`) until a public name is chosen.
 
 ## Reading order
 

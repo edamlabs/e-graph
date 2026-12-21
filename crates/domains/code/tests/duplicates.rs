@@ -11,9 +11,9 @@
 use std::fs;
 use std::path::PathBuf;
 
-use egraph_code::engine::Code;
-use egraph_code::rules::config::Settings;
-use egraph_core::model::graph::{Graph, Severity, Signal};
+use code::engine::Code;
+use code::rules::config::Settings;
+use kernel::model::graph::{Graph, Severity, Signal};
 use serde_json::{Value, json};
 
 const DUPLICATE: &str = "redundancy/duplicate-block";
@@ -27,9 +27,9 @@ fn scan(name: &str, files: &[(String, String)], config: &str) -> Graph {
         fs::write(at, text).unwrap();
     }
     let code = Code::of(&[]).with_settings(Settings::parse(config).unwrap());
-    let emit = egraph_engine::run(&code, &root).unwrap();
+    let emit = engine::run(&code, &root).unwrap();
     fs::remove_dir_all(&root).unwrap();
-    egraph_core::validate(&emit.graph, &emit.view).unwrap();
+    kernel::validate(&emit.graph, &emit.view).unwrap();
     emit.graph
 }
 

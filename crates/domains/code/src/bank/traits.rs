@@ -1,14 +1,14 @@
 //! The literals of the code domain's intrinsics: the trait keys a node carries, the words they take, and how each
 //! rolls up the containment. What each word means in each language is `docs/spec/12-INTRINSICS.md`.
 
-use egraph_core::model::annotation::Aggregation;
+use kernel::model::annotation::Aggregation;
 
 /// The intrinsics' name: the domain's own, no annotation namespace may take it.
 pub const NAME: &str = "code";
 /// The trait set's version: bumped when a key or a word changes meaning.
 pub const VERSION: &str = "1";
 /// What produced the traits: this crate, at its version.
-pub const PROVENANCE: &str = concat!("egraph-code@", env!("CARGO_PKG_VERSION"));
+pub const PROVENANCE: &str = concat!("code@", env!("CARGO_PKG_VERSION"));
 
 /// Trait keys.
 pub const KIND: &str = "kind";

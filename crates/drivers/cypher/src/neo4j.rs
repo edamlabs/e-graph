@@ -4,9 +4,9 @@ use std::time::Instant;
 
 use std::collections::BTreeSet;
 
-use egraph_core::model::graph::Graph;
-use egraph_naming::Mode;
+use kernel::model::graph::Graph;
 use neo4rs::BoltType;
+use port::Mode;
 
 use crate::bank::neo4j::{NATURAL, Neo4jStatement, UNDIRECTED};
 use crate::bank::row::param;
@@ -17,7 +17,7 @@ use crate::error::{Error, Result};
 use crate::flat;
 use crate::mapping::Mapping;
 use crate::model::{Algorithm, Dialect, Engine, Params, Run};
-use egraph_naming::Scope;
+use port::Scope;
 
 use crate::counts::Counts;
 

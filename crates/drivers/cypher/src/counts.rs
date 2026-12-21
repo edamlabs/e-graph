@@ -6,8 +6,8 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use egraph_core::model::graph::Graph;
-use egraph_naming::Ident;
+use kernel::model::graph::Graph;
+use port::Ident;
 
 use crate::error::{Error, Result};
 use crate::mapping::Mapping;

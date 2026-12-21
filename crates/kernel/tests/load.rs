@@ -7,12 +7,12 @@
 
 use std::collections::BTreeMap;
 
-use egraph_core::error::Code;
-use egraph_core::load::Load;
-use egraph_core::lookup::Lookup;
-use egraph_core::model::annotation::Depth;
-use egraph_core::model::graph::Graph;
-use egraph_core::model::view::View;
+use kernel::error::Code;
+use kernel::load::Load;
+use kernel::lookup::Lookup;
+use kernel::model::annotation::Depth;
+use kernel::model::graph::Graph;
+use kernel::model::view::View;
 use serde_json::{Value, json};
 
 fn view() -> View {

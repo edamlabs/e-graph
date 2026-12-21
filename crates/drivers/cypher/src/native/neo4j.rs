@@ -9,7 +9,7 @@ use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::path::Path;
 
-use egraph_core::model::graph::Graph;
+use kernel::model::graph::Graph;
 
 use crate::bank::admin::AdminFile;
 use crate::bank::typed::MARKER;

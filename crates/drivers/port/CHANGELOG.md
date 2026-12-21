@@ -1,7 +1,7 @@
-# egraph-naming changelog
+# port changelog
 
 This crate's own record; the repo-root `CHANGELOG.md` is the core's. Targets and compatibility: `compat.toml`.
-Tags: `egraph-naming-vX.Y.Z`.
+Tags: `port-vX.Y.Z`.
 
 ## 0.1.0
 

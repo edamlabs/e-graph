@@ -10,8 +10,8 @@
 use std::fs;
 use std::path::PathBuf;
 
-use egraph_core::model::graph::Graph;
-use egraph_core::model::view::{Cut, View};
+use kernel::model::graph::Graph;
+use kernel::model::view::{Cut, View};
 use serde_json::Value;
 
 fn root() -> PathBuf {
@@ -40,7 +40,7 @@ fn project(dataset: &str) -> String {
     let view: View = serde_json::from_str(&read(dataset, "view.json")).unwrap();
     format!(
         "{}\n",
-        serde_json::to_string_pretty(&egraph_core::project(&graph, &view, &Cut::default()).unwrap()).unwrap()
+        serde_json::to_string_pretty(&kernel::project(&graph, &view, &Cut::default()).unwrap()).unwrap()
     )
 }
 

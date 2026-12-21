@@ -7,17 +7,17 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use egraph_core::model::graph::Graph;
-use egraph_naming::Mode;
-use egraph_sparql::algo::{bfs, reach};
-use egraph_sparql::arm::open;
-use egraph_sparql::bank::{Engine, UNREACHED};
-use egraph_sparql::dataset;
-use egraph_sparql::error::Error;
-use egraph_sparql::mapping::Mapping;
-use egraph_sparql::rdf::{decode, encode, triples};
-use egraph_sparql::store::Triplestore;
+use kernel::model::graph::Graph;
+use port::Mode;
 use serde_json::json;
+use sparql::algo::{bfs, reach};
+use sparql::arm::open;
+use sparql::bank::{Engine, UNREACHED};
+use sparql::dataset;
+use sparql::error::Error;
+use sparql::mapping::Mapping;
+use sparql::rdf::{decode, encode, triples};
+use sparql::store::Triplestore;
 
 fn resources(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/resources").join(name)

@@ -1,11 +1,11 @@
 //! How a graph is written as RDF: flat, or typed under an IRI base.
 //!
 //! Typed, a node is also an instance of the class its label names (`<base>Module`) and an edge also a triple whose
-//! predicate its type names (`<base>IMPORTS`); the names come from [`egraph_naming`], one rule, injective or
+//! predicate its type names (`<base>IMPORTS`); the names come from [`port`], one rule, injective or
 //! refused, so an IRI local name never needs escaping. The `egraph:` terms stay beside them, and the document's own
 //! labels stay as `eg:label`, so a read back returns the graph unchanged and the BFS keeps walking `eg:link`.
 
-use egraph_naming::{Ident, Kind, Mode, Scope};
+use port::{Ident, Kind, Mode, Scope};
 
 use crate::bank::{SCOPE_SEGMENT, TYPE_BASE};
 use crate::error::{Error, Result};

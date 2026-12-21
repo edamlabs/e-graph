@@ -129,7 +129,7 @@ If at some point exact parity forces reproducing an accidental tie-break of the 
 **Tasks**
 
 1. Cut in the core: depth, budgets and explicit lists of open and closed containers.
-2. `egraph-wasm`: the core compiled to WebAssembly with a `project` function.
+2. `wasm`: the core compiled to WebAssembly with a `project` function.
 3. Renderer `collapse/` module: drawing of folded containers, open and close, animated transition.
 4. Filters by label and by severity.
 5. Limit and priority of HTML labels.

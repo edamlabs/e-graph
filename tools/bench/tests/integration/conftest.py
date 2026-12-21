@@ -20,7 +20,7 @@ TINY = [
 def egraph() -> Path:
     """The release binary, built from the working tree."""
     subprocess.run(
-        ["cargo", "build", "-q", "--release", "--locked", "-p", "egraph-cli"], cwd=HOME, check=True, env=os.environ
+        ["cargo", "build", "-q", "--release", "--locked", "-p", "cli"], cwd=HOME, check=True, env=os.environ
     )
     return HOME / "target" / "release" / "egraph"
 

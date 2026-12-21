@@ -15,11 +15,11 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use egraph_code::engine::Code;
-use egraph_core::model::annotation::Namespace;
-use egraph_engine::annotator::{
+use code::engine::Code;
+use engine::annotator::{
     API_VERSION, Annotator, Cascade, Content, Failure, Input, Manifest, Mode, Patch, Registry, Scope,
 };
+use kernel::model::annotation::Namespace;
 
 /// The scans timed per arm, interleaved so a slow minute of the machine hits every arm alike.
 const ROUNDS: usize = 41;
@@ -91,10 +91,10 @@ fn overhead_on_django() {
     let (root, code) = (root(), Code::of(&["py".to_owned()]));
     let (empty, four, sixteen) = (registry(0), registry(4), registry(16));
     let arms: [&dyn Fn(); 4] = [
-        &|| drop(egraph_engine::run(&code, &root).unwrap()),
-        &|| drop(egraph_engine::run_with(&code, &root, &empty).unwrap()),
-        &|| drop(egraph_engine::run_with(&code, &root, &four).unwrap()),
-        &|| drop(egraph_engine::run_with(&code, &root, &sixteen).unwrap()),
+        &|| drop(engine::run(&code, &root).unwrap()),
+        &|| drop(engine::run_with(&code, &root, &empty).unwrap()),
+        &|| drop(engine::run_with(&code, &root, &four).unwrap()),
+        &|| drop(engine::run_with(&code, &root, &sixteen).unwrap()),
     ];
     let mut times: [Vec<Duration>; 4] = Default::default();
     (0..=ROUNDS).for_each(|round| {
@@ -132,9 +132,9 @@ fn overhead_on_django() {
 #[ignore = "needs the downloaded django checkout; run by make acceptance"]
 fn probes_that_say_nothing_change_nothing_but_their_namespaces() {
     let (root, code) = (root(), Code::of(&["py".to_owned()]));
-    let plain = egraph_engine::run(&code, &root).unwrap().graph;
-    let annotated = egraph_engine::run_with(&code, &root, &registry(16)).unwrap().graph;
-    let strip = |graph: &egraph_core::model::graph::Graph| {
+    let plain = engine::run(&code, &root).unwrap().graph;
+    let annotated = engine::run_with(&code, &root, &registry(16)).unwrap().graph;
+    let strip = |graph: &kernel::model::graph::Graph| {
         let mut value = serde_json::to_value(graph).unwrap();
         for key in ["namespaces", "annotations", "annotationErrors"] {
             value.as_object_mut().unwrap().remove(key);

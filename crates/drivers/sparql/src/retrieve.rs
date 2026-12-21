@@ -14,9 +14,9 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-use egraph_core::model::graph::{Edge, Node};
-use egraph_naming::Mode;
-use egraph_naming::retrieve::{Answer, Direction, Path, Retrieve};
+use kernel::model::graph::{Edge, Node};
+use port::Mode;
+use port::retrieve::{Answer, Direction, Path, Retrieve};
 
 use crate::bank::{self, ENDS, NAME, Statement, VIA};
 use crate::error::{Error, Result};

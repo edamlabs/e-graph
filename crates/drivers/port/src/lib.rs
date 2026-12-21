@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::str::FromStr;
 
-use egraph_core::model::graph::Graph;
+use kernel::model::graph::Graph;
 
 pub mod retrieve;
 

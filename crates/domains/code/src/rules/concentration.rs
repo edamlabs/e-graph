@@ -1,6 +1,6 @@
 //! `coupling/concentration`: too much of the project in one module, hanging off it, or in one file.
 
-use egraph_core::model::graph::Severity;
+use kernel::model::graph::Severity;
 
 use crate::bank::rules::{Code, FILE_LINES, MIN_MODULES, REACH_SHARE, SIZE_SHARE, TITLE_CONCENTRATION, TITLE_LARGE};
 use crate::model::Model;

@@ -129,7 +129,7 @@ Archify's branch growth walks every container at each step, which grows with the
 
 ## Interface
 
-Library (`egraph-core`), indicative names:
+Library (`kernel`), indicative names:
 
 ```rust
 pub struct Graph { /* nodes, edges, signals */ }
@@ -145,7 +145,7 @@ pub fn digest(graph: &Graph) -> String;
 
 Strategies are implemented behind an internal `trait` so more can be added without touching the rest. It need not be exposed yet.
 
-Command line (`egraph-cli`, binary `egraph`):
+Command line (`cli`, binary `egraph`):
 
 ```
 egraph validate --graph graph.json --view view.json

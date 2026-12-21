@@ -9,7 +9,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-use egraph_core::model::graph::Graph;
+use kernel::model::graph::Graph;
 
 fn graphs() -> Vec<(String, String)> {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/resources");

@@ -14,8 +14,8 @@ use std::panic::{self, AssertUnwindSafe};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
-use egraph_core::model::annotation::{AnnotationError, Document, ErrorKind, SCHEMA, Values};
-use egraph_core::model::graph::Graph;
+use kernel::model::annotation::{AnnotationError, Document, ErrorKind, SCHEMA, Values};
+use kernel::model::graph::Graph;
 use rayon::prelude::*;
 
 use crate::annotator::Failure;
@@ -383,7 +383,7 @@ impl<'r> Schedule<'r> {
     }
 
     fn run_apply(graph: Graph, documents: &[Document]) -> Result<Graph, Error> {
-        egraph_core::merge(graph, documents).map_err(|e| Error {
+        kernel::merge(graph, documents).map_err(|e| Error {
             path: "annotations".into(),
             source: std::io::Error::other(e.to_string()),
         })

@@ -5,17 +5,17 @@
 
 use std::path::{Path, PathBuf};
 
-use egraph_core::model::graph::Graph;
-use egraph_naming::Scope;
-use egraph_naming::retrieve::{Direction, Hops, Reference, Retrieve, Shape};
-use egraph_sparql::arm::open;
-use egraph_sparql::bank::Engine;
-use egraph_sparql::error::Error;
-use egraph_sparql::mapping::Mapping;
-use egraph_sparql::rdf::ingest;
-use egraph_sparql::retrieve::retrieve;
-use egraph_sparql::store::Triplestore;
+use kernel::model::graph::Graph;
+use port::Scope;
+use port::retrieve::{Direction, Hops, Reference, Retrieve, Shape};
 use serde_json::json;
+use sparql::arm::open;
+use sparql::bank::Engine;
+use sparql::error::Error;
+use sparql::mapping::Mapping;
+use sparql::rdf::ingest;
+use sparql::retrieve::retrieve;
+use sparql::store::Triplestore;
 
 fn typed() -> Graph {
     let path: PathBuf = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tests/resources/drivers/typed.json");
@@ -161,7 +161,7 @@ fn retrieval_stays_in_its_scope(engine: Engine) {
 
 fn retrieval_needs_a_scope_and_a_typed_mapping(engine: Engine) {
     let store = open(engine, &work()).unwrap();
-    let flat = Mapping::new(egraph_naming::Mode::Flat);
+    let flat = Mapping::new(port::Mode::Flat);
     assert!(matches!(
         retrieve(store.as_ref(), &flat, &lookup("m1")),
         Err(Error::Unsupported(_))

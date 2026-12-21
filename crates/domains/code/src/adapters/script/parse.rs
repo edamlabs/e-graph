@@ -1,6 +1,6 @@
 //! One file parsed alone: the functions it defines, with Archify's measures, and the imports it makes.
 
-use egraph_engine::Source;
+use engine::Source;
 use foldhash::{HashMap, HashMapExt, HashSet};
 use oxc_allocator::Allocator;
 use oxc_ast::ast::{Argument, AssignmentTarget, CallExpression, Decorator, Expression, PropertyKey, TSAccessibility};

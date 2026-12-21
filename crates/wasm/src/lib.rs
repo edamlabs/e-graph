@@ -1,7 +1,7 @@
 //! Browser door of the core: JSON text in, JSON text out, failures as `code: message`.
 
-use egraph_core::model::graph::Graph;
-use egraph_core::model::view::{Cut, View};
+use kernel::model::graph::Graph;
+use kernel::model::view::{Cut, View};
 use serde::de::DeserializeOwned;
 use wasm_bindgen::prelude::*;
 
@@ -10,7 +10,7 @@ fn parse<T: DeserializeOwned>(name: &str, text: &str) -> Result<T, String> {
     serde_json::from_str(text).map_err(|e| format!("parse: {name}: {e}"))
 }
 
-fn core(e: &egraph_core::error::Error) -> String {
+fn core(e: &kernel::error::Error) -> String {
     format!("{}: {}", e.code, e.message)
 }
 
@@ -19,7 +19,7 @@ fn core(e: &egraph_core::error::Error) -> String {
 /// # Errors
 /// A `code: message` string when a document does not parse or the graph breaks the view.
 pub fn validate_text(graph: &str, view: &str) -> Result<(), String> {
-    egraph_core::validate(&parse::<Graph>("graph", graph)?, &parse::<View>("view", view)?).map_err(|e| core(&e))
+    kernel::validate(&parse::<Graph>("graph", graph)?, &parse::<View>("view", view)?).map_err(|e| core(&e))
 }
 
 /// Projection as the CLI writes it: pretty JSON and a trailing newline.
@@ -27,7 +27,7 @@ pub fn validate_text(graph: &str, view: &str) -> Result<(), String> {
 /// # Errors
 /// A `code: message` string when a document does not parse or the graph breaks the view.
 pub fn project_text(graph: &str, view: &str, cut: &str) -> Result<String, String> {
-    let projection = egraph_core::project(
+    let projection = kernel::project(
         &parse::<Graph>("graph", graph)?,
         &parse::<View>("view", view)?,
         &parse::<Cut>("cut", cut)?,

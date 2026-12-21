@@ -18,19 +18,19 @@ command = ["tools/bench/.venv/bin/python", "-m", "ebench.inproc", "--engine", "g
 env = { PYTHONPATH = "tools/bench/src" }
 
 [arm.neo4j]
-command = ["target/release/egraph-cypher-arm", "--engine", "neo4j", "--dataset", "{dataset}", "--algorithm", "{algorithm}", "--out", "{out}", "--threads", "{threads}"]
+command = ["target/release/cypher-arm", "--engine", "neo4j", "--dataset", "{dataset}", "--algorithm", "{algorithm}", "--out", "{out}", "--threads", "{threads}"]
 
 [arm.memgraph]
-command = ["target/release/egraph-cypher-arm", "--engine", "memgraph", "--dataset", "{dataset}", "--algorithm", "{algorithm}", "--out", "{out}", "--threads", "{threads}"]
+command = ["target/release/cypher-arm", "--engine", "memgraph", "--dataset", "{dataset}", "--algorithm", "{algorithm}", "--out", "{out}", "--threads", "{threads}"]
 
 [arm.ladybug]
-command = ["target/release/egraph-cypher-arm", "--engine", "ladybug", "--dataset", "{dataset}", "--algorithm", "{algorithm}", "--out", "{out}", "--threads", "{threads}"]
+command = ["target/release/cypher-arm", "--engine", "ladybug", "--dataset", "{dataset}", "--algorithm", "{algorithm}", "--out", "{out}", "--threads", "{threads}"]
 
 [arm.oxigraph]
-command = ["target/release/egraph-sparql-arm", "--engine", "oxigraph", "--dataset", "{dataset}", "--algorithm", "{algorithm}", "--out", "{out}", "--threads", "{threads}"]
+command = ["target/release/sparql-arm", "--engine", "oxigraph", "--dataset", "{dataset}", "--algorithm", "{algorithm}", "--out", "{out}", "--threads", "{threads}"]
 
 [arm.qlever]
-command = ["target/release/egraph-sparql-arm", "--engine", "qlever", "--dataset", "{dataset}", "--algorithm", "{algorithm}", "--out", "{out}", "--threads", "{threads}"]
+command = ["target/release/sparql-arm", "--engine", "qlever", "--dataset", "{dataset}", "--algorithm", "{algorithm}", "--out", "{out}", "--threads", "{threads}"]
 
 [arm.fuseki]
-command = ["target/release/egraph-sparql-arm", "--engine", "fuseki", "--dataset", "{dataset}", "--algorithm", "{algorithm}", "--out", "{out}", "--threads", "{threads}"]
+command = ["target/release/sparql-arm", "--engine", "fuseki", "--dataset", "{dataset}", "--algorithm", "{algorithm}", "--out", "{out}", "--threads", "{threads}"]

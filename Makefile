@@ -43,12 +43,12 @@ convert: ## regenerate graph.json and view.json of every Archify dataset
 	@node tools/convert/archify.mjs
 
 project: ## regenerate projection.json of every Archify dataset with the release CLI
-	@cargo build -q --release --locked -p egraph-cli
+	@cargo build -q --release --locked -p cli
 	@for d in tests/resources/archify/*/; do ./target/release/egraph project --graph $$d/graph.json --view $$d/view.json --out $$d/projection.json; done
 
 bench-project: ## time `egraph project` in release on a synthetic 10k containers / 200k units graph: core apart from I/O
 	@node tools/synth/synth.mjs target/bench --seed=1 --containers=10000 --units=200000 --elements=200000 --edges=400000 --signals=100
-	@cargo build -q --release --locked -p egraph-cli
+	@cargo build -q --release --locked -p cli
 	@echo "egraph project, 10k containers / 200k units: read + parse + core (target < 1 s) + write"
 	@TIMEFORMAT='total, I/O included: %Rs'; time ./target/release/egraph project --graph target/bench/graph.json --view target/bench/view.json --out target/bench/projection.json --timing
 
@@ -63,7 +63,7 @@ ifeq ($(SET),retrieval)
 	@PYTHONPATH=tools/bench/src $(BENCH_PY) -m ebench.retrieval $(BENCH_DATA)
 else
 	@cd tools/bench && uv sync -q
-	@cargo build -q --release --locked -p egraph-cli
+	@cargo build -q --release --locked -p cli
 	@PYTHONPATH=tools/bench/src $(BENCH_PY) -m ebench.fetch $(BENCH_DATA) >/dev/null
 	@for r in $(BENCH_REPOS); do n=$${r%%:*}; l=$${r##*:}; if [ -d tests/resources/repos/$$n ]; then \
 		./target/release/egraph scan tests/resources/repos/$$n --language $$l --out $(BENCH_DATA)/_scans/$$n && \
@@ -73,11 +73,11 @@ endif
 
 bench: ## arms interleaved over datasets and algorithms, outputs validated, report in .ergon/reports/bench: make bench ARMS=egraph,rustworkx DATASETS=wiki-Talk ALGORITHMS=scc,bfs [THREADS=4] [ROUNDS=n]
 	@cd tools/bench && uv sync -q
-	@cargo build -q --release --locked -p egraph-cli
+	@cargo build -q --release --locked -p cli
 	@PYTHONPATH=tools/bench/src $(BENCH_PY) -m ebench.harness --arms "$(ARMS)" --datasets "$(or $(DATASETS),example-directed)" --algorithms "$(ALGORITHMS)" --threads $(or $(THREADS),4) --data $(BENCH_DATA) $(if $(ROUNDS),--rounds $(ROUNDS))
 
 bench-test: ## the bench harness: ruff, ty, then its unit and integration tests (builds the release CLI)
-	@cargo build -q --release --locked -p egraph-cli
+	@cargo build -q --release --locked -p cli
 	@cd tools/bench && uv run ruff check src tests && uv run ty check src tests && uv run pytest tests/unit tests/integration $(ARGS)
 
 sdk: ## the Python SDK: ruff, ty, then its unit and integration tests (builds the release CLI)
@@ -90,7 +90,7 @@ drivers-down: ## stop and remove the containers `drivers-up` started, by the ids
 	@bash tools/drivers/down.sh
 
 drivers-test: ## every live test of the Cypher drivers against the servers (make drivers-up first); one thread, the servers hold one graph
-	@cargo test -q --locked -p egraph-cypher -- --ignored --test-threads=1 $(ARGS)
+	@cargo test -q --locked -p cypher -- --ignored --test-threads=1 $(ARGS)
 
 sparql-up: ## pull the QLever and Jena Fuseki images the SPARQL driver starts by digest (the driver itself starts and removes its containers)
 	@docker pull adfreiburg/qlever@sha256:0feb9ac22d7b8651e98ef3323fcae7db64a35fd13669124352d4374a8d944991
@@ -100,10 +100,10 @@ sparql-down: ## remove, by the container id recorded at start, every container t
 	@for f in target/sparql/records/*.cid target/tmp/sparql/records/*.cid; do [ -f "$$f" ] || continue; docker rm -f "$$(cat $$f)" >/dev/null 2>&1 || true; done
 
 sparql-test: ## every live test of the SPARQL driver against Fuseki and QLever in Docker (ignored by default; one at a time, then cleaned up)
-	@cargo test -q --locked -p egraph-sparql -- --ignored --test-threads=1 $(ARGS); status=$$?; $(MAKE) sparql-down; exit $$status
+	@cargo test -q --locked -p sparql -- --ignored --test-threads=1 $(ARGS); status=$$?; $(MAKE) sparql-down; exit $$status
 
 ontology: ## an ontology (owl, rdf, ttl, nt) as graph.json and view.json: make ontology IN=file OUT=dir
-	@cargo run -q --release --locked -p egraph-sparql --bin egraph-ontology -- --input $(IN) --out $(OUT)
+	@cargo run -q --release --locked -p sparql --bin ontology -- --input $(IN) --out $(OUT)
 
 deny: ## advisories, licenses, bans, sources
 	@cargo deny check
@@ -120,18 +120,18 @@ fetch: ## download the pinned repositories of the registry into tests/resources/
 	@node tools/repos/fetch.mjs $(ARGS)
 
 parity: ## each language adapter against its downloaded repository and Archify's graph of it (make fetch first)
-	@cargo test -q --release --locked -p egraph-code --test repos -- --ignored $(ARGS)
+	@cargo test -q --release --locked -p code --test repos -- --ignored $(ARGS)
 
 repos: ## regression over the real repositories of tests/integration/repos.json: reanalyse, compare, time (report in .ergon/reports/repos)
-	@cargo build -q --release --locked -p egraph-cli
+	@cargo build -q --release --locked -p cli
 	@node tools/repos/regress.mjs $(ARGS)
 
 boundaries: ## the boundary rule against Archify's on every repository with a config in tools/repos/boundaries (make fetch first)
-	@cargo build -q --release --locked -p egraph-cli
+	@cargo build -q --release --locked -p cli
 	@node tools/repos/boundaries.mjs $(ARGS)
 
 duplicates: ## the duplicate rule against Archify's over jscpd 5.4.3 on every repository with a config in tools/repos/duplicates (JSCPD names jscpd 5.4.3; make fetch first)
-	@cargo build -q --release --locked -p egraph-cli
+	@cargo build -q --release --locked -p cli
 	@node tools/repos/duplicates.mjs $(ARGS)
 
 acceptance: fetch ## end to end on every registry repository: adapters at parity (signals included), Archify rerun beside our scan (≥10× faster), the viewer drawing our documents, the annotator door (probes, jobs, overhead), the lazy door (traits at once, layers on demand)
@@ -140,27 +140,27 @@ acceptance: fetch ## end to end on every registry repository: adapters at parity
 	@$(MAKE) --no-print-directory boundaries
 	@$(MAKE) --no-print-directory duplicates
 	@$(MAKE) --no-print-directory integration ARGS="engine.spec.mjs annotators.spec.mjs lazy.spec.mjs"
-	@cargo test -q --release --locked -p egraph-code --test annotators -- --ignored --nocapture --test-threads=1
+	@cargo test -q --release --locked -p code --test annotators -- --ignored --nocapture --test-threads=1
 	@$(MAKE) --no-print-directory cascade
 
 cascade: ## the async work on django: inline = async bytes under every tuning, cancel leaves no process, over the limit is refused, cost per tuning (report in .ergon/reports/cascade)
 	@node tools/repos/fetch.mjs django
-	@cargo test -q --release --locked -p egraph-cli --test work django_ -- --ignored --nocapture --test-threads=1 $(ARGS)
+	@cargo test -q --release --locked -p cli --test work django_ -- --ignored --nocapture --test-threads=1 $(ARGS)
 
 integration: wasm synth fetch ## the renderer driven by Playwright: every case, judged by indicator (report in .ergon/reports/acceptance)
-	@cargo build -q --release --locked -p egraph-cli
+	@cargo build -q --release --locked -p cli
 	@npx playwright test -c tests/integration/playwright.config.mjs $(ARGS)
 
 wasm: ## the core as WebAssembly into renderer/src/core/pkg (wasm-bindgen-cli 0.2.130)
-	@cargo build -q --profile wasm --locked -p egraph-wasm --target wasm32-unknown-unknown
-	@wasm-bindgen --target web --remove-name-section --remove-producers-section --out-dir renderer/src/core/pkg --out-name egraph_wasm target/wasm32-unknown-unknown/wasm/egraph_wasm.wasm
-	@if command -v wasm-opt >/dev/null; then wasm-opt -Oz -o renderer/src/core/pkg/egraph_wasm_bg.wasm renderer/src/core/pkg/egraph_wasm_bg.wasm; fi
+	@cargo build -q --profile wasm --locked -p wasm --target wasm32-unknown-unknown
+	@wasm-bindgen --target web --remove-name-section --remove-producers-section --out-dir renderer/src/core/pkg --out-name wasm target/wasm32-unknown-unknown/wasm/wasm.wasm
+	@if command -v wasm-opt >/dev/null; then wasm-opt -Oz -o renderer/src/core/pkg/wasm_bg.wasm renderer/src/core/pkg/wasm_bg.wasm; fi
 
 build: ## release build
 	@cargo build --release --locked
 
 run: ## run the binary: make run -- <args>
-	@cargo run --release -p egraph-cli -- $(ARGS)
+	@cargo run --release -p cli -- $(ARGS)
 
 clean: ## remove build artifacts
 	@cargo clean

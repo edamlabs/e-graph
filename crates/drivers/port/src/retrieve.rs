@@ -10,8 +10,8 @@ pub mod reference;
 use std::collections::BTreeSet;
 use std::fmt;
 
-use egraph_core::model::annotation::Annotations;
-use egraph_core::model::graph::{Edge, Graph, Node, SCHEMA};
+use kernel::model::annotation::Annotations;
+use kernel::model::graph::{Edge, Graph, Node, SCHEMA};
 
 use crate::NamingError;
 

@@ -3,8 +3,8 @@
 //! The engines hold scalars: `metrics`, `props`, `source` and `traits` travel as JSON text in one property each,
 //! and `parent` is a property, not an edge, so no algorithm sees containment as a relation.
 
-use egraph_core::model::annotation::Annotations;
-use egraph_core::model::graph::{Edge, Graph, Node, SCHEMA};
+use kernel::model::annotation::Annotations;
+use kernel::model::graph::{Edge, Graph, Node, SCHEMA};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;

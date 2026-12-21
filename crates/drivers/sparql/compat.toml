@@ -1,10 +1,10 @@
-# egraph-sparql: what this driver targets, in one place. `tests/compat.rs` holds it equal to the code, Cargo.lock,
+# sparql: what this driver targets, in one place. `tests/compat.rs` holds it equal to the code, Cargo.lock,
 # the Makefile and the live tests. Edit here first; the spec (docs/spec/15-SPARQL.md) points here.
 # A driver moves apart from the core: bump `version` (and CHANGELOG.md) when a standard, an engine or a client moves.
 schema = "compat/1"
-driver = "egraph-sparql"
+driver = "sparql"
 version = "0.1.0"
-release_tag = "egraph-sparql-v0.1.0"
+release_tag = "sparql-v0.1.0"
 
 [contract]
 # The core document this driver carries as RDF and reads back. A new core contract is a new line here, never an edit.
@@ -96,7 +96,7 @@ verified = "2026-12-18"
 ##### RETRIEVAL #####
 # The basic retrieval of a typed, scoped ingest (docs/spec/15-SPARQL.md "Retrieval"): `retrieval` is what each engine
 # answers, `retrieval_client` the questions whose depth SPARQL 1.1 cannot say in one statement. Held equal to
-# egraph_naming::retrieve::Shape by tests/compat.rs.
+# port::retrieve::Shape by tests/compat.rs.
 
 ##### DEVIATIONS (measured; docs/spec/15-SPARQL.md) #####
 

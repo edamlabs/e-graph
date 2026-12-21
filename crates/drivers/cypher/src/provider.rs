@@ -3,9 +3,9 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use egraph_core::model::graph::Graph;
-use egraph_naming::Scope;
-use egraph_naming::retrieve::{Answer, Retrieve};
+use kernel::model::graph::Graph;
+use port::Scope;
+use port::retrieve::{Answer, Retrieve};
 
 use crate::counts::Counts;
 use crate::error::{Error, Result};

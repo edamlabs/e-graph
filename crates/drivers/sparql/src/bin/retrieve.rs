@@ -1,4 +1,4 @@
-//! `egraph-sparql-retrieve`: a dataset ingested typed and scoped, then seeded retrieval requests of every kind, each
+//! `sparql-retrieve`: a dataset ingested typed and scoped, then seeded retrieval requests of every kind, each
 //! answer checked against the graph in process and timed. A smoke of what an ingest wrote, one client, not a benchmark.
 
 use std::fs;
@@ -8,16 +8,16 @@ use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
 use clap::Parser;
-use egraph_naming::Scope;
-use egraph_naming::retrieve::{Reference, Shape};
-use egraph_sparql::arm::open;
-use egraph_sparql::bank::Engine;
-use egraph_sparql::dataset;
-use egraph_sparql::error::Result;
-use egraph_sparql::mapping::Mapping;
-use egraph_sparql::rdf::ingest;
-use egraph_sparql::retrieve::retrieve;
+use port::Scope;
+use port::retrieve::{Reference, Shape};
 use serde::Serialize;
+use sparql::arm::open;
+use sparql::bank::Engine;
+use sparql::dataset;
+use sparql::error::Result;
+use sparql::mapping::Mapping;
+use sparql::rdf::ingest;
+use sparql::retrieve::retrieve;
 
 const SCHEMA: &str = "retrieval/1";
 const LOADAVG: &str = "/proc/loadavg";
@@ -27,7 +27,7 @@ const KEPT: usize = 3;
 /// The command line.
 #[derive(Debug, Parser)]
 #[command(
-    name = "egraph-sparql-retrieve",
+    name = "sparql-retrieve",
     version,
     about = "Ingest a dataset typed and scoped, then answer seeded retrieval requests and check them against the graph"
 )]
@@ -181,13 +181,13 @@ fn main() -> ExitCode {
         Ok(wrong) => {
             writeln!(
                 std::io::stderr(),
-                "egraph-sparql-retrieve: {wrong} answers differ from the oracle"
+                "sparql-retrieve: {wrong} answers differ from the oracle"
             )
             .ok();
             ExitCode::FAILURE
         }
         Err(error) => {
-            writeln!(std::io::stderr(), "egraph-sparql-retrieve: {error}").ok();
+            writeln!(std::io::stderr(), "sparql-retrieve: {error}").ok();
             ExitCode::FAILURE
         }
     }

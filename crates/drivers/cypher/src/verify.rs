@@ -1,4 +1,4 @@
-//! `egraph-cypher-retrieve`: a dataset ingested typed and scoped, then seeded retrieval requests of every kind, each
+//! `cypher-retrieve`: a dataset ingested typed and scoped, then seeded retrieval requests of every kind, each
 //! answer checked against the graph in process and timed. A smoke of what an ingest wrote, one client, not a benchmark.
 
 use std::fs;
@@ -8,15 +8,15 @@ use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
 use clap::Parser;
-use egraph_naming::Scope;
-use egraph_naming::retrieve::{Reference, Shape};
+use port::Scope;
+use port::retrieve::{Reference, Shape};
 use serde::Serialize;
 
-use egraph_cypher::error::Result;
-use egraph_cypher::graphalytics::Dataset;
-use egraph_cypher::mapping::Mapping;
-use egraph_cypher::model::{Dialect, Engine};
-use egraph_cypher::provider::Provider;
+use cypher::error::Result;
+use cypher::graphalytics::Dataset;
+use cypher::mapping::Mapping;
+use cypher::model::{Dialect, Engine};
+use cypher::provider::Provider;
 
 const SCHEMA: &str = "retrieval/1";
 const LOADAVG: &str = "/proc/loadavg";
@@ -26,7 +26,7 @@ const KEPT: usize = 3;
 /// The command line.
 #[derive(Debug, Parser)]
 #[command(
-    name = "egraph-cypher-retrieve",
+    name = "cypher-retrieve",
     about = "Ingest a dataset typed and scoped, then answer seeded retrieval requests and check them against the graph"
 )]
 struct Args {
@@ -190,13 +190,13 @@ async fn main() -> ExitCode {
         Ok(wrong) => {
             writeln!(
                 std::io::stderr(),
-                "egraph-cypher-retrieve: {wrong} answers differ from the oracle"
+                "cypher-retrieve: {wrong} answers differ from the oracle"
             )
             .ok();
             ExitCode::FAILURE
         }
         Err(error) => {
-            writeln!(std::io::stderr(), "egraph-cypher-retrieve: {error}").ok();
+            writeln!(std::io::stderr(), "cypher-retrieve: {error}").ok();
             ExitCode::FAILURE
         }
     }

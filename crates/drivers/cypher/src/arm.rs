@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use clap::Parser;
-use egraph_naming::{Mode, Scope};
+use port::{Mode, Scope};
 use serde::Serialize;
 
 use crate::error::Result;
@@ -23,7 +23,7 @@ const OUTPUT: &str = "output.tsv";
 /// The arm's command line.
 #[derive(Debug, Parser)]
 #[command(
-    name = "egraph-cypher-arm",
+    name = "cypher-arm",
     about = "Run one algorithm of the bench contract on one engine of the Cypher family"
 )]
 pub struct Args {
@@ -119,7 +119,7 @@ pub async fn run(args: &Args) -> Result<Report> {
     .await?;
     let mut report = Report {
         schema: SCHEMA,
-        arm: format!("egraph-cypher-{}", args.engine),
+        arm: format!("cypher-{}", args.engine),
         engine: args.engine.name(),
         version: provider.version().to_owned(),
         algorithm: args.algorithm.name(),

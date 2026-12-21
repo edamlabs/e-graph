@@ -13,8 +13,8 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use clap::ValueEnum;
-use egraph_core::model::graph::Graph;
-use egraph_naming::Scope;
+use kernel::model::graph::Graph;
+use port::Scope;
 use serde::Serialize;
 
 use crate::bank::docker::{self, PORTS};

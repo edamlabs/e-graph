@@ -2,10 +2,10 @@
 
 #![allow(clippy::unwrap_used, reason = "a failed parse is the test failing")]
 
-use egraph_core::model::view::{Cut, View};
-use egraph_core::{project, validate};
-use egraph_sparql::ontology::{Converted, convert};
+use kernel::model::view::{Cut, View};
+use kernel::{project, validate};
 use oxigraph::io::RdfFormat;
+use sparql::ontology::{Converted, convert};
 
 const TURTLE: &str = r#"
 @prefix : <http://ex.org/> .

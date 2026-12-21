@@ -2,11 +2,11 @@
 
 #![allow(clippy::unwrap_used, clippy::panic, reason = "a failed lookup is the test failing")]
 
-use egraph_code::adapters::rust::Rust;
-use egraph_code::adapters::{Entry, Language, Tree};
-use egraph_code::facts::rust::Origin;
-use egraph_code::facts::{Callable, Extra, Facts, Traits, Visibility};
-use egraph_engine::Source;
+use code::adapters::rust::Rust;
+use code::adapters::{Entry, Language, Tree};
+use code::facts::rust::Origin;
+use code::facts::{Callable, Extra, Facts, Traits, Visibility};
+use engine::Source;
 
 fn source(path: &str, text: &str) -> Source {
     Source::new(path, text)
@@ -155,7 +155,7 @@ const WORKSPACE: &str =
 const BASE: &str = "[package]\nname = \"base\"\n";
 const APP: &str = "[package]\nname = \"app\"\n[dependencies]\nbase.workspace = true\n";
 
-fn scoped<R>(files: Files, notes: Files, then: impl FnOnce(&dyn egraph_code::adapters::Scope, &[Entry]) -> R) -> R {
+fn scoped<R>(files: Files, notes: Files, then: impl FnOnce(&dyn code::adapters::Scope, &[Entry]) -> R) -> R {
     let entries = files
         .iter()
         .map(|&(path, text)| (source(path, text), parse_at(path, text)))

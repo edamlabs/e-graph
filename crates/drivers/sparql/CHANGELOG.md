@@ -1,7 +1,7 @@
-# egraph-sparql changelog
+# sparql changelog
 
 This crate's own record; the repo-root `CHANGELOG.md` is the core's. Targets and compatibility: `compat.toml`.
-Tags: `egraph-sparql-vX.Y.Z`.
+Tags: `sparql-vX.Y.Z`.
 
 ## 0.1.0
 
@@ -10,11 +10,11 @@ Tags: `egraph-sparql-vX.Y.Z`.
   graph each.
 - Standards: SPARQL 1.1 Query and Update, Graph Store HTTP Protocol, RDF 1.1 N-Triples and N-Quads; RDF-star unused.
 - Client-driven BFS (SPARQL has no graph algorithms) and the property-path reach check.
-- `egraph-sparql-arm` (`bench/1`) and `egraph-ontology`, an OWL/RDFS ontology as a `graph/0.1` and its `view/0.1`.
+- `sparql-arm` (`bench/1`) and `ontology`, an OWL/RDFS ontology as a `graph/0.1` and its `view/0.1`.
 - `compat.toml` and its gate (`tests/compat.rs`): image names, client and engine crate versions, contract and live tests
   held equal to the code.
 - Own version, apart from the core's.
-- The engines' own bulk paths (`egraph-sparql-import`): Oxigraph's bulk loader over N-Quads, Fuseki `tdb.tdbloader`
+- The engines' own bulk paths (`sparql-import`): Oxigraph's bulk loader over N-Quads, Fuseki `tdb.tdbloader`
   (TDB1, offline, refuses a non-empty directory); QLever's index build is its only path.
-- Retrieval over a typed, scoped ingest (`retrieve::retrieve`): lookup, neighbours, a labelled pattern with a name filter, a shortest path (property-path reachability, then a client breadth-first search) and a subgraph of up to 3 hops, held equal to the in-process oracle on the fixture and SNB SF0.1 on Oxigraph, Fuseki and QLever; `egraph-sparql-retrieve`.
+- Retrieval over a typed, scoped ingest (`retrieve::retrieve`): lookup, neighbours, a labelled pattern with a name filter, a shortest path (property-path reachability, then a client breadth-first search) and a subgraph of up to 3 hops, held equal to the in-process oracle on the fixture and SNB SF0.1 on Oxigraph, Fuseki and QLever; `sparql-retrieve`.
 - The RDF form streams: `rdf::triples` makes the triples of one resource at a time and every store takes them as an iterator (`Triples`): Oxigraph's bulk loader in batches, QLever's N-Quads file and Fuseki's `PUT` (chunked) as they are made, no `Vec<Triple>` of the graph. Peak client memory is in the ingest result (`client`). `Triplestore::load` and `replace` take `Triples`.

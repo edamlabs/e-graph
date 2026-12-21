@@ -9,10 +9,10 @@
 
 use std::collections::BTreeMap;
 
-use egraph_core::model::annotation::Annotations;
-use egraph_core::model::graph::{Edge, Graph, Node};
-use egraph_core::model::projection::Projection;
-use egraph_core::model::view::{self, Cut, Metrics, Role, View};
+use kernel::model::annotation::Annotations;
+use kernel::model::graph::{Edge, Graph, Node};
+use kernel::model::projection::Projection;
+use kernel::model::view::{self, Cut, Metrics, Role, View};
 use proptest::prelude::*;
 
 fn view() -> View {
@@ -89,7 +89,7 @@ fn graph(containers: usize, sizes: &[u8], edges: &[(usize, usize, u8)]) -> Graph
 }
 
 fn project(graph: &Graph) -> Projection {
-    egraph_core::project(graph, &view(), &Cut::default()).unwrap()
+    kernel::project(graph, &view(), &Cut::default()).unwrap()
 }
 
 /// Container count, sizes, unit edges and a shuffle seed.

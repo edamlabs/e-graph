@@ -11,14 +11,14 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use egraph_content::file::FilePort;
-use egraph_content::port::Port;
-use egraph_content::resolver::Resolver;
-use egraph_core::hash::sha256;
-use egraph_core::lookup::Lookup;
-use egraph_core::model::annotation::Depth;
-use egraph_core::model::graph::Graph;
-use egraph_core::model::view::View;
+use content::file::FilePort;
+use content::port::Port;
+use content::resolver::Resolver;
+use kernel::hash::sha256;
+use kernel::lookup::Lookup;
+use kernel::model::annotation::Depth;
+use kernel::model::graph::Graph;
+use kernel::model::view::View;
 use serde_json::{Value, json};
 
 const SOURCE: &str = "fn a() {}\nfn ñ() { 1 }\n";
@@ -59,7 +59,7 @@ struct Root(PathBuf);
 
 impl Root {
     fn with(name: &str, text: &str) -> Self {
-        let root = std::env::temp_dir().join(format!("egraph-content-{name}-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("content-{name}-{}", std::process::id()));
         fs::create_dir_all(&root).unwrap();
         fs::write(root.join("lib.rs"), text).unwrap();
         Self(root)

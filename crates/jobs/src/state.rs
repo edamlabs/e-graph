@@ -4,9 +4,9 @@ use std::fmt::{self, Write};
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use egraph_core::model::annotation::Depth;
-use egraph_engine::annotator::{API_VERSION, Cascade, Content, Manifest, Mode, Scope};
-use egraph_engine::tuning::Tuning;
+use engine::annotator::{API_VERSION, Cascade, Content, Manifest, Mode, Scope};
+use engine::tuning::Tuning;
+use kernel::model::annotation::Depth;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -196,7 +196,7 @@ pub struct Spec {
     pub manifest: Manifest,
     /// How to start the annotator; absent for a job run in the process that submitted it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub launch: Option<egraph_engine::stdio::Spec>,
+    pub launch: Option<engine::stdio::Spec>,
     /// The node the job is about; the whole graph when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub node: Option<String>,
@@ -223,7 +223,7 @@ impl Spec {
         graph: PathBuf,
         digest: String,
         manifest: Manifest,
-        launch: Option<egraph_engine::stdio::Spec>,
+        launch: Option<engine::stdio::Spec>,
         aim: Aim,
         tuning: Tuning,
     ) -> Self {
@@ -244,7 +244,7 @@ impl Spec {
     #[must_use]
     pub fn fetch(graph: PathBuf, digest: String, aim: Aim, tuning: Tuning) -> Self {
         let manifest = Manifest {
-            namespace: egraph_core::model::annotation::Namespace {
+            namespace: kernel::model::annotation::Namespace {
                 name: Self::FETCH.to_owned(),
                 version: "1".to_owned(),
                 provenance: Self::FETCH.to_owned(),

@@ -4,32 +4,32 @@ roots = ["crates"]
 
 ##### LAYOUT #####
 [layout.core]
-crates = "crates/core"
+crates = "crates/kernel"
 depends = []
 
 [layout.content]
 crates = "crates/content"
-depends = ["egraph-core"]
+depends = ["kernel"]
 
 [layout.engine]
 crates = "crates/engine"
-depends = ["egraph-core"]
+depends = ["kernel"]
 
 [layout.jobs]
 crates = "crates/jobs"
-depends = ["egraph-core", "egraph-engine", "egraph-content"]
+depends = ["kernel", "engine", "content"]
 
 [layout.drivers]
 crates = "crates/drivers/*"
-depends = ["egraph-core", "egraph-naming"]
+depends = ["kernel", "port"]
 
 [layout.sdk]
 crates = "crates/sdk"
-depends = ["egraph-core", "egraph-engine"]
+depends = ["kernel", "engine"]
 
 [layout.wasm]
 crates = "crates/wasm"
-depends = ["egraph-core"]
+depends = ["kernel"]
 
 [layout.cli]
 crates = "crates/cli"
@@ -37,7 +37,7 @@ depends = ["*"]
 
 [layout.domains]
 crates = "crates/domains/*"
-depends = ["egraph-core", "egraph-engine"]
+depends = ["kernel", "engine"]
 modules = ["lib", "engine", "facts", "adapters", "model", "rules", "view", "bank"]
 required = ["lib", "engine", "facts", "model", "view", "bank"]
 

@@ -13,9 +13,9 @@ use std::path::Path;
 use std::time::Instant;
 
 use clap::ValueEnum;
-use egraph_core::model::graph::Graph;
-use egraph_naming::Scope;
+use kernel::model::graph::Graph;
 use oxigraph::model::{GraphName, NamedNode};
+use port::Scope;
 use serde::Serialize;
 
 use crate::bank::Engine;

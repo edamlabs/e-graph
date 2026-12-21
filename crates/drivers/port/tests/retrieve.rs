@@ -5,9 +5,9 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use egraph_core::model::graph::Graph;
-use egraph_naming::NamingError;
-use egraph_naming::retrieve::{Answer, Direction, Hops, Path as Route, Reference, Retrieve, Shape};
+use kernel::model::graph::Graph;
+use port::NamingError;
+use port::retrieve::{Answer, Direction, Hops, Path as Route, Reference, Retrieve, Shape};
 
 fn typed() -> Graph {
     let path: PathBuf = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tests/resources/drivers/typed.json");

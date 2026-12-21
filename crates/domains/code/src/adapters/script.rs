@@ -7,7 +7,7 @@ mod parse;
 mod scope;
 mod visit;
 
-use egraph_engine::Source;
+use engine::Source;
 
 use crate::adapters::script::parse::Collect;
 use crate::adapters::script::scope::Project;

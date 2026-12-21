@@ -5,9 +5,9 @@ use std::sync::Arc;
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use egraph_core::model::annotation::Depth;
-use egraph_jobs::exec::Exec;
-use egraph_jobs::state::Aim;
+use jobs::exec::Exec;
+use jobs::state::Aim;
+use kernel::model::annotation::Depth;
 use serde::Deserialize;
 
 use crate::serve::Door;

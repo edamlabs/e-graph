@@ -1,4 +1,4 @@
-//! `egraph-ontology`: an RDF ontology (OWL/RDF-XML, Turtle, N-Triples) as `graph.json` and `view.json`.
+//! `ontology`: an RDF ontology (OWL/RDF-XML, Turtle, N-Triples) as `graph.json` and `view.json`.
 
 use std::fs::{self, File};
 use std::io::BufReader;
@@ -7,12 +7,12 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 use clap::Parser;
-use egraph_sparql::error::Result;
-use egraph_sparql::ontology::{convert, format};
+use sparql::error::Result;
+use sparql::ontology::{convert, format};
 
 /// Convert an ontology into the documents `egraph validate` and `egraph project` read.
 #[derive(Debug, Parser)]
-#[command(name = "egraph-ontology", version)]
+#[command(name = "ontology", version)]
 struct Cli {
     /// The ontology file; its extension names the syntax (`owl`, `rdf`, `ttl`, `nt`).
     #[arg(long)]
@@ -49,7 +49,7 @@ fn main() -> ExitCode {
     match run(&Cli::parse()) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
-            eprintln!("egraph-ontology: {e}");
+            eprintln!("ontology: {e}");
             ExitCode::FAILURE
         }
     }

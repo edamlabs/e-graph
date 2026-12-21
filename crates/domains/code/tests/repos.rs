@@ -14,11 +14,11 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use egraph_code::adapters;
-use egraph_code::engine::Code;
-use egraph_core::hash::sha256;
-use egraph_core::model::graph::{Graph, Node};
-use egraph_engine::Source;
+use code::adapters;
+use code::engine::Code;
+use engine::Source;
+use kernel::hash::sha256;
+use kernel::model::graph::{Graph, Node};
 
 /// Lowest agreement (Jaccard) each set may show: the bars of `tools/repos/parity.mjs`.
 const BARS: [(&str, f64); 4] = [("modules", 1.0), ("files", 1.0), ("functions", 0.99), ("imports", 0.98)];
@@ -197,8 +197,8 @@ fn unlocated(root: &Path, graph: &Graph) -> Vec<String> {
 /// Scan `repo` (under `scope`) reading `language` (its extensions, comma-separated), validate, and hold each set to its bar against Archify's graph.
 fn parity(repo: &str, scope: &str, language: &str) {
     let extensions: Vec<String> = language.split(',').map(str::to_owned).collect();
-    let emit = egraph_engine::run(&Code::of(&extensions), &checkout(repo).join(scope)).unwrap();
-    egraph_core::validate(&emit.graph, &emit.view).unwrap();
+    let emit = engine::run(&Code::of(&extensions), &checkout(repo).join(scope)).unwrap();
+    kernel::validate(&emit.graph, &emit.view).unwrap();
     let theirs: Graph = serde_json::from_str(
         &fs::read_to_string(home().join("tests/resources/archify").join(repo).join("graph.json")).unwrap(),
     )
@@ -238,8 +238,8 @@ fn parity(repo: &str, scope: &str, language: &str) {
 fn integrity(repo: &str, scope: &str, language: &str, floor: [usize; 3]) {
     let root = checkout(repo).join(scope);
     let extensions: Vec<String> = language.split(',').map(str::to_owned).collect();
-    let emit = egraph_engine::run(&Code::of(&extensions), &root).unwrap();
-    egraph_core::validate(&emit.graph, &emit.view).unwrap();
+    let emit = engine::run(&Code::of(&extensions), &root).unwrap();
+    kernel::validate(&emit.graph, &emit.view).unwrap();
     let by: HashMap<&str, &Node> = emit.graph.nodes.iter().map(|n| (n.id.as_str(), n)).collect();
     let functions: Vec<&Node> = emit.graph.nodes.iter().filter(|n| n.label == "Function").collect();
     let files: Vec<&Node> = emit.graph.nodes.iter().filter(|n| n.label == "File").collect();

@@ -1,7 +1,7 @@
 ##### WORKSPACE #####
 [workspace]
 resolver = "3"
-members = ["crates/cli", "crates/content", "crates/core", "crates/domains/*", "crates/drivers/*", "crates/engine", "crates/jobs", "crates/sdk", "crates/wasm"]
+members = ["crates/cli", "crates/content", "crates/kernel", "crates/domains/*", "crates/drivers/*", "crates/engine", "crates/jobs", "crates/sdk", "crates/wasm"]
 ### Downloaded repositories carry their own manifests; cargo must never take them for members.
 exclude = ["tests/resources/repos"]
 
@@ -14,12 +14,12 @@ rust-version = "1.100.0"
 publish = false
 
 [workspace.dependencies]
-egraph-content = { path = "crates/content", version = "0.1.0" }
-egraph-core = { path = "crates/core", version = "0.1.0" }
-egraph-engine = { path = "crates/engine", version = "0.1.0" }
-egraph-jobs = { path = "crates/jobs", version = "0.1.0" }
-egraph-naming = { path = "crates/drivers/naming", version = "0.1.0" }
-egraph-code = { path = "crates/domains/code", version = "0.1.0" }
+content = { path = "crates/content", version = "0.1.0" }
+kernel = { path = "crates/kernel", version = "0.1.0" }
+engine = { path = "crates/engine", version = "0.1.0" }
+jobs = { path = "crates/jobs", version = "0.1.0" }
+port = { path = "crates/drivers/port", version = "0.1.0" }
+code = { path = "crates/domains/code", version = "0.1.0" }
 ### jscpd 5.4.3 as its lockfile resolved it: its tokenizer and the detection beneath it, pinned so the tokens never drift.
 cpd-core = "=0.1.23"
 cpd-tokenizer = "=0.1.22"

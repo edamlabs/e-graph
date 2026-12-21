@@ -1,9 +1,9 @@
 # Drivers: a graph document in a graph database, and the database's own algorithms
 
 A **driver** takes a `graph/0.1` document to an engine outside (or inside) the process, reads it back, and runs the
-engine's **native** algorithm on it, returning `vertex → value`. The crate is `egraph-cypher` (`crates/drivers/cypher`),
-layer `drivers`: it depends on `egraph-core` and `egraph-naming`, and the engine clients are reachable only through it
-(`[bans]` in `deny.toml`). The identifier rule and the scope live in `egraph-naming` (`crates/drivers/naming`), not in the core: a driver is an
+engine's **native** algorithm on it, returning `vertex → value`. The crate is `cypher` (`crates/drivers/cypher`),
+layer `drivers`: it depends on `kernel` and `port`, and the engine clients are reachable only through it
+(`[bans]` in `deny.toml`). The identifier rule and the scope live in `port` (`crates/drivers/port`), not in the core: a driver is an
 external element, and having none must change nothing the core does; `[bans]` lets only the drivers link it. One provider per engine, each with its **statement bank** (`src/bank/<engine>.rs`, a typed enum:
 schema, load, read back, projection, algorithm calls): no Cypher text lives in logic.
 
@@ -18,7 +18,7 @@ A startup probe reads the server version and refuses one that is not the pinned 
 ## Versions and compatibility
 
 The driver is external to the core and versions apart from it: a dialect standard or an engine moves on its own, and
-having no driver changes nothing the core does. `egraph-cypher` and `egraph-naming` each carry their own `version` in
+having no driver changes nothing the core does. `cypher` and `port` each carry their own `version` in
 their `Cargo.toml` and their own `CHANGELOG.md` (the repo-root changelog is the core's).
 
 `crates/drivers/cypher/compat.toml` is the single source of what this driver targets, and no table here repeats it:
@@ -31,13 +31,13 @@ their `Cargo.toml` and their own `CHANGELOG.md` (the repo-root changelog is the 
   and its version.
 - `[[deviation]]`: what an engine does differently, measured (the list under "Differences measured" below).
 
-`egraph-naming` has no engine: its `compat.toml` holds only its version, `release_tag` and the contract.
-`cargo test -p egraph-cypher --test compat` (no Docker) holds the manifest equal to the code: the image and server prefix
+`port` has no engine: its `compat.toml` holds only its version, `release_tag` and the contract.
+`cargo test -p cypher --test compat` (no Docker) holds the manifest equal to the code: the image and server prefix
 to the bank (`bank::server`), the client versions to `Cargo.lock`, the images to `tools/drivers/up.sh`, the contract to
 `graph::SCHEMA`, and each `tested` engine to a test named `<engine>_...`. Moving an engine means editing the bank, the
 manifest, the changelog and the driver version together; the gate refuses a partial move.
 
-**Release tags**: `egraph-cypher-vX.Y.Z`, `egraph-naming-vX.Y.Z` (and `egraph-sparql-vX.Y.Z`, see `15-SPARQL.md`), one
+**Release tags**: `cypher-vX.Y.Z`, `port-vX.Y.Z` (and `sparql-vX.Y.Z`, see `15-SPARQL.md`), one
 per crate, semver on the driver's own surface and compatibility: a new engine or dialect version is a minor, a dropped
 one or a changed contract a major. The core's tags are its own and never move a driver's.
 
@@ -51,14 +51,14 @@ testing and verifying what was imported, not to rival the engine's own clients. 
 
 ## Typed and flat
 
-`Mode` (`egraph_naming`) is `Typed` (the default) or `Flat`. **Typed** is what a system downstream wants: the store
+`Mode` (`port`) is `Typed` (the default) or `Flat`. **Typed** is what a system downstream wants: the store
 holds `(:Module)-[:IMPORTS]->(:Module)`, a label per node label, a type per edge label, and `id` is unique per label
 (constraint on Neo4j, index on Memgraph, primary key of the node table on Ladybug). **Flat** is the mapping below, one
 label and one type for all, which the bench measures: the arms set it explicitly (`--mode flat` is their default), so
 `make bench` numbers do not move. Neither mode relabels: the graph's labels are written as they come, renamed only to
 fit the dialect, and relabelling is the core's job upstream (`relabel/0.1`).
 
-**The identifier rule** (`egraph_naming`, the same for every driver):
+**The identifier rule** (`port`, the same for every driver):
 
 - A node label is `PascalCase`, an edge label `UPPER_SNAKE`. A label is cut into words at every character that is not
   an ASCII letter or digit and at every lower-to-upper step (`HTTPServer` is `HTTP`, `Server`); `my-label`, `my_label`
@@ -85,7 +85,7 @@ empty store), the BFS and SSSP sources are matched by scope and `id`.
 ### Scope: an ingest owns what it wrote
 
 The importer writes into a database that is someone else's. A typed ingest therefore never clears the database: it
-replaces what **its own scope** wrote, and nothing else. `Mapping::scope` (`egraph_naming::Scope`: a non-empty word of
+replaces what **its own scope** wrote, and nothing else. `Mapping::scope` (`port::Scope`: a non-empty word of
 ASCII letters, digits, `_` and `-`, not starting with `-`) is **required** for typed mode; without it the load fails
 with `Error::NoScope`. There is no default, deliberately: a default scope, or one derived from the graph's `domain` or
 `title` (both optional and not unique), would make two imports that never met replace each other silently, which is
@@ -117,7 +117,7 @@ between two labels, in the document's words.
 
 ## Retrieval
 
-`Provider::retrieve(&Retrieve) -> Answer` (`egraph_naming::retrieve`, the vocabulary every driver shares) answers five
+`Provider::retrieve(&Retrieve) -> Answer` (`port::retrieve`, the vocabulary every driver shares) answers five
 questions over a typed, scoped ingest, and nothing else is asked of an engine here. A request names labels and types as the
 document does; the mapping turns them into `Ident`s (a label with no name is `Error::Naming`, flat is `Error::Flat`, no
 scope `Error::NoScope`), so no request text reaches a statement; the one value that is data, a name, is a parameter.
@@ -132,7 +132,7 @@ scope `Error::NoScope`), so no request text reaches a statement; the one value t
 
 An id or a label the store lacks asks for nothing (no node, no neighbours, an empty pattern, no path, an empty subgraph);
 it is not an error. Everything is read inside the scope: the marker label and `scope` on the servers, the scope's keys
-and column on Ladybug. The answers are held equal, in the tests and on LDBC SNB SF0.1, to `egraph_naming::retrieve::Reference`,
+and column on Ladybug. The answers are held equal, in the tests and on LDBC SNB SF0.1, to `port::retrieve::Reference`,
 the same questions answered from the graph in process (any shortest path counts; a path is checked as a walk of the
 right ends and length).
 
@@ -148,7 +148,7 @@ The GQL dialect differs from Cypher in the path statement only; the rest is the 
 members of the banks (`TypedStatement`, `Neo4jStatement::PathTyped`, `MemgraphStatement::PathTyped`,
 `LadybugStatement::*Scoped`), composed once in `retrieve.rs` over what each engine reads.
 
-`egraph-cypher-retrieve --engine ... --dataset <dir> [--dialect cypher|gql] [--seed N] [--count N] --out <dir>` ingests a
+`cypher-retrieve --engine ... --dataset <dir> [--dialect cypher|gql] [--seed N] [--count N] --out <dir>` ingests a
 dataset typed and scoped, answers `count` seeded requests of each kind, checks each against the oracle and writes the
 count equal and the p50 and p99 latency of one client: a smoke, not a benchmark.
 
@@ -180,7 +180,7 @@ One model for the three engines, so one fixture, one test and one arm serve them
 | Ladybug | two CSV files and `COPY Node FROM`, `COPY EDGE FROM` | 1.6 s |
 
 The Bolt path is the portable one, not the fastest an engine has. The native paths are built, as an explicit
-`Load::Native` beside `Load::Bolt` (`egraph-cypher-import --engine neo4j|memgraph|ladybug --load bolt|native`), and
+`Load::Native` beside `Load::Bolt` (`cypher-import --engine neo4j|memgraph|ladybug --load bolt|native`), and
 they write the same typed, scoped result, checked by counts per label and per type against the dataset's (and by a
 full read-back on small graphs). Measured on LDBC SNB SF1 (3.18M nodes, 17.3M edges, typed), median of 3 native runs
 and one Bolt run, on a shared machine (load 5-16); every figure and the other datasets are in the ingest report.
@@ -248,7 +248,7 @@ the node count before a traversal.
 
 ## The arm
 
-`egraph-cypher-arm --engine neo4j|memgraph|ladybug --dataset <dir> --algorithm <name> --out <dir> [--threads N] [--dialect cypher|gql] [--mode flat|typed] [--scope <name>]`
+`cypher-arm --engine neo4j|memgraph|ladybug --dataset <dir> --algorithm <name> --out <dir> [--threads N] [--dialect cypher|gql] [--mode flat|typed] [--scope <name>]`
 reads `<dir>/<name>.v`, `.e` and `.properties` (Graphalytics: source vertices, PageRank and CDLP iterations, damping,
 directedness), loads, runs, and writes `bench/1`: `result.json` (`load_ms`, `project_ms`, `algorithm_ms`, `rss_kb`,
 `output`, `notes`) and `output.tsv`, one `vertex<TAB>value` per line, numeric ids in numeric order. An engine that lacks
@@ -262,7 +262,7 @@ is not readable; `notes` says which.
 make drivers-up        # downloads the GDS jar once into target/drivers/plugins; containers on 45790, 45791, 45792; ids in target/drivers
 make drivers-test      # every ignored test of the crate (engines, typed) against them, one thread (the servers hold one graph)
 make drivers-down      # kills by the kept ids
-cargo test -p egraph-cypher    # Ladybug, no server needed
+cargo test -p cypher    # Ladybug, no server needed
 ```
 
 Ports 45790-45792 sit in the 45xxx family; the host's ephemeral range overlaps it (`32768-60999`), so a start can find
@@ -273,4 +273,4 @@ a port taken by a client socket: `docker run` then fails with `address already i
 `deny.toml` gains `CDLA-Permissive-2.0` (`webpki-roots`, the Mozilla roots `neo4rs` links for TLS): a permissive data
 licence, no copyleft. `lbug` is MIT, `neo4rs` MIT. Seven RUSTSEC *unmaintained* advisories reach the tree through
 `neo4rs` (`instant`, `paste`, `backoff`, `rustls-pemfile`, `chrono`, `chrono-tz`, `chrono-tz-build`) and are ignored
-by id with a reason; none touches `egraph-core`. The GDS plugin jar is a server-side download, never linked.
+by id with a reason; none touches `kernel`. The GDS plugin jar is a server-side download, never linked.

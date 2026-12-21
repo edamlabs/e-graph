@@ -12,8 +12,8 @@ use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
 
-use egraph_core::model::graph::Graph;
-use egraph_naming::Ident;
+use kernel::model::graph::Graph;
+use port::Ident;
 
 pub use crate::bank::memgraph::ABSENT;
 use crate::csv;

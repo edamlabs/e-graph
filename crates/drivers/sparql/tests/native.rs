@@ -7,19 +7,19 @@ use std::collections::HashSet;
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 
-use egraph_core::model::graph::Graph;
-use egraph_naming::Scope;
-use egraph_sparql::bank::Engine;
-use egraph_sparql::counts::Counts;
-use egraph_sparql::dataset;
-use egraph_sparql::engine::http::nquads;
-use egraph_sparql::engine::memory::MemoryStore;
-use egraph_sparql::error::Error;
-use egraph_sparql::ingest::{Load, Race, Verified};
-use egraph_sparql::mapping::Mapping;
-use egraph_sparql::rdf::{decode, encode, held, triples};
-use egraph_sparql::store::Triplestore;
+use kernel::model::graph::Graph;
 use oxigraph::model::{GraphName, NamedNode};
+use port::Scope;
+use sparql::bank::Engine;
+use sparql::counts::Counts;
+use sparql::dataset;
+use sparql::engine::http::nquads;
+use sparql::engine::memory::MemoryStore;
+use sparql::error::Error;
+use sparql::ingest::{Load, Race, Verified};
+use sparql::mapping::Mapping;
+use sparql::rdf::{decode, encode, held, triples};
+use sparql::store::Triplestore;
 
 fn typed() -> Graph {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tests/resources/drivers/typed.json");
@@ -105,7 +105,7 @@ fn oxigraph_file_load_replaces_its_graph_and_keeps_the_rest() {
     let dir = work("oxigraph-keeps");
     let mut store = MemoryStore::open().unwrap();
     let user = GraphName::NamedNode(NamedNode::new("http://example.org/user/graph").unwrap());
-    let theirs = encode(&typed(), &Mapping::new(egraph_naming::Mode::Flat)).unwrap();
+    let theirs = encode(&typed(), &Mapping::new(port::Mode::Flat)).unwrap();
     store.replace(user.clone(), held(theirs.clone())).unwrap();
     let map = alpha();
     let name = GraphName::NamedNode(NamedNode::new(map.graph().unwrap().unwrap()).unwrap());
@@ -135,7 +135,7 @@ fn a_load_into_a_store_that_has_data_is_refused_where_the_loader_builds_a_databa
     let dir = work("fuseki-refuses");
     fs::write(dir.join("stale"), "x").unwrap();
     assert!(matches!(
-        egraph_sparql::engine::fuseki::load_offline(&dir.join("records"), &dir, &dir.join("none.nq")),
+        sparql::engine::fuseki::load_offline(&dir.join("records"), &dir, &dir.join("none.nq")),
         Err(Error::Unsupported(_))
     ));
 }

@@ -1,10 +1,10 @@
-# egraph-cypher: what this driver targets, in one place. `tests/compat.rs` holds it equal to the code, Cargo.lock,
+# cypher: what this driver targets, in one place. `tests/compat.rs` holds it equal to the code, Cargo.lock,
 # tools/drivers/up.sh and the live tests. Edit here first; the spec (docs/spec/14-DRIVERS.md) points here.
 # A driver moves apart from the core: bump `version` (and CHANGELOG.md) when a standard, an engine or a client moves.
 schema = "compat/1"
-driver = "egraph-cypher"
+driver = "cypher"
 version = "0.1.0"
-release_tag = "egraph-cypher-v0.1.0"
+release_tag = "cypher-v0.1.0"
 
 [contract]
 # The core document this driver loads and reads back. A new core contract is a new line here, never an edit.
@@ -84,7 +84,7 @@ verified = "2026-12-18"
 ##### RETRIEVAL #####
 # The basic retrieval of a typed, scoped ingest (docs/spec/14-DRIVERS.md "Retrieval"): `retrieval` is what each engine
 # answers, `retrieval_client` the questions it composes from native statements (one per frontier) because no single
-# statement of its dialect bounds the work. Held equal to egraph_naming::retrieve::Shape by tests/compat.rs.
+# statement of its dialect bounds the work. Held equal to port::retrieve::Shape by tests/compat.rs.
 
 ##### DEVIATIONS (measured; docs/spec/14-DRIVERS.md "Differences measured") #####
 

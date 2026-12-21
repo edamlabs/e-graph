@@ -5,13 +5,13 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use clap::{Subcommand, ValueEnum};
-use egraph_core::model::annotation::Depth;
-use egraph_core::model::graph::Graph;
-use egraph_engine::annotator::Mode;
-use egraph_engine::config::{Config, Loaded};
-use egraph_jobs::state::{Aim, JobId, Spec, Status};
-use egraph_jobs::store::Store;
-use egraph_jobs::worker::Worker;
+use engine::annotator::Mode;
+use engine::config::{Config, Loaded};
+use jobs::state::{Aim, JobId, Spec, Status};
+use jobs::store::Store;
+use jobs::worker::Worker;
+use kernel::model::annotation::Depth;
+use kernel::model::graph::Graph;
 use serde::Serialize;
 
 use crate::Failure;
@@ -85,7 +85,7 @@ fn say(value: &impl Serialize) -> Result<(), Failure> {
     writeln!(io::stdout(), "{line}").map_err(|e| Failure("io", e.to_string()))
 }
 
-fn job(error: &egraph_jobs::store::Error) -> Failure {
+fn job(error: &jobs::store::Error) -> Failure {
     Failure("job", error.to_string())
 }
 
@@ -93,7 +93,7 @@ fn job(error: &egraph_jobs::store::Error) -> Failure {
 pub fn submit(dir: &Path, graph: &Path, loaded: &Loaded, aim: &Aim) -> Result<Vec<Status>, Failure> {
     let path = fs::canonicalize(graph).map_err(|e| Failure("io", format!("{}: {e}", graph.display())))?;
     let bytes = fs::read(&path).map_err(|e| Failure("io", format!("{}: {e}", path.display())))?;
-    let digest = egraph_core::digest(
+    let digest = kernel::digest(
         &serde_json::from_slice::<Graph>(&bytes).map_err(|e| Failure("parse", format!("{}: {e}", path.display())))?,
     );
     let store = Store::new(dir);

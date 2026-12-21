@@ -396,4 +396,4 @@ pub const EDGE_LABEL: &str = "edge";
 /// The schema tag of an arm's result.
 pub const BENCH_SCHEMA: &str = "bench/1";
 /// The name of the arm in `result.json`.
-pub const ARM: &str = "egraph-sparql";
+pub const ARM: &str = "sparql";

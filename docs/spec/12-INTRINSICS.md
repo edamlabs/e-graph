@@ -21,7 +21,7 @@ What a domain knows of its nodes by parsing them is **intrinsic**; what enters t
 
 ```json
 {
-  "intrinsics": { "name": "code", "version": "1", "provenance": "egraph-code@0.1.0",
+  "intrinsics": { "name": "code", "version": "1", "provenance": "code@0.1.0",
                   "rollup": { "kind": "set", "async": "count", "language": "set" } },
   "nodes": [{ "id": "function:000042", "label": "Function", "name": "QuerySet.filter",
               "traits": { "kind": "method", "owner": "QuerySet", "visibility": "public" } }]
@@ -70,7 +70,7 @@ Edges, as the adapters settle them:
 - C++: `n::f` reads as a `method` owned by `n` even when `n` is a namespace; `main` inside a named namespace is no
   entry; `friend` definitions are free functions.
 
-Gate: the core's `intrinsics` tests (`crates/core/tests/intrinsics.rs`); each adapter's fixture asserting every
+Gate: the core's `intrinsics` tests (`crates/kernel/tests/intrinsics.rs`); each adapter's fixture asserting every
 function's traits.
 
 ## Loading: intrinsics at once, extrinsics on demand
@@ -99,13 +99,13 @@ GET /slice?node=<id>&depth=node|subtree
 - `/load` says what a node, or its subtree, weighs before anything runs, so a caller can size batches and choose inline
   or async: `nodes` the count, `levels` the nodes per containment level (level 0 is the node), `bytes` the sum of
   `source.range.end - start` over those nodes. A whole-file node (a `uri`, no range) counts no bytes: the file's size is
-  the content crate's business, and its functions' ranges already count the text. `egraph_core::lookup::Lookup::load`
+  the content crate's business, and its functions' ranges already count the text. `kernel::lookup::Lookup::load`
   answers from tables built once with the index (O(n)), in O(levels · log n) per ask: it never walks the subtree.
-  Gate: `crates/core/tests/load.rs` (against a naive walk, every node), `crates/cli/tests/serve.rs`.
+  Gate: `crates/kernel/tests/load.rs` (against a naive walk, every node), `crates/cli/tests/serve.rs`.
 - `/slice` is the structure of a slice, for an exporter: the nodes `depth` reaches (the node first, depth first), as the
   graph holds them, and the edges whose two ends are both among them, in the graph's order
-  (`egraph_core::lookup::Lookup::cut`, one pass over the edges). Layers and content are their own asks.
-  Gate: `crates/core/tests/lookup.rs`, `crates/cli/tests/serve.rs`.
+  (`kernel::lookup::Lookup::cut`, one pass over the edges). Layers and content are their own asks.
+  Gate: `crates/kernel/tests/lookup.rs`, `crates/cli/tests/serve.rs`.
 - Refusals are the core's codes: `unknown-node` (404), `undeclared-namespace` and a malformed query (400).
 
 ### Work on demand
@@ -150,13 +150,13 @@ DELETE /jobs/<id>            → cancel: the worker is signalled by pid and kill
 
 Gate: `crates/cli/tests/work.rs` (`/annotators`, the preflight, a live door, a stdio cascade probe `tests/resources/annotators/tally.py`, real
 workers).
-- The graph is validated and indexed once (`egraph_core::lookup::Lookup`); a request walks only the subtree asked.
+- The graph is validated and indexed once (`kernel::lookup::Lookup`); a request walks only the subtree asked.
   Answers are open to any origin: the door is local, the viewer is served elsewhere.
 - The renderer takes `door` (the door's URL: a selected container, unit or element is asked for once, then cached)
   and `under` (graph ids whose subtrees are asked as soon as the projection is drawn). What arrives lands on the
   projection's items, so panel and filter read it as their own; `data-egraph-lazy` reads `loading`, `ready` or
   `failed`. The demo: `?door=<url>&under=<id,…>`.
 
-Gate: `crates/core/tests/lookup.rs`, `crates/cli/tests/serve.rs` (a live door over HTTP), `renderer/tests/lazy.test.js`,
+Gate: `crates/kernel/tests/lookup.rs`, `crates/cli/tests/serve.rs` (a live door over HTTP), `renderer/tests/lazy.test.js`,
 `renderer/tests/intrinsics.test.js`, and `tests/integration/lazy.spec.mjs` (traits, a click, a preloaded parent, a
 dead door) in `make acceptance`.

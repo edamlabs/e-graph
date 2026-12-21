@@ -5,8 +5,8 @@ use std::sync::Arc;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use egraph_jobs::state::{JobId, Work};
-use egraph_jobs::store::Store;
+use jobs::state::{JobId, Work};
+use jobs::store::Store;
 
 use crate::serve::Door;
 use crate::serve::refusal::Refusal;

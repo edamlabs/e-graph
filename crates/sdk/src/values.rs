@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use egraph_core::model::annotation::Aggregation;
+use kernel::model::annotation::Aggregation;
 use serde_json::Value;
 
 /// A namespace's values for one target: each field a key, each key's roll-up declared once, on the type.
@@ -22,7 +22,7 @@ pub trait Values: Send + 'static {
 /// An `Option` field left `None` writes nothing.
 ///
 /// ```ignore
-/// egraph_sdk::values! {
+/// sdk::values! {
 ///     pub struct Risk { score: f64 => Sum, flagged: bool => Any, note: Option<String> }
 /// }
 /// ```

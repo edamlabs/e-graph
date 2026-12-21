@@ -1,5 +1,5 @@
 // Loader of the egraph core compiled to WebAssembly (`make wasm` writes ./pkg).
-import init, { initSync, project, validate } from './pkg/egraph_wasm.js';
+import init, { initSync, project, validate } from './pkg/wasm.js';
 
 /** Wasm throws the bare `code: message` string; surface it as an Error. */
 const guard = (fn) => (...docs) => {

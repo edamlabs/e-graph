@@ -2,7 +2,7 @@
 [advisories]
 version = 2
 yanked = "deny"
-# ### neo4rs 0.8.1 (the Bolt client of Neo4j and Memgraph) is the only road to these, and it reaches only egraph-cypher.
+# ### neo4rs 0.8.1 (the Bolt client of Neo4j and Memgraph) is the only road to these, and it reaches only cypher.
 ignore = [
     { id = "RUSTSEC-2024-0384", reason = "instant: unmaintained, behind neo4rs's backoff" },
     { id = "RUSTSEC-2024-0436", reason = "paste: unmaintained, a macro helper of neo4rs" },
@@ -26,21 +26,21 @@ multiple-versions = "warn"
 wildcards = "deny"
 # A parser is reachable only through its domain: nothing else may link it.
 deny = [
-    { crate = "ruff_python_parser", wrappers = ["egraph-code"] },
-    { crate = "tree-sitter", wrappers = ["egraph-code"] },
-    { crate = "tree-sitter-c", wrappers = ["egraph-code"] },
-    { crate = "tree-sitter-cpp", wrappers = ["egraph-code"] },
-    { crate = "tree-sitter-go", wrappers = ["egraph-code"] },
-    { crate = "oxc_parser", wrappers = ["egraph-code", "cpd-tokenizer"] },
-    { crate = "tree-sitter-java", wrappers = ["egraph-code"] },
-    { crate = "cpd-tokenizer", wrappers = ["egraph-code"] },
+    { crate = "ruff_python_parser", wrappers = ["code"] },
+    { crate = "tree-sitter", wrappers = ["code"] },
+    { crate = "tree-sitter-c", wrappers = ["code"] },
+    { crate = "tree-sitter-cpp", wrappers = ["code"] },
+    { crate = "tree-sitter-go", wrappers = ["code"] },
+    { crate = "oxc_parser", wrappers = ["code", "cpd-tokenizer"] },
+    { crate = "tree-sitter-java", wrappers = ["code"] },
+    { crate = "cpd-tokenizer", wrappers = ["code"] },
     # The triple stores' client and RDF parsers are reachable only through their driver.
-    { crate = "oxigraph", wrappers = ["egraph-sparql"] },
-    { crate = "ureq", wrappers = ["egraph-sparql"] },
-    { crate = "neo4rs", wrappers = ["egraph-cypher"] },
-    { crate = "lbug", wrappers = ["egraph-cypher"] },
+    { crate = "oxigraph", wrappers = ["sparql"] },
+    { crate = "ureq", wrappers = ["sparql"] },
+    { crate = "neo4rs", wrappers = ["cypher"] },
+    { crate = "lbug", wrappers = ["cypher"] },
     # The naming rule belongs to the drivers: nothing else may link it, the core never knows a database identifier.
-    { crate = "egraph-naming", wrappers = ["egraph-cypher", "egraph-sparql"] },
+    { crate = "port", wrappers = ["cypher", "sparql"] },
 ]
 
 ##### SOURCES #####

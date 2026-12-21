@@ -1,9 +1,9 @@
 //! egraph SDK: an annotator is a type that declares its namespace and the values it writes, and answers one scope with
-//! an `async` run. [`Typed`] turns it into the engine's [`egraph_engine::annotator::Annotator`]: the manifest is derived,
+//! an `async` run. [`Typed`] turns it into the engine's [`engine::annotator::Annotator`]: the manifest is derived,
 //! never written, and every batch the engine hands in runs its calls concurrently.
 //!
 //! ```ignore
-//! egraph_sdk::values! {
+//! sdk::values! {
 //!     pub struct Chars { chars: u64 => Sum, long: bool => Any }
 //! }
 //!
@@ -30,8 +30,8 @@ pub use annotator::{
     Declare, GraphAnnotator, Identity, NodeAnnotator, NodeView, PartitionAnnotator, PartitionView, SourceAnnotator,
     SourceView, Targets,
 };
-pub use egraph_core::model::annotation::Aggregation;
-pub use egraph_engine::annotator::{Cascade, Content, Failure, Mode};
+pub use engine::annotator::{Cascade, Content, Failure, Mode};
+pub use kernel::model::annotation::Aggregation;
 pub use serde_json;
 pub use typed::Typed;
 pub use values::Values;

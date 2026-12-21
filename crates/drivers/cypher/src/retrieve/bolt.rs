@@ -2,10 +2,10 @@
 
 use std::collections::BTreeSet;
 
-use egraph_core::model::graph::{Edge, Node};
-use egraph_naming::Ident;
-use egraph_naming::retrieve::{Answer, Direction, Path, Retrieve};
+use kernel::model::graph::{Edge, Node};
 use neo4rs::{BoltList, BoltString, BoltType};
+use port::Ident;
+use port::retrieve::{Answer, Direction, Path, Retrieve};
 
 use crate::bank::memgraph::MemgraphStatement;
 use crate::bank::neo4j::Neo4jStatement;

@@ -1,5 +1,5 @@
 [package]
-name = "egraph-naming"
+name = "port"
 description = "egraph driver naming: the identifier rule and the scope every driver shares, kept out of the core"
 version = "0.1.0"
 edition.workspace = true
@@ -9,7 +9,7 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
-egraph-core.workspace = true
+kernel.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]

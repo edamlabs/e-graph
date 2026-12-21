@@ -1,6 +1,6 @@
 //! Ladybug statements: schema-first DDL, bulk `COPY`, read back and the recursive-relationship traversals.
 
-use egraph_naming::{Ident, Scope};
+use port::{Ident, Scope};
 
 use crate::bank::typed::{Slot, bind};
 

@@ -1,8 +1,8 @@
 //! The locator a file and a function carry in `source`: the file and the digest of its bytes on the file; where in it
-//! a function lies on the function, which finds the digest by its uri. The core keeps it opaque; `egraph-content`
+//! a function lies on the function, which finds the digest by its uri. The core keeps it opaque; `content`
 //! reads it back.
 
-use egraph_engine::Source;
+use engine::Source;
 use serde_json::{Value, json};
 
 use crate::bank;

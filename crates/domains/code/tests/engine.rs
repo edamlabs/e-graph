@@ -9,22 +9,22 @@
 use std::fs;
 use std::path::PathBuf;
 
-use egraph_code::engine::Code;
-use egraph_core::model::graph::Graph;
-use egraph_core::model::view::Cut;
-use egraph_engine::Emit;
+use code::engine::Code;
+use engine::Emit;
+use kernel::model::graph::Graph;
+use kernel::model::view::Cut;
 use serde_json::{Value, json};
 
 fn read(code: &Code, name: &str, files: &[(&str, &str)]) -> Emit {
-    let root: PathBuf = std::env::temp_dir().join(format!("egraph-code-{name}-{}", std::process::id()));
+    let root: PathBuf = std::env::temp_dir().join(format!("code-{name}-{}", std::process::id()));
     for (path, text) in files {
         let at = root.join(path);
         fs::create_dir_all(at.parent().unwrap()).unwrap();
         fs::write(at, text).unwrap();
     }
-    let emit = egraph_engine::run(code, &root).unwrap();
+    let emit = engine::run(code, &root).unwrap();
     fs::remove_dir_all(&root).unwrap();
-    egraph_core::validate(&emit.graph, &emit.view).unwrap();
+    kernel::validate(&emit.graph, &emit.view).unwrap();
     emit
 }
 
@@ -234,7 +234,7 @@ fn a_projection_cut_at_depth_one_is_the_flat_module_projection() {
             ("main.py", "import pkg.a.x\n"),
         ],
     );
-    let nested = egraph_core::project(&emit.graph, &emit.view, &Cut::default()).unwrap();
+    let nested = kernel::project(&emit.graph, &emit.view, &Cut::default()).unwrap();
     let mut graph = emit.graph.clone();
     let module = |graph: &Graph, id: &str| {
         let mut at = id.to_owned();
@@ -261,7 +261,7 @@ fn a_projection_cut_at_depth_one_is_the_flat_module_projection() {
     let mut view = emit.view.clone();
     view.limits = None;
     view.roles.remove("Directory");
-    let plain = egraph_core::project(&graph, &view, &Cut::default()).unwrap();
+    let plain = kernel::project(&graph, &view, &Cut::default()).unwrap();
     assert_eq!(
         flat(serde_json::to_value(nested).unwrap()),
         flat(serde_json::to_value(plain).unwrap())
@@ -281,7 +281,7 @@ fn a_projection_with_no_limit_lists_the_directories_that_hold_files() {
     );
     let mut view = emit.view;
     view.limits = None;
-    let deep = egraph_core::project(&emit.graph, &view, &Cut::default()).unwrap();
+    let deep = kernel::project(&emit.graph, &view, &Cut::default()).unwrap();
     let names = deep.containers.iter().map(|c| c.path.as_str()).collect::<Vec<_>>();
     assert_eq!(names, ["pkg/a", "pkg/a/b", "pkg/a/b/c"]);
     assert_eq!(deep.units.len(), 3);

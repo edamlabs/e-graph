@@ -7,7 +7,7 @@ use std::process::Command;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use egraph_core::model::annotation::Document;
+use kernel::model::annotation::Document;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;

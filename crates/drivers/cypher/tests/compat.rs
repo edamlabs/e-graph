@@ -6,9 +6,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use egraph_core::model::graph;
-use egraph_cypher::bank::server;
-use egraph_naming::retrieve::Shape;
+use cypher::bank::server;
+use kernel::model::graph;
+use port::retrieve::Shape;
 use toml::{Table, Value};
 
 fn root() -> PathBuf {

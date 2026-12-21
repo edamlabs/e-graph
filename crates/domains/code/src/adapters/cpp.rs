@@ -15,7 +15,7 @@
 //! their name. A template function's line is its declaration's, not its `template<...>` prefix's (Archify's
 //! libclang extent may start at the prefix: unconfirmed).
 
-use egraph_engine::Source;
+use engine::Source;
 use foldhash::{HashMap, HashMapExt, HashSet};
 use tree_sitter::{Node, Parser};
 

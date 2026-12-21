@@ -10,7 +10,7 @@ mod modules;
 mod parse;
 mod scope;
 
-use egraph_engine::Source;
+use engine::Source;
 use foldhash::{HashMap, HashMapExt};
 use tree_sitter::Parser;
 

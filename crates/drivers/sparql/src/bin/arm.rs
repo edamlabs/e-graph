@@ -1,16 +1,16 @@
-//! `egraph-sparql-arm`: the SPARQL arm of the bench (`bench/1`).
+//! `sparql-arm`: the SPARQL arm of the bench (`bench/1`).
 
 use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::Parser;
-use egraph_naming::{Mode, Scope};
-use egraph_sparql::arm::{Run, run};
-use egraph_sparql::bank::{Algorithm, Engine};
+use port::{Mode, Scope};
+use sparql::arm::{Run, run};
+use sparql::bank::{Algorithm, Engine};
 
 /// Load a Graphalytics dataset into a triple store and run one algorithm over it.
 #[derive(Debug, Parser)]
-#[command(name = "egraph-sparql-arm", version)]
+#[command(name = "sparql-arm", version)]
 struct Cli {
     #[arg(long, value_enum)]
     engine: Engine,
@@ -50,7 +50,7 @@ fn main() -> ExitCode {
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
-            eprintln!("egraph-sparql-arm: {e}");
+            eprintln!("sparql-arm: {e}");
             ExitCode::FAILURE
         }
     }

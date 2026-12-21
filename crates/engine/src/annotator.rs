@@ -5,8 +5,8 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;
 
-use egraph_core::model::annotation::{AnnotationError, ErrorKind, Layers, Namespace, Values};
-use egraph_core::model::graph::{Edge, Graph, Node};
+use kernel::model::annotation::{AnnotationError, ErrorKind, Layers, Namespace, Values};
+use kernel::model::graph::{Edge, Graph, Node};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 

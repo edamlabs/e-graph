@@ -1,4 +1,4 @@
-//! `egraph-sparql-import`: the ingest race of the SPARQL family, one engine over one load path, a number of runs.
+//! `sparql-import`: the ingest race of the SPARQL family, one engine over one load path, a number of runs.
 
 use std::fs::{self, File};
 use std::io::{BufReader, Write};
@@ -6,20 +6,20 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::Parser;
-use egraph_core::model::annotation::{Annotations, Values};
-use egraph_core::model::graph::Graph;
-use egraph_naming::Scope;
-use egraph_sparql::bank::Engine;
-use egraph_sparql::dataset;
-use egraph_sparql::error::{Error, Result};
-use egraph_sparql::ingest::{Load, Measured, Race};
+use kernel::model::annotation::{Annotations, Values};
+use kernel::model::graph::Graph;
+use port::Scope;
 use serde::Serialize;
+use sparql::bank::Engine;
+use sparql::dataset;
+use sparql::error::{Error, Result};
+use sparql::ingest::{Load, Measured, Race};
 
 const SCHEMA: &str = "ingest/1";
 
 /// Time one store's load of a typed graph, over its current path or its own file loader.
 #[derive(Debug, Parser)]
-#[command(name = "egraph-sparql-import", version)]
+#[command(name = "sparql-import", version)]
 struct Cli {
     #[arg(long, value_enum)]
     engine: Engine,
@@ -147,7 +147,7 @@ fn main() -> ExitCode {
         Ok(found) if found == cli.runs => ExitCode::SUCCESS,
         Ok(_) => ExitCode::FAILURE,
         Err(error) => {
-            writeln!(std::io::stderr(), "egraph-sparql-import: {error}").ok();
+            writeln!(std::io::stderr(), "sparql-import: {error}").ok();
             ExitCode::FAILURE
         }
     }

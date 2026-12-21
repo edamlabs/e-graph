@@ -10,9 +10,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
-use egraph_core::model::graph::Graph;
-use egraph_naming::{Ident, Mode, Scope};
+use kernel::model::graph::Graph;
 use lbug::{Connection, Database, SystemConfig, Value as Cell};
+use port::{Ident, Mode, Scope};
 
 use crate::bank::ladybug::LadybugStatement;
 use crate::bank::row::param;

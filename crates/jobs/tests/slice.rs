@@ -12,15 +12,13 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use egraph_core::model::annotation::{Depth, ErrorKind, Namespace};
-use egraph_core::model::graph::Graph;
-use egraph_engine::annotator::{
-    API_VERSION, Annotator, Cascade, Content, Failure, Input, Manifest, Mode, Patch, Put, Scope,
-};
-use egraph_engine::tuning::Tuning;
-use egraph_jobs::exec::Exec;
-use egraph_jobs::state::{Aim, JobId, Spec};
-use egraph_jobs::store::Store;
+use engine::annotator::{API_VERSION, Annotator, Cascade, Content, Failure, Input, Manifest, Mode, Patch, Put, Scope};
+use engine::tuning::Tuning;
+use jobs::exec::Exec;
+use jobs::state::{Aim, JobId, Spec};
+use jobs::store::Store;
+use kernel::model::annotation::{Depth, ErrorKind, Namespace};
+use kernel::model::graph::Graph;
 use serde_json::json;
 
 const M: &str = "def one():\n    return 1\n\ndef two():\n    return 2\n";
@@ -85,13 +83,13 @@ fn graph() -> Graph {
         "schema": "graph/0.1",
         "nodes": [
             { "id": "m", "label": "File", "name": "m",
-              "source": { "uri": "m.py", "hash": egraph_core::hash::sha256(M.as_bytes()) } },
+              "source": { "uri": "m.py", "hash": kernel::hash::sha256(M.as_bytes()) } },
             { "id": "m.one", "label": "Fn", "name": "one", "parent": "m",
               "source": { "uri": "m.py", "range": range(M, "def one():\n    return 1\n") } },
             { "id": "m.two", "label": "Fn", "name": "two", "parent": "m",
               "source": { "uri": "m.py", "range": range(M, "def two():\n    return 2\n") } },
             { "id": "n", "label": "File", "name": "n",
-              "source": { "uri": "n.py", "hash": egraph_core::hash::sha256(N.as_bytes()) } },
+              "source": { "uri": "n.py", "hash": kernel::hash::sha256(N.as_bytes()) } },
             { "id": "n.three", "label": "Fn", "name": "three", "parent": "n",
               "source": { "uri": "n.py", "range": range(N, "def three():\n    return 3\n") } }
         ],
@@ -112,7 +110,7 @@ fn tree(name: &str) -> PathBuf {
 fn spec(annotator: &dyn Annotator, node: Option<&str>, depth: Option<Depth>, root: Option<&PathBuf>) -> Spec {
     Spec::annotate(
         PathBuf::new(),
-        egraph_core::digest(&graph()),
+        kernel::digest(&graph()),
         annotator.manifest().clone(),
         None,
         Aim {
@@ -124,7 +122,7 @@ fn spec(annotator: &dyn Annotator, node: Option<&str>, depth: Option<Depth>, roo
     )
 }
 
-fn run(annotator: &Arc<dyn Annotator>, spec: &Spec) -> egraph_core::model::annotation::Document {
+fn run(annotator: &Arc<dyn Annotator>, spec: &Spec) -> kernel::model::annotation::Document {
     Exec::run(&graph(), Arc::clone(annotator), spec, &|_| ())
         .unwrap()
         .document
@@ -138,10 +136,10 @@ fn a_job_over_a_subtree_writes_only_its_nodes() {
     assert_eq!(written, ["m", "m.one", "m.two"]);
     assert_eq!(
         document.digest,
-        Some(egraph_core::digest(&graph())),
+        Some(kernel::digest(&graph())),
         "stamped with the whole graph's digest"
     );
-    egraph_core::merge(graph(), &[document]).unwrap();
+    kernel::merge(graph(), &[document]).unwrap();
 }
 
 #[test]

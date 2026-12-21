@@ -3,7 +3,7 @@
 //! A label or a relationship type cannot be a parameter, so a statement carries a slot and the text is bound from the
 //! [`Ident`]s of the mapping: names made by one rule, `[A-Za-z0-9_]`, never the user's own text.
 
-use egraph_naming::Ident;
+use port::Ident;
 
 /// Where an identifier goes in a statement.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

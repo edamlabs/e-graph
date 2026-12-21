@@ -2,11 +2,11 @@
 
 #![allow(clippy::unwrap_used, clippy::panic, reason = "a failed lookup is the test failing")]
 
-use egraph_code::adapters::c::C;
-use egraph_code::adapters::{Language, Tree};
-use egraph_code::facts::cpp::{CppFacts, Include};
-use egraph_code::facts::{Extra, Facts, Traits, Visibility};
-use egraph_engine::Source;
+use code::adapters::c::C;
+use code::adapters::{Language, Tree};
+use code::facts::cpp::{CppFacts, Include};
+use code::facts::{Extra, Facts, Traits, Visibility};
+use engine::Source;
 
 fn parse(text: &str) -> Facts {
     C.parse(&Source::new("m.c", text))

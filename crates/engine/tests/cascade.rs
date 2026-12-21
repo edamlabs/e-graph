@@ -11,14 +11,14 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
-use egraph_core::model::annotation::{Aggregation, Annotations, ErrorKind, Namespace};
-use egraph_core::model::graph::{Graph, Node};
-use egraph_engine::annotator::{
+use engine::annotator::{
     API_VERSION, Annotator, Cascade, Content, Failure, Input, Manifest, Mode, Patch, Put, Refusal, Registry, Scope,
 };
-use egraph_engine::config::Config;
-use egraph_engine::schedule::Schedule;
-use egraph_engine::tuning::Tuning;
+use engine::config::Config;
+use engine::schedule::Schedule;
+use engine::tuning::Tuning;
+use kernel::model::annotation::{Aggregation, Annotations, ErrorKind, Namespace};
+use kernel::model::graph::{Graph, Node};
 use serde_json::json;
 
 type Body = dyn Fn(&Input<'_>) -> Result<Patch, Failure> + Send + Sync;

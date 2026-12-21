@@ -2,8 +2,8 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use egraph_core::model::annotation::{Layers, Values};
-use egraph_core::model::graph::{Graph, Node};
+use kernel::model::annotation::{Layers, Values};
+use kernel::model::graph::{Graph, Node};
 
 use crate::annotator::Input;
 use crate::schedule::Texts;

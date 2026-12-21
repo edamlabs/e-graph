@@ -6,9 +6,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use egraph_core::model::graph;
-use egraph_naming::retrieve::Shape;
-use egraph_sparql::bank::{FUSEKI_IMAGE, QLEVER_IMAGE};
+use kernel::model::graph;
+use port::retrieve::Shape;
+use sparql::bank::{FUSEKI_IMAGE, QLEVER_IMAGE};
 use toml::{Table, Value};
 
 fn root() -> PathBuf {

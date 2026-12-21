@@ -5,7 +5,7 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
 
-use egraph_core::model::graph::{Edge, Graph};
+use kernel::model::graph::{Edge, Graph};
 
 use crate::bank::{EDGE_LABEL, VERTEX_LABEL};
 use crate::build;

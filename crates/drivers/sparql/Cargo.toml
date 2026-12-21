@@ -1,5 +1,5 @@
 [package]
-name = "egraph-sparql"
+name = "sparql"
 description = "egraph SPARQL driver: a graph as RDF in Oxigraph, QLever and Jena Fuseki, and an ontology as a graph"
 version = "0.1.0"
 edition.workspace = true
@@ -9,25 +9,25 @@ rust-version.workspace = true
 publish.workspace = true
 
 [[bin]]
-name = "egraph-sparql-arm"
+name = "sparql-arm"
 path = "src/bin/arm.rs"
 
 [[bin]]
-name = "egraph-sparql-import"
+name = "sparql-import"
 path = "src/bin/import.rs"
 
 [[bin]]
-name = "egraph-sparql-retrieve"
+name = "sparql-retrieve"
 path = "src/bin/retrieve.rs"
 
 [[bin]]
-name = "egraph-ontology"
+name = "ontology"
 path = "src/bin/ontology.rs"
 
 [dependencies]
 clap.workspace = true
-egraph-core.workspace = true
-egraph-naming.workspace = true
+kernel.workspace = true
+port.workspace = true
 oxigraph.workspace = true
 serde.workspace = true
 serde_json.workspace = true

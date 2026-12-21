@@ -12,12 +12,10 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use egraph_core::model::annotation::{Aggregation, ErrorKind, Namespace};
-use egraph_core::model::graph::{Graph, Node};
-use egraph_engine::annotator::{
-    API_VERSION, Annotator, Cascade, Failure, Input, Manifest, Mode, Patch, Put, Registry, Scope,
-};
-use egraph_sdk::{
+use engine::annotator::{API_VERSION, Annotator, Cascade, Failure, Input, Manifest, Mode, Patch, Put, Registry, Scope};
+use kernel::model::annotation::{Aggregation, ErrorKind, Namespace};
+use kernel::model::graph::{Graph, Node};
+use sdk::{
     Content, Declare, GraphAnnotator, Identity, NodeAnnotator, NodeView, PartitionAnnotator, PartitionView,
     SourceAnnotator, SourceView, Targets, Typed, Values,
 };
@@ -27,7 +25,7 @@ use toy::scan;
 #[path = "../../engine/tests/support/toy.rs"]
 mod toy;
 
-egraph_sdk::values! {
+sdk::values! {
     /// What `Length` writes.
     pub struct Length {
         n: u64 => Sum,
@@ -152,7 +150,7 @@ fn a_none_field_writes_nothing_and_a_some_field_writes_its_value() {
     assert!(!graph.annotations.nodes["root"]["len"].contains_key("note"));
 }
 
-egraph_sdk::values! {
+sdk::values! {
     pub struct Count { n: u64 => Sum }
 }
 
@@ -321,7 +319,7 @@ fn a_batch_runs_its_calls_at_once() {
     );
 }
 
-egraph_sdk::values! {
+sdk::values! {
     pub struct Said { text: Option<String> }
 }
 
@@ -365,7 +363,7 @@ fn a_typed_annotator_declaring_content_reads_its_node_text() {
     );
 }
 
-egraph_sdk::values! {
+sdk::values! {
     pub struct Size { n: u64 => Sum }
 }
 

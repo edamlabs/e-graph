@@ -4,9 +4,9 @@
 use std::future::Future;
 use std::io;
 
-use egraph_core::model::annotation::Namespace;
-use egraph_engine::annotator::{API_VERSION, Annotator, Failure, Input, Manifest, Patch, Put, SOURCE, Scope};
+use engine::annotator::{API_VERSION, Annotator, Failure, Input, Manifest, Patch, Put, SOURCE, Scope};
 use futures_util::future::join_all;
+use kernel::model::annotation::Namespace;
 use tokio::runtime::{Builder, Handle, Runtime};
 
 use crate::annotator::{

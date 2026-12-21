@@ -17,7 +17,7 @@ fn contracts(name: &str) -> String {
 
 #[test]
 fn project_text_carries_annotations_and_rollups() {
-    let text = egraph_wasm::project_text(
+    let text = wasm::project_text(
         &contracts("annotated/graph.json"),
         &contracts("annotated/view.json"),
         "{}",
@@ -32,6 +32,6 @@ fn validate_text_refuses_a_value_under_an_undeclared_namespace() {
         "\"acme.risk\": {\n          \"score\": 4",
         "\"ghost\": {\n          \"score\": 4",
     );
-    let error = egraph_wasm::validate_text(&graph, &contracts("view.json")).unwrap_err();
+    let error = wasm::validate_text(&graph, &contracts("view.json")).unwrap_err();
     assert!(error.starts_with("undeclared-namespace: "), "{error}");
 }

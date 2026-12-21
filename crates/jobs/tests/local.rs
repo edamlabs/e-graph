@@ -12,15 +12,13 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use egraph_core::model::annotation::{Depth, ErrorKind, Namespace};
-use egraph_core::model::graph::Graph;
-use egraph_engine::annotator::{
-    API_VERSION, Annotator, Cascade, Content, Failure, Input, Manifest, Mode, Patch, Put, Scope,
-};
-use egraph_engine::tuning::Tuning;
-use egraph_jobs::local::Jobs;
-use egraph_jobs::state::{Aim, JobId, Spec, State, Status};
-use egraph_jobs::store::{Error, Store};
+use engine::annotator::{API_VERSION, Annotator, Cascade, Content, Failure, Input, Manifest, Mode, Patch, Put, Scope};
+use engine::tuning::Tuning;
+use jobs::local::Jobs;
+use jobs::state::{Aim, JobId, Spec, State, Status};
+use jobs::store::{Error, Store};
+use kernel::model::annotation::{Depth, ErrorKind, Namespace};
+use kernel::model::graph::Graph;
 use serde_json::json;
 
 struct Slow {
@@ -82,7 +80,7 @@ fn graph() -> Graph {
 }
 
 fn dir(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("egraph-jobs-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("jobs-{name}-{}", std::process::id()));
     drop(fs::remove_dir_all(&dir));
     dir
 }
@@ -108,8 +106,8 @@ async fn submit_answers_at_once_and_the_result_merges_into_the_graph() {
     assert_eq!(ended.state, State::Done);
     assert!((ended.progress - 1.0).abs() < f64::EPSILON);
     let document = jobs.result(&submitted.id).unwrap();
-    assert_eq!(document.digest.as_deref(), Some(egraph_core::digest(&graph()).as_str()));
-    let merged = egraph_core::merge(graph(), &[document]).unwrap();
+    assert_eq!(document.digest.as_deref(), Some(kernel::digest(&graph()).as_str()));
+    let merged = kernel::merge(graph(), &[document]).unwrap();
     assert_eq!(merged.annotations.graph["probe.slow"]["nodes"], json!(2));
     fs::remove_dir_all(&dir).unwrap();
 }

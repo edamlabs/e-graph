@@ -6,11 +6,11 @@
     reason = "test helpers: a failed read, parse or projection is the test failing"
 )]
 
-use egraph_core::error::Code;
-use egraph_core::model::annotation::Document;
-use egraph_core::model::graph::Graph;
-use egraph_core::model::projection::Projection;
-use egraph_core::model::view::{Cut, View};
+use kernel::error::Code;
+use kernel::model::annotation::Document;
+use kernel::model::graph::Graph;
+use kernel::model::projection::Projection;
+use kernel::model::view::{Cut, View};
 use serde_json::{Value, json};
 
 fn view_with(preload: &Value) -> View {
@@ -59,19 +59,19 @@ fn document(namespace: &Value, body: &Value) -> Document {
 }
 
 fn code(graph: &Graph) -> Option<Code> {
-    egraph_core::validate(graph, &view()).err().map(|e| e.code)
+    kernel::validate(graph, &view()).err().map(|e| e.code)
 }
 
 fn merged(graph: Graph, documents: &[Document]) -> Graph {
-    egraph_core::merge(graph, documents).unwrap()
+    kernel::merge(graph, documents).unwrap()
 }
 
 fn merge_code(graph: Graph, documents: &[Document]) -> Code {
-    egraph_core::merge(graph, documents).unwrap_err().code
+    kernel::merge(graph, documents).unwrap_err().code
 }
 
 fn project(graph: &Graph, cut: &Cut) -> Projection {
-    egraph_core::project(graph, &view(), cut).unwrap()
+    kernel::project(graph, &view(), cut).unwrap()
 }
 
 fn as_json<T: serde::Serialize>(value: &T) -> Value {
@@ -218,7 +218,7 @@ fn merge_refuses_a_digest_that_does_not_match() {
 fn merge_accepts_the_digest_of_the_graph_it_annotated() {
     let base = graph(&json!({}));
     let mut doc = risk();
-    doc.digest = Some(egraph_core::digest(&base));
+    doc.digest = Some(kernel::digest(&base));
     assert_eq!(code(&merged(base, &[doc])), None);
 }
 
@@ -239,8 +239,8 @@ fn merge_refuses_values_the_namespace_cannot_roll_up_and_unknown_nodes() {
 fn digest_ignores_annotations_namespaces_and_errors() {
     let base = graph(&json!({}));
     let annotated = merged(base.clone(), &[risk(), tags()]);
-    assert_eq!(egraph_core::digest(&base), egraph_core::digest(&annotated));
-    assert_eq!(egraph_core::digest(&base).len(), 64);
+    assert_eq!(kernel::digest(&base), kernel::digest(&annotated));
+    assert_eq!(kernel::digest(&base).len(), 64);
 }
 
 #[test]
@@ -251,7 +251,7 @@ fn digest_changes_with_any_other_part_of_the_graph() {
         value["nodes"][0]["name"] = json!("other");
         serde_json::from_value(value).unwrap()
     };
-    assert_ne!(egraph_core::digest(&base), egraph_core::digest(&renamed));
+    assert_ne!(kernel::digest(&base), kernel::digest(&renamed));
 }
 
 #[test]
@@ -263,8 +263,8 @@ fn digest_does_not_depend_on_the_key_order_of_props() {
         serde_json::from_str::<Graph>(&text).unwrap()
     };
     assert_eq!(
-        egraph_core::digest(&with(r#"{"a":1,"b":{"x":1,"y":2}}"#)),
-        egraph_core::digest(&with(r#"{"b":{"y":2,"x":1},"a":1}"#))
+        kernel::digest(&with(r#"{"a":1,"b":{"x":1,"y":2}}"#)),
+        kernel::digest(&with(r#"{"b":{"y":2,"x":1},"a":1}"#))
     );
 }
 
@@ -380,7 +380,7 @@ fn projection_is_the_same_whatever_the_order_of_the_annotation_maps() {
 #[test]
 fn projection_without_preload_carries_no_extrinsic_layer() {
     let out = merged(graph(&json!({})), &[risk(), tags()]);
-    let value = as_json(&egraph_core::project(&out, &view_with(&json!([])), &Cut::default()).unwrap());
+    let value = as_json(&kernel::project(&out, &view_with(&json!([])), &Cut::default()).unwrap());
     assert!(value.get("namespaces").is_none());
     assert!(value.get("annotations").is_none());
     assert_eq!(value["annotationErrors"][0]["message"], "slow");
@@ -396,7 +396,7 @@ fn projection_without_preload_carries_no_extrinsic_layer() {
 #[test]
 fn projection_preloads_only_the_named_namespaces() {
     let out = merged(rolled(), &[risk()]);
-    let value = as_json(&egraph_core::project(&out, &view_with(&json!(["risk"])), &Cut::default()).unwrap());
+    let value = as_json(&kernel::project(&out, &view_with(&json!(["risk"])), &Cut::default()).unwrap());
     let names: Vec<_> = value["namespaces"]
         .as_array()
         .unwrap()

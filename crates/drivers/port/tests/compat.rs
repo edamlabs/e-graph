@@ -5,8 +5,8 @@
 use std::fs;
 use std::path::Path;
 
-use egraph_core::model::graph;
-use egraph_naming::retrieve::{Hops, Shape};
+use kernel::model::graph;
+use port::retrieve::{Hops, Shape};
 use toml::Table;
 
 fn manifest() -> Table {

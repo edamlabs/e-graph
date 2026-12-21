@@ -233,7 +233,7 @@ impl Tree {
     const MAIN: &'static str = "def one():\n    return 1\n\n\ndef two():\n    return 2\n";
 
     fn scanned(name: &str) -> Self {
-        let base = std::env::temp_dir().join(format!("egraph-content-{name}-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("content-{name}-{}", std::process::id()));
         let (root, out) = (base.join("tree"), base.join("out"));
         fs::create_dir_all(root.join("pkg")).unwrap();
         fs::write(root.join("pkg/main.py"), Self::MAIN).unwrap();

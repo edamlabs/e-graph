@@ -4,7 +4,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use egraph_core::model::graph::Severity;
+use kernel::model::graph::Severity;
 
 use crate::bank::rules::{Code, TITLE_BOUNDARY};
 use crate::model::Model;

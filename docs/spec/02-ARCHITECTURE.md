@@ -79,13 +79,13 @@ No Python bindings crate exists until its phase.
 egraph/
   Cargo.toml                 workspace
   crates/
-    core/                    egraph-core: model, validation, strategies, projection
-    cli/                     egraph-cli (binary egraph): validate, project, scan
-    wasm/                    egraph-wasm: WebAssembly wrapper
-    drivers/<engine>/        one crate per store (egraph-cypher, egraph-sparql); drivers/naming: egraph-naming, the identifier rule they share
-    engine/                  egraph-engine: the generic mechanism a domain runs through (walk, parse, emit)
+    core/                    kernel: model, validation, strategies, projection
+    cli/                     cli (binary egraph): validate, project, scan
+    wasm/                    wasm: WebAssembly wrapper
+    drivers/<engine>/        one crate per store (cypher, sparql); drivers/port: port, the identifier rule they share
+    engine/                  engine: the generic mechanism a domain runs through (walk, parse, emit)
     domains/<domain>/        one crate per domain: facts, adapters/, model, rules/, view, bank, engine
-      code/                  egraph-code: source code; one adapter per language under adapters/
+      code/                  code: source code; one adapter per language under adapters/
   renderer/                  JavaScript package @edamlabs/egraph-renderer
     src/
       layout/                3D positions from the projection

@@ -9,10 +9,10 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use egraph_core::model::annotation::ErrorKind;
-use egraph_engine::annotator::{Annotator, Registry};
-use egraph_engine::config::Config;
-use egraph_engine::stdio::{Spec, StdioAnnotator};
+use engine::annotator::{Annotator, Registry};
+use engine::config::Config;
+use engine::stdio::{Spec, StdioAnnotator};
+use kernel::model::annotation::ErrorKind;
 use serde_json::json;
 use toy::scan;
 

@@ -10,9 +10,9 @@
 use std::fs;
 use std::path::PathBuf;
 
-use egraph_code::engine::Code;
-use egraph_code::rules::config::Settings;
-use egraph_core::model::graph::{Graph, Severity, Signal};
+use code::engine::Code;
+use code::rules::config::Settings;
+use kernel::model::graph::{Graph, Severity, Signal};
 
 fn scan(name: &str, files: &[(&str, &str)]) -> Graph {
     let root: PathBuf = std::env::temp_dir().join(format!("egraph-rules-{name}-{}", std::process::id()));
@@ -21,9 +21,9 @@ fn scan(name: &str, files: &[(&str, &str)]) -> Graph {
         fs::create_dir_all(at.parent().unwrap()).unwrap();
         fs::write(at, text).unwrap();
     }
-    let emit = egraph_engine::run(&Code::of(&[]), &root).unwrap();
+    let emit = engine::run(&Code::of(&[]), &root).unwrap();
     fs::remove_dir_all(&root).unwrap();
-    egraph_core::validate(&emit.graph, &emit.view).unwrap();
+    kernel::validate(&emit.graph, &emit.view).unwrap();
     emit.graph
 }
 
@@ -430,9 +430,9 @@ fn scan_configured(name: &str, files: &[(&str, &str)], config: &str) -> Graph {
         fs::write(at, text).unwrap();
     }
     let code = Code::of(&[]).with_settings(Settings::parse(config).unwrap());
-    let emit = egraph_engine::run(&code, &root).unwrap();
+    let emit = engine::run(&code, &root).unwrap();
     fs::remove_dir_all(&root).unwrap();
-    egraph_core::validate(&emit.graph, &emit.view).unwrap();
+    kernel::validate(&emit.graph, &emit.view).unwrap();
     emit.graph
 }
 

@@ -8,9 +8,9 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use egraph_core::model::graph::Graph;
-use egraph_engine::annotator::Annotator;
-use egraph_engine::stdio::StdioAnnotator;
+use engine::annotator::Annotator;
+use engine::stdio::StdioAnnotator;
+use kernel::model::graph::Graph;
 use tokio::signal::unix::{SignalKind, signal};
 
 use crate::exec::Exec;
@@ -58,7 +58,7 @@ impl Worker {
     fn run_graph(spec: &Spec) -> Result<Graph, Error> {
         let bytes = fs::read(&spec.graph).map_err(|e| Error::Io(spec.graph.clone(), e))?;
         let graph: Graph = serde_json::from_slice(&bytes).map_err(|e| Error::Json(spec.graph.clone(), e))?;
-        (egraph_core::digest(&graph) == spec.digest)
+        (kernel::digest(&graph) == spec.digest)
             .then_some(graph)
             .ok_or_else(|| Error::Engine("the graph changed since the job was submitted".to_owned()))
     }

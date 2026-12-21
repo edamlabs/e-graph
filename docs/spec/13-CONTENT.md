@@ -28,7 +28,7 @@ file and each file's digest is its bytes'.
 
 ## The resolver
 
-`egraph-content` (depends on `egraph-core` only). A **port** per uri scheme (`Port::read(path) -> Option<bytes>`); the
+`content` (depends on `kernel` only). A **port** per uri scheme (`Port::read(path) -> Option<bytes>`); the
 file port is rooted at a directory and refuses what lies outside it (`..`, absolute paths, symlinks out).
 
 ```text
@@ -88,4 +88,4 @@ Both SDKs carry it: `Declare::content` and `NodeView.content` in Rust, `content 
 in Python.
 
 Gate: `crates/engine/tests/annotate.rs`, `crates/domains/code/tests/locator.rs` (every language),
-`crates/sdk/tests/sdk.rs`, `sdk/python/tests/integration/egraph_sdk/test_stdio.py`.
+`crates/sdk/tests/sdk.rs`, `sdk/python/tests/integration/sdk/test_stdio.py`.

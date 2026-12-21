@@ -11,11 +11,11 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use egraph_core::model::annotation::Annotations;
-use egraph_core::model::graph::{Edge, Graph, Node};
-use egraph_core::model::view::View;
-use egraph_engine::annotator::Registry;
-use egraph_engine::{Domain, Emit, Harvest, Source, Want};
+use engine::annotator::Registry;
+use engine::{Domain, Emit, Harvest, Source, Want};
+use kernel::model::annotation::Annotations;
+use kernel::model::graph::{Edge, Graph, Node};
+use kernel::model::view::View;
 use serde_json::json;
 
 pub struct Toy;
@@ -96,7 +96,7 @@ impl Domain for Toy {
 }
 
 pub fn tree(name: &str) -> PathBuf {
-    let root = std::env::temp_dir().join(format!("egraph-engine-{name}-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("engine-{name}-{}", std::process::id()));
     fs::create_dir_all(&root).unwrap();
     for (path, text) in [("a.txt", "one\ntwo\n"), ("b.txt", "x\n"), ("c.txt", "p\nq\nr\n")] {
         fs::write(root.join(path), text).unwrap();
@@ -106,8 +106,8 @@ pub fn tree(name: &str) -> PathBuf {
 
 pub fn scan(name: &str, registry: &Registry) -> Graph {
     let root = tree(name);
-    let emit = egraph_engine::run_with(&Toy, &root, registry).unwrap();
+    let emit = engine::run_with(&Toy, &root, registry).unwrap();
     fs::remove_dir_all(&root).unwrap();
-    egraph_core::validate(&emit.graph, &emit.view).unwrap();
+    kernel::validate(&emit.graph, &emit.view).unwrap();
     emit.graph
 }

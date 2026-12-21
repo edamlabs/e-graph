@@ -12,11 +12,11 @@ use std::fs;
 use std::sync::Arc;
 use std::time::Duration;
 
-use egraph_core::model::annotation::{Aggregation, ErrorKind, Namespace};
-use egraph_core::model::graph::Graph;
-use egraph_engine::annotator::{
+use engine::annotator::{
     API_VERSION, Annotator, Cascade, Content, Failure, Input, Manifest, Mode, Patch, Put, Refusal, Registry, Scope,
 };
+use kernel::model::annotation::{Aggregation, ErrorKind, Namespace};
+use kernel::model::graph::Graph;
 use serde_json::{Value, json};
 use toy::{Toy, scan, tree};
 
@@ -104,8 +104,8 @@ fn node_len() -> Arc<dyn Annotator> {
 #[test]
 fn run_with_empty_registry_is_run() {
     let root = tree("plain");
-    let plain = egraph_engine::run(&Toy, &root).unwrap();
-    let with = egraph_engine::run_with(&Toy, &root, &Registry::new()).unwrap();
+    let plain = engine::run(&Toy, &root).unwrap();
+    let with = engine::run_with(&Toy, &root, &Registry::new()).unwrap();
     fs::remove_dir_all(&root).unwrap();
     assert_eq!(plain.graph, with.graph);
     assert_eq!(plain.view, with.view);
@@ -317,10 +317,8 @@ impl<T> ReverseIf for Vec<T> {
 #[test]
 fn annotations_are_the_only_bytes_that_change() {
     let root = tree("bytes");
-    let plain = egraph_engine::run(&Toy, &root).unwrap().graph;
-    let annotated = egraph_engine::run_with(&Toy, &root, &registry(everything()))
-        .unwrap()
-        .graph;
+    let plain = engine::run(&Toy, &root).unwrap().graph;
+    let annotated = engine::run_with(&Toy, &root, &registry(everything())).unwrap().graph;
     fs::remove_dir_all(&root).unwrap();
     let strip = |graph: &Graph| {
         let mut value = serde_json::to_value(graph).unwrap();

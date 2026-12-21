@@ -6,10 +6,10 @@
     reason = "test helpers: a failed parse or relabel is the test failing"
 )]
 
-use egraph_core::error::Code;
-use egraph_core::model::graph::Graph;
-use egraph_core::model::relabel::{Relabel, Unused};
-use egraph_core::model::view::View;
+use kernel::error::Code;
+use kernel::model::graph::Graph;
+use kernel::model::relabel::{Relabel, Unused};
+use kernel::model::view::View;
 use serde_json::{Value, json};
 
 fn graph() -> Graph {
@@ -50,7 +50,7 @@ fn labels(graph: &Graph) -> (Vec<&str>, Vec<&str>) {
 #[test]
 fn rename_changes_labels_and_nothing_else() {
     let before = graph();
-    let done = egraph_core::relabel(
+    let done = kernel::relabel(
         before.clone(),
         &rules(&json!({ "schema": "relabel/0.1", "nodes": { "Class": "Type" }, "edges": { "calls": "CALLS" } })),
     )
@@ -68,7 +68,7 @@ fn rename_changes_labels_and_nothing_else() {
 
 #[test]
 fn merge_two_labels_into_one() {
-    let done = egraph_core::relabel(
+    let done = kernel::relabel(
         graph(),
         &rules(&json!({ "schema": "relabel/0.1", "nodes": { "Class": "Type", "Struct": "Type" } })),
     )
@@ -78,7 +78,7 @@ fn merge_two_labels_into_one() {
 
 #[test]
 fn unused_keys_are_reported_not_refused() {
-    let done = egraph_core::relabel(
+    let done = kernel::relabel(
         graph(),
         &rules(&json!({
             "schema": "relabel/0.1",
@@ -93,7 +93,7 @@ fn unused_keys_are_reported_not_refused() {
 
 #[test]
 fn empty_target_is_refused() {
-    let err = egraph_core::relabel(
+    let err = kernel::relabel(
         graph(),
         &rules(&json!({ "schema": "relabel/0.1", "edges": { "calls": "" } })),
     )
@@ -103,30 +103,30 @@ fn empty_target_is_refused() {
 
 #[test]
 fn unsupported_schema_is_refused() {
-    let err = egraph_core::relabel(graph(), &rules(&json!({ "schema": "relabel/9" }))).unwrap_err();
+    let err = kernel::relabel(graph(), &rules(&json!({ "schema": "relabel/9" }))).unwrap_err();
     assert_eq!(err.code, Code::UnsupportedSchema);
 }
 
 #[test]
 fn empty_map_is_the_identity() {
     let before = graph();
-    let done = egraph_core::relabel(before.clone(), &rules(&json!({ "schema": "relabel/0.1" }))).unwrap();
+    let done = kernel::relabel(before.clone(), &rules(&json!({ "schema": "relabel/0.1" }))).unwrap();
     assert_eq!(done.graph, before);
     assert_eq!(done.unused, Unused::default());
 }
 
 #[test]
 fn result_validates_against_a_view_of_the_new_labels() {
-    let done = egraph_core::relabel(
+    let done = kernel::relabel(
         graph(),
         &rules(&json!({ "schema": "relabel/0.1", "nodes": { "Class": "Type", "Struct": "Type" } })),
     )
     .unwrap();
     let roles = json!({ "Module": "container", "File": "unit", "Type": "element" });
-    egraph_core::validate(&done.graph, &view(&roles)).unwrap();
+    kernel::validate(&done.graph, &view(&roles)).unwrap();
     let old = json!({ "Module": "container", "File": "unit", "Class": "element", "Struct": "element" });
     assert_eq!(
-        egraph_core::validate(&done.graph, &view(&old)).unwrap_err().code,
+        kernel::validate(&done.graph, &view(&old)).unwrap_err().code,
         Code::UnknownRole
     );
 }

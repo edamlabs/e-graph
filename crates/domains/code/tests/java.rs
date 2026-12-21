@@ -2,10 +2,10 @@
 
 #![allow(clippy::unwrap_used, clippy::panic, reason = "a failed lookup is the test failing")]
 
-use egraph_code::adapters::java::Java;
-use egraph_code::adapters::{Entry, Language, Tree};
-use egraph_code::facts::{Callable, Facts, Traits, Visibility};
-use egraph_engine::Source;
+use code::adapters::java::Java;
+use code::adapters::{Entry, Language, Tree};
+use code::facts::{Callable, Facts, Traits, Visibility};
+use engine::Source;
 
 fn source(path: &str, text: &str) -> Source {
     Source::new(path, text)

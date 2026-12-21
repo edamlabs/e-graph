@@ -2,8 +2,8 @@
 
 #![allow(clippy::unwrap_used, reason = "a failed lookup is the test failing")]
 
-use egraph_core::model::graph::Graph;
-use egraph_naming::{Ident, Kind, Mode, Names, NamingError, Scope, pascal, upper_snake};
+use kernel::model::graph::Graph;
+use port::{Ident, Kind, Mode, Names, NamingError, Scope, pascal, upper_snake};
 use serde_json::json;
 
 fn graph(nodes: &[&str], edges: &[&str]) -> Graph {

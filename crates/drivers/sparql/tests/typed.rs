@@ -6,19 +6,19 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use egraph_core::model::graph::Graph;
-use egraph_naming::{Kind, Mode, NamingError, Scope};
-use egraph_sparql::algo::bfs;
-use egraph_sparql::arm::open;
-use egraph_sparql::bank::{Engine, TYPE_BASE, UNREACHED};
-use egraph_sparql::dataset;
-use egraph_sparql::error::Error;
-use egraph_sparql::mapping::Mapping;
-use egraph_sparql::rdf::{decode, encode, held, ingest, linked};
-use egraph_sparql::store::{Triples, Triplestore};
+use kernel::model::graph::Graph;
 use oxigraph::model::vocab::rdf;
 use oxigraph::model::{GraphName, Literal, NamedNode, Triple};
+use port::{Kind, Mode, NamingError, Scope};
 use serde_json::json;
+use sparql::algo::bfs;
+use sparql::arm::open;
+use sparql::bank::{Engine, TYPE_BASE, UNREACHED};
+use sparql::dataset;
+use sparql::error::Error;
+use sparql::mapping::Mapping;
+use sparql::rdf::{decode, encode, held, ingest, linked};
+use sparql::store::{Triples, Triplestore};
 
 const BASE: &str = "http://example.org/code/";
 

@@ -10,18 +10,18 @@ use std::io::{Read, sink};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
-use egraph_core::model::graph::{Edge, Graph};
-use egraph_naming::Mode;
-use egraph_sparql::build;
-use egraph_sparql::engine::http::{NTriples, nquads};
-use egraph_sparql::engine::memory::MemoryStore;
-use egraph_sparql::error::Error;
-use egraph_sparql::mapping::Mapping;
-use egraph_sparql::rdf::{encode, held, triples};
-use egraph_sparql::resource::{peak_rss_kb, reset_peak, rss_kb};
-use egraph_sparql::store::Triplestore;
+use kernel::model::graph::{Edge, Graph};
 use oxigraph::io::{RdfFormat, RdfSerializer};
 use oxigraph::model::{GraphName, NamedNode};
+use port::Mode;
+use sparql::build;
+use sparql::engine::http::{NTriples, nquads};
+use sparql::engine::memory::MemoryStore;
+use sparql::error::Error;
+use sparql::mapping::Mapping;
+use sparql::rdf::{encode, held, triples};
+use sparql::resource::{peak_rss_kb, reset_peak, rss_kb};
+use sparql::store::Triplestore;
 
 /// Tests share one process, so one resident set: a test holds this from building its graph to its measure.
 static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());

@@ -1,7 +1,7 @@
 //! The code engine: the domain's side of the generic mechanism.
 
-use egraph_core::model::graph::Graph;
-use egraph_engine::{Domain, Emit, Harvest, Source, Want};
+use engine::{Domain, Emit, Harvest, Source, Want};
+use kernel::model::graph::Graph;
 
 use crate::adapters::{self, Language};
 use crate::bank;

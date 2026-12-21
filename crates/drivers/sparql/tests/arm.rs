@@ -13,7 +13,7 @@ fn arm(algorithm: &str, out: &Path) {
 }
 
 fn arm_in(mode: &str, algorithm: &str, out: &Path) {
-    let status = Command::new(env!("CARGO_BIN_EXE_egraph-sparql-arm"))
+    let status = Command::new(env!("CARGO_BIN_EXE_sparql-arm"))
         .args([
             "--engine",
             "oxigraph",

@@ -37,7 +37,7 @@ const projection = (page) => page.evaluate(async () => (await fetch(new URLSearc
 const cell = (page, ns, key, col = 'own') => page.locator(`.egraph-side table[data-ns="${ns}"] tr[data-key="${key}"] td[data-col="${col}"]`);
 const lazy = (page) => page.locator('[data-egraph-lazy]');
 
-const CORE = join(HOME, 'crates/core');
+const CORE = join(HOME, 'crates/kernel');
 let coreDoor;
 let rootedDoor;
 let annotatedDoor;
@@ -47,7 +47,7 @@ test.describe('intrinsics at once, extrinsics on demand', { tag: '@interaction' 
   test.beforeAll(async () => {
     rmSync(WORK, { recursive: true, force: true });
     mkdirSync(WORK, { recursive: true });
-    const scanned = spawnSync(CLI, ['scan', join(HOME, 'crates/core'), '--language', 'rs', '--out', join(WORK, 'core')], { encoding: 'utf8' });
+    const scanned = spawnSync(CLI, ['scan', join(HOME, 'crates/kernel'), '--language', 'rs', '--out', join(WORK, 'core')], { encoding: 'utf8' });
     expect(scanned.status, scanned.stderr).toBe(0);
     [coreDoor, rootedDoor, annotatedDoor, deadDoor] = await Promise.all([
       serve(join(WORK, 'core/graph.json'), join(WORK, 'core/view.json')),
@@ -141,7 +141,7 @@ test.describe('intrinsics at once, extrinsics on demand', { tag: '@interaction' 
     const want = readFileSync(join(CORE, uri)).subarray(range.start, range.end).toString('utf8');
     await page.evaluate((i) => window.egraph.select({ type: 'element', index: i }), index);
     await expect(page.locator('[data-egraph-content]')).toHaveAttribute('data-egraph-content', 'ready');
-    const block = page.locator('.egraph-side pre.egraph-code');
+    const block = page.locator('.egraph-side pre.code');
     await expect(block).toHaveCount(1);
     expect(await block.textContent()).toBe(want);
     await page.evaluate(() => window.egraph.select(null));
@@ -159,7 +159,7 @@ test.describe('intrinsics at once, extrinsics on demand', { tag: '@interaction' 
     const index = p.elements.findIndex((e) => e.source?.range?.start !== undefined);
     await page.evaluate((i) => window.egraph.select({ type: 'element', index: i }), index);
     await expect(page.locator('[data-egraph-content]')).toHaveAttribute('data-egraph-content', 'failed');
-    await expect(page.locator('.egraph-side pre.egraph-code')).toHaveCount(0);
+    await expect(page.locator('.egraph-side pre.code')).toHaveCount(0);
     await expect(cell(page, 'code', 'kind')).toHaveCount(1);
   });
 

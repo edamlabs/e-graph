@@ -9,8 +9,8 @@
 use std::fs;
 use std::path::PathBuf;
 
-use egraph_core::model::graph::Graph;
-use egraph_core::model::view::{Cut, View};
+use kernel::model::graph::Graph;
+use kernel::model::view::{Cut, View};
 
 fn resource(name: &str) -> String {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -23,7 +23,7 @@ fn resource(name: &str) -> String {
 fn example_projects_to_committed_bytes() {
     let graph: Graph = serde_json::from_str(&resource("graph.json")).unwrap();
     let view: View = serde_json::from_str(&resource("view.json")).unwrap();
-    let projection = egraph_core::project(&graph, &view, &Cut::default()).unwrap();
+    let projection = kernel::project(&graph, &view, &Cut::default()).unwrap();
     let text = format!("{}\n", serde_json::to_string_pretty(&projection).unwrap());
     assert_eq!(text, resource("projection.json"));
 }
@@ -49,7 +49,7 @@ fn cycle_signals_name_each_cycle_once() {
         "strategy": { "type": "dependency-layers", "relations": ["r"], "emitCycleSignals": true }
     }))
     .unwrap();
-    let projection = egraph_core::project(&graph, &view, &Cut::default()).unwrap();
+    let projection = kernel::project(&graph, &view, &Cut::default()).unwrap();
     let cycles: Vec<_> = projection.signals.iter().filter(|s| s.kind == "graph/cycle").collect();
     assert_eq!(cycles.len(), 1);
     assert_eq!(cycles[0].containers, vec![0, 1]);

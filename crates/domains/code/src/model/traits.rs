@@ -1,7 +1,7 @@
 //! The code domain's intrinsics as the graph carries them: the declaration, and each file's and function's traits.
 //! A flag is written only when true and a word only when known, so absence always means "not" or "cannot say".
 
-use egraph_core::model::annotation::{Namespace, Values};
+use kernel::model::annotation::{Namespace, Values};
 use serde_json::{Value, json};
 
 use crate::adapters;

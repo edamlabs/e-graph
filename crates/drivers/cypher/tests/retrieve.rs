@@ -5,13 +5,13 @@
 
 use std::path::{Path, PathBuf};
 
-use egraph_core::model::graph::Graph;
-use egraph_cypher::error::Error;
-use egraph_cypher::mapping::Mapping;
-use egraph_cypher::model::{Dialect, Engine};
-use egraph_cypher::provider::Provider;
-use egraph_naming::Scope;
-use egraph_naming::retrieve::{Direction, Hops, Reference, Retrieve, Shape};
+use cypher::error::Error;
+use cypher::mapping::Mapping;
+use cypher::model::{Dialect, Engine};
+use cypher::provider::Provider;
+use kernel::model::graph::Graph;
+use port::Scope;
+use port::retrieve::{Direction, Hops, Reference, Retrieve, Shape};
 use serde_json::json;
 
 fn typed() -> Graph {
@@ -159,7 +159,7 @@ async fn retrieval_stays_in_its_scope(engine: Engine, dialect: Dialect) {
 }
 
 async fn retrieval_needs_a_scope_and_a_typed_mapping(engine: Engine) {
-    let flat = Provider::open(engine, Dialect::Cypher, 1, Mapping::new(egraph_naming::Mode::Flat))
+    let flat = Provider::open(engine, Dialect::Cypher, 1, Mapping::new(port::Mode::Flat))
         .await
         .unwrap();
     assert!(matches!(flat.retrieve(&lookup("m1")).await, Err(Error::Flat)));

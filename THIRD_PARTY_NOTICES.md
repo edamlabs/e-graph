@@ -8,7 +8,7 @@ module `archify/modules/code-analysis/` (its own `LICENSE`, MIT).
 Used by:
 - `tools/oracle/vendor/atlas3d.js` — `overlay/client/atlas3d.js`, vendored verbatim, never shipped; it runs the oracle.
 - Every renderer file that derives from `atlas3d.js` or `atlas3d.css` carries a header saying so.
-- `crates/core` reimplements the `dependency-layers` method from its description; no code is translated.
+- `crates/kernel` reimplements the `dependency-layers` method from its description; no code is translated.
 
 ```
 MIT License

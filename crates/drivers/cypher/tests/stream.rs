@@ -9,13 +9,13 @@
 
 use std::sync::{Mutex, PoisonError};
 
-use egraph_core::model::graph::Graph;
-use egraph_cypher::bank::server::BATCH;
-use egraph_cypher::bolt;
-use egraph_cypher::flat::{self, EdgeRow, NodeRow};
-use egraph_cypher::mapping::Mapping;
-use egraph_cypher::memory;
-use egraph_naming::{Mode, Scope};
+use cypher::bank::server::BATCH;
+use cypher::bolt;
+use cypher::flat::{self, EdgeRow, NodeRow};
+use cypher::mapping::Mapping;
+use cypher::memory;
+use kernel::model::graph::Graph;
+use port::{Mode, Scope};
 
 /// Tests share one process, so one resident set: a test holds this from building its graph to its measure.
 static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());

@@ -1,5 +1,5 @@
 [package]
-name = "egraph-wasm"
+name = "wasm"
 description = "The egraph core compiled to WebAssembly for the browser"
 version.workspace = true
 edition.workspace = true
@@ -12,7 +12,7 @@ publish.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-egraph-core.workspace = true
+kernel.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 wasm-bindgen.workspace = true

@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use clap::{Args, ValueEnum};
-use egraph_core::algo::Digraph;
+use kernel::algo::Digraph;
 use serde::Serialize;
 
 use crate::Failure;
@@ -222,7 +222,7 @@ impl Arm {
         let result = Report {
             schema: "bench/1",
             arm: "egraph",
-            engine: "egraph-core",
+            engine: "kernel",
             version: env!("CARGO_PKG_VERSION"),
             algorithm: self.algorithm.name(),
             dataset: name,

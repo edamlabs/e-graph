@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use egraph_naming::Ident;
+use port::Ident;
 
 use crate::bank::typed::{Slot, bind};
 
