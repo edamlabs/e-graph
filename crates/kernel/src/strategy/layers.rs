@@ -41,23 +41,6 @@ impl Adjacency {
     }
 }
 
-impl Components {
-    /// Longest chain down to a group with no outgoing relation, one pass in Tarjan order.
-    fn layers(&self, adjacency: &Adjacency) -> Vec<usize> {
-        let mut layer = vec![0; self.members.len()];
-        (0..self.members.len()).for_each(|g| {
-            layer[g] = self.members[g]
-                .iter()
-                .flat_map(|&v| adjacency.out[v].iter())
-                .filter(|&&(b, _)| self.of[b] != g)
-                .map(|&(b, _)| layer[self.of[b]] + 1)
-                .max()
-                .unwrap_or(0);
-        });
-        layer
-    }
-}
-
 /// An `f64` ordered by `total_cmp`, so a weight can key a heap.
 #[derive(Debug, Clone, Copy)]
 struct Total(f64);
@@ -225,7 +208,7 @@ impl Layers<'_> {
         let adjacency = Adjacency::new(ground);
         let graph = Digraph::new(n, ground.edges.keys().copied());
         let groups = graph.components();
-        let group_layer = groups.layers(&adjacency);
+        let layer = groups.heights(&graph);
         let reach = groups.reach(&graph);
         let fan_in: Vec<usize> = adjacency.inn.iter().map(Vec::len).collect();
         let fan_out: Vec<usize> = adjacency.out.iter().map(Vec::len).collect();
@@ -259,7 +242,6 @@ impl Layers<'_> {
             }
             next = Self::next_root(&growth, &adjacency, &groups, &reach, &ground.sizes);
         }
-        let layer: Vec<usize> = (0..n).map(|v| group_layer[groups.of[v]]).collect();
         let mut rank = vec![0; n];
         growth.order.iter().for_each(|&m| {
             rank[m] = growth.parent[m].map_or(0, |p| {
