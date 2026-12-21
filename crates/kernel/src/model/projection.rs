@@ -65,6 +65,9 @@ pub struct Container {
     pub reach: usize,
     pub fan_in: usize,
     pub fan_out: usize,
+    /// Its centrality, where the strategy ranks by one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub score: Option<Number>,
     pub totals: Totals,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source: Option<Value>,

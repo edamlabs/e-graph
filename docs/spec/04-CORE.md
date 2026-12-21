@@ -51,17 +51,19 @@ parameters. Every strategy fills the same container fields (`03-CONTRACTS.md`), 
 | ordered | A relies on B | `dependency-layers` | Tarjan SCC, condensation layers, bitset reach, max-weight branch growth, height rank | `relations`, `emitCycleSignals`, `tiebreak` |
 | hierarchy | — (containment only) | `containment` | containment forest, depth | none |
 | flow | B follows A, so B relies on A | `flow` | DFS back-edges, topological generations, bitset reach, max-weight parent | `relations` |
+| associative | A and B go together, no direction | `communities` | Louvain, maximum spanning forest (Kruskal), `PageRank` | `relations` |
 
 One meaning per field, whatever the strategy:
 
-| Field | Meaning | `dependency-layers` | `containment` | `flow` |
-| --- | --- | --- | --- | --- |
-| `layer` | absolute level | longest path to a group with no outgoing relation | `depth` | topological generation over forward edges |
-| `rank` | level within its tree | height rank (§4a) | `depth` | `layer` minus its root's `layer` |
-| `component`, `inCycle` | cycle group, and whether it has more than one member | Tarjan group | itself, false | Tarjan group (a loop) |
-| `reach` | containers that rely on it, transitively | containers reaching it | descendant containers | containers downstream of it |
-| `fanIn`, `fanOut` | direct dependants, direct dependencies | distinct sources, targets | children, 1 if it has a parent | distinct successors, predecessors |
-| `treeParent`, `branchWeight` | the drawn tree, and the weight of the relation along its branch | branch growth | `containmentParent` | heaviest forward predecessor |
+| Field | Meaning | `dependency-layers` | `containment` | `flow` | `communities` |
+| --- | --- | --- | --- | --- | --- |
+| `layer` | absolute level | longest path to a group with no outgoing relation | `depth` | topological generation over forward edges | `rank` |
+| `rank` | level within its tree | height rank (§4a) | `depth` | `layer` minus its root's `layer` | hops from its root |
+| `component`, `inCycle` | its group, and whether that group is a cycle | Tarjan group | itself, false | Tarjan group (a loop) | Louvain community, false |
+| `reach` | containers that rely on it, transitively | containers reaching it | descendant containers | containers downstream of it | descendant containers |
+| `fanIn`, `fanOut` | direct dependants, direct dependencies | distinct sources, targets | children, 1 if it has a parent | distinct successors, predecessors | distinct neighbours, both |
+| `treeParent`, `branchWeight` | the drawn tree, and the weight of the relation along its branch | branch growth | `containmentParent` | heaviest forward predecessor | maximum spanning forest, both directions summed |
+| `score` | centrality, optional | — | — | — | `PageRank` |
 
 ### 4a. Strategy `dependency-layers`
 
@@ -127,6 +129,27 @@ For processes: steps, transitions, agent topologies. `A → B` means B follows A
 
 Complexity: O(V + E) for the search and the layers, O(V·E/64) for reach by bitsets, as in §4a. The output depends
 only on the projection's container order, which is sorted, never on input order.
+
+### 4d. Strategy `communities`
+
+For associative relations: co-occurrence, similarity, mentions. Direction is ignored; `w(a, b)` is the weight of the
+container relations between `a` and `b` either way, summed.
+
+- **Communities.** Louvain modularity optimisation (`kernel::algo::community::louvain`) over the container graph read
+  undirected and weighted: local moving in container order, a tie keeps the current community, else the smallest;
+  levels fold until nothing moves. `component` is the community, labelled by its smallest container index; `inCycle`
+  is false.
+- **Score.** `PageRank` (`kernel::algo::centrality::pagerank`, Graphalytics' definition, damping 0.85, 20 rounds) over
+  the container graph read undirected, unweighted. Emitted as `score`; no other strategy emits it.
+- **Tree.** A maximum spanning forest by Kruskal over the pairs with `w > 0`, in this order: pairs inside one community
+  first, then larger `w`, then smaller `(a, b)`. A community that is connected is one subtree. Each tree hangs from its
+  container with the largest `score` (ties: larger total size, then smaller index); `rank` and `layer` are the hops
+  from that root; `branchWeight` is `w` with the parent.
+- **Trunk.** The root with the largest `score`; ties as above.
+- **Reach** counts descendant containers in the drawn tree; `fanIn` and `fanOut` both count distinct neighbours.
+- Every container relation not along a branch, in either direction, is a thread.
+
+Complexity: Louvain O(levels · sweeps · (V + E log E)), `PageRank` O(20 (V + E)), Kruskal O(E log E).
 
 ### 5. Branches and threads
 

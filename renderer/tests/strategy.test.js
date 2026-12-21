@@ -7,8 +7,8 @@ const layers = { schema: 'view/0.1', roles: { m: 'unit' }, strategy: { type: 'de
 const contained = { ...layers, strategy: { type: 'containment' } };
 
 describe('strategy', () => {
-  it('lists the three strategies of the core', () => {
-    expect(STRATEGIES).toEqual(['dependency-layers', 'containment', 'flow']);
+  it('lists the four strategies of the core', () => {
+    expect(STRATEGIES).toEqual(['dependency-layers', 'containment', 'flow', 'communities']);
   });
 
   it.each([
@@ -16,6 +16,7 @@ describe('strategy', () => {
     ['dependency-layers', contained, { type: 'dependency-layers', relations: ['calls', 'imports'] }],
     ['flow', layers, { type: 'flow', relations: ['imports'] }],
     ['flow', contained, { type: 'flow', relations: ['calls', 'imports'] }],
+    ['communities', layers, { type: 'communities', relations: ['imports'] }],
     ['containment', layers, { type: 'containment' }],
   ])('builds %s from an original view of %o', (type, view, strategy) => {
     expect(nextView(view, graph, type)).toEqual({ ...view, strategy });

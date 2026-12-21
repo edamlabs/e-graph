@@ -267,6 +267,7 @@ impl Layers<'_> {
             in_cycle: (0..n).map(|v| groups.members[groups.of[v]].len() > 1).collect(),
             component: groups.of,
             tree_parent: growth.parent,
+            score: None,
             root: growth.root,
             rank,
             layer,

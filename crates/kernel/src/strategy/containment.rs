@@ -28,6 +28,7 @@ impl Strategy for Containment {
             .max_by(|&a, &b| ground.sizes[a].total_cmp(&ground.sizes[b]).then(b.cmp(&a)));
         Shape {
             tree_parent: parent.clone(),
+            score: None,
             root,
             rank: ground.depth.clone(),
             layer: ground.depth.clone(),

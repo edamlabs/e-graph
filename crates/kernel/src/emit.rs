@@ -82,6 +82,7 @@ impl Emit<'_> {
                 reach: shape.reach[i],
                 fan_in: shape.fan_in[i],
                 fan_out: shape.fan_out[i],
+                score: shape.score.as_ref().map(|score| Number(score[i])),
                 totals: self.census.totals(c),
                 source: self.node(c).source.clone(),
                 traits: self.node(c).traits.clone(),

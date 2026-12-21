@@ -28,7 +28,8 @@
       "enum": [
         "dependency-layers",
         "containment",
-        "flow"
+        "flow",
+        "communities"
       ]
     },
     "containers": {
@@ -122,6 +123,10 @@
           },
           "fanOut": {
             "type": "integer",
+            "minimum": 0
+          },
+          "score": {
+            "type": "number",
             "minimum": 0
           },
           "totals": {

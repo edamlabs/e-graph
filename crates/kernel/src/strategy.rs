@@ -1,5 +1,6 @@
 //! A strategy turns the container graph into a drawn tree. New strategies are one file and one dispatch row.
 
+pub mod communities;
 pub mod containment;
 pub mod flow;
 pub mod layers;
@@ -7,6 +8,7 @@ pub mod layers;
 use std::collections::BTreeMap;
 
 use crate::model::view;
+use crate::strategy::communities::Communities;
 use crate::strategy::containment::Containment;
 use crate::strategy::flow::Flow;
 use crate::strategy::layers::Layers;
@@ -41,6 +43,8 @@ pub(crate) struct Shape {
     pub branch_weight: Vec<f64>,
     /// Container edges that are not branches, in `(from, to)` order.
     pub threads: Vec<(usize, usize, f64)>,
+    /// Each container's centrality, where the strategy ranks by one.
+    pub score: Option<Vec<f64>>,
 }
 
 /// A way to grow the drawn tree from the container graph.
@@ -78,5 +82,6 @@ pub(crate) fn of(spec: &view::Strategy) -> Box<dyn Strategy + '_> {
         }),
         view::Strategy::Containment => Box::new(Containment),
         view::Strategy::Flow { relations } => Box::new(Flow { relations }),
+        view::Strategy::Communities { relations } => Box::new(Communities { relations }),
     }
 }

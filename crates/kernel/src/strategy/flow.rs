@@ -82,6 +82,7 @@ impl Strategy for Flow<'_> {
                 .map(|(&(a, b), &w)| (a, b, w))
                 .collect(),
             tree_parent: parent,
+            score: None,
             root,
             layer,
         }

@@ -12,6 +12,7 @@ const BUILDERS = Object.freeze({
   'dependency-layers': (view, graph) => (view.strategy.type === 'dependency-layers' ? view.strategy : { type: 'dependency-layers', relations: relationsOf(view, graph) }),
   containment: () => ({ type: 'containment' }),
   flow: (view, graph) => ({ type: 'flow', relations: relationsOf(view, graph) }),
+  communities: (view, graph) => ({ type: 'communities', relations: relationsOf(view, graph) }),
 });
 
 export const STRATEGIES = Object.freeze(Object.keys(BUILDERS));
