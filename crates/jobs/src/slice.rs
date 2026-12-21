@@ -2,8 +2,8 @@
 
 use std::collections::{HashMap, HashSet};
 
-use egraph_core::model::annotation::Depth;
-use egraph_core::model::graph::Graph;
+use kernel::model::annotation::Depth;
+use kernel::model::graph::Graph;
 
 use crate::store::Error;
 
@@ -57,3 +57,6 @@ impl Slice {
         })
     }
 }
+
+#[cfg(test)]
+mod tests;

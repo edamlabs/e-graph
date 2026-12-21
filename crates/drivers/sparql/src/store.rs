@@ -14,7 +14,7 @@ pub type Row = BTreeMap<String, String>;
 pub type Triples<'a> = Box<dyn Iterator<Item = Result<Triple>> + 'a>;
 
 /// A triple store that loads triples in bulk and answers SELECT statements.
-pub trait Triplestore {
+pub trait Triplestore: Send + Sync {
     /// The engine's name and version as it reports them.
     fn version(&self) -> String;
 

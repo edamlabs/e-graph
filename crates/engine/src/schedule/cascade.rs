@@ -3,8 +3,8 @@
 
 use std::collections::HashMap;
 
-use egraph_core::model::annotation::Values;
-use egraph_core::model::graph::Graph;
+use kernel::model::annotation::Values;
+use kernel::model::graph::Graph;
 use rayon::prelude::*;
 
 use crate::annotator::{Failure, Patch};
@@ -59,3 +59,6 @@ impl Schedule<'_> {
         gather
     }
 }
+
+#[cfg(test)]
+mod tests;

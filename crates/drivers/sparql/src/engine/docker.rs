@@ -6,8 +6,8 @@ use std::process::Command;
 use std::thread::sleep;
 use std::time::Duration;
 
+use crate::engine::resource;
 use crate::error::{Error, Result};
-use crate::resource;
 
 /// How often a running container's peak memory is read.
 const SAMPLE: Duration = Duration::from_millis(250);

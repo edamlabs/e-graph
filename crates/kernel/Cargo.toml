@@ -1,0 +1,24 @@
+[package]
+name = "kernel"
+description = "Generic graph core: validates a graph and its view, computes structure, emits a projection"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+fixedbitset.workspace = true
+foldhash.workspace = true
+petgraph.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

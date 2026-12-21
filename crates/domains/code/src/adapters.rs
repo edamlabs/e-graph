@@ -8,7 +8,7 @@ pub mod python;
 pub mod rust;
 pub mod script;
 
-use egraph_engine::Source;
+use engine::Source;
 use foldhash::{HashMap, HashMapExt, HashSet, HashSetExt};
 
 use crate::facts::{Dialect, Facts, Flags};

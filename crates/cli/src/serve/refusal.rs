@@ -2,8 +2,8 @@
 
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use egraph_core::error::{Code, Error};
-use egraph_jobs::store;
+use jobs::store;
+use kernel::error::{Code, Error};
 use serde_json::json;
 
 const NO_ROOT: &str = "no-root";

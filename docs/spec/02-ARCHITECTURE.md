@@ -79,13 +79,13 @@ No Python bindings crate exists until its phase.
 egraph/
   Cargo.toml                 workspace
   crates/
-    core/                    egraph-core: model, validation, strategies, projection
-    cli/                     egraph-cli (binary egraph): validate, project, scan
-    wasm/                    egraph-wasm: WebAssembly wrapper
-    drivers/<engine>/        one crate per store (egraph-cypher, egraph-sparql); drivers/naming: egraph-naming, the identifier rule they share
-    engine/                  egraph-engine: the generic mechanism a domain runs through (walk, parse, emit)
+    core/                    kernel: model, validation, strategies, projection
+    cli/                     cli (binary egraph): validate, project, scan
+    wasm/                    wasm: WebAssembly wrapper
+    drivers/<engine>/        one crate per store (cypher, sparql); drivers/port: port, the identifier rule they share
+    engine/                  engine: the generic mechanism a domain runs through (walk, parse, emit)
     domains/<domain>/        one crate per domain: facts, adapters/, model, rules/, view, bank, engine
-      code/                  egraph-code: source code; one adapter per language under adapters/
+      code/                  code: source code; one adapter per language under adapters/
   renderer/                  JavaScript package @edamlabs/egraph-renderer
     src/
       layout/                3D positions from the projection
@@ -97,26 +97,29 @@ egraph/
       i18n/                  interface string dictionaries
     demo/                    demo page that loads a projection
     tests/                   renderer tests (vitest)
-  schemas/                   JSON Schema of the three contracts
-  tests/
+  tests/                     unit tests live inside their module (src/<path>/tests.rs); integration and bench tests live here
     resources/
       contracts/             minimal example of each contract
       archify/<dataset>/     Archify sample data converted to graph.json
       repos/                 pinned checkouts of the registry repositories (git-ignored; make fetch)
-    integration/             Playwright cases; repos.json, the registry of real repositories
-  tools/
-    oracle/                  Archify's original computation, for comparison
-    convert/
-      archify.mjs            converter from Archify data to graph.json
-    synth/                   generator of large synthetic graphs
-    acceptance/              indicators, bars and the Playwright reporter
-    repos/                   the registry's checkouts (fetch.mjs), regression and parity against Archify
+      repos.json             the registry of real repositories
+      fetch.mjs              the registry's checkouts, their one owner
+      convert/               archify.mjs: converter from Archify data to graph.json
+      synth/                 generator of large synthetic graphs
+    acceptance/              Playwright cases
+      support/               indicators, bars and the Playwright reporter
+      oracle/                Archify's original computation, for comparison
+      repos/                 regression, parity and the Archify rules against the registry's checkouts
+    integration/             the workspace's integration tests: one test binary (tests/main.rs) mirroring crates/
+      tests/                 kernel · content · engine · jobs · sdk · cli · code · drivers/{port,cypher,sparql}; support/ holds the toy domain and the egraph binary builder
+      drivers/               up.sh and down.sh: the Cypher servers as containers
+    bench/                   the Python bench harness (ebench)
   docs/
     spec/                    this specification
+    schemas/                 JSON Schema of the three contracts
+    assets/                  the e-graph wordmark
     decisions.md             decision record, one dated entry each
-    archify-reference.md     the pinned Archify commit
-  assets/                    the e-graph wordmark
   THIRD_PARTY_NOTICES.md
 ```
 
-The converters in `tools/` are test utilities. They contain domain knowledge and therefore live outside `crates/` and `renderer/`. Where an engine exists, they stay only as the reference it is measured against.
+The converters in `tests/resources/` are test utilities. They contain domain knowledge and therefore live outside `crates/` and `renderer/`. Where an engine exists, they stay only as the reference it is measured against.

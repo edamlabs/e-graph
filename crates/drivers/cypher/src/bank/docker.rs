@@ -14,7 +14,7 @@ pub const PORTS: Range<u16> = 45793..45800;
 const CSV: &str = "/csv";
 const DATABASE: &str = "neo4j";
 
-/// The heap and page cache of the bench's own Neo4j (`tools/drivers/up.sh`), so a throwaway server loads like it.
+/// The heap and page cache of the bench's own Neo4j (`tests/integration/drivers/up.sh`), so a throwaway server loads like it.
 const NEO4J_SERVER: [&str; 4] = [
     "NEO4J_AUTH=neo4j/egraphbench1",
     "NEO4J_server_memory_heap_initial__size=2G",

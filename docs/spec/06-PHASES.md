@@ -22,8 +22,8 @@ Phases 2 and 3 may partly overlap: the renderer can start against `tests/resourc
 **Tasks**
 
 1. Create the repository with the structure of `02-ARCHITECTURE.md`, continuous integration for Rust and JavaScript, and `THIRD_PARTY_NOTICES.md`.
-2. Clone Archify outside the repository, at the reference commit. Record the commit in `docs/archify-reference.md`.
-3. Build the **oracle** in `tools/oracle/`: a Node script that loads an Archify dataset, runs the original structure block of `atlas3d.js` and writes `trunk`, `parent`, `rootOf`, `rank`, `layer`, `comp`, `reach` and the list of threads as JSON. The original block is copied with its attribution header; it is not rewritten.
+2. Clone Archify outside the repository, at the reference commit. Record the commit in `docs/spec/07-ARCHIFY-REFERENCE.md`.
+3. Build the **oracle** in `tests/acceptance/oracle/`: a Node script that loads an Archify dataset, runs the original structure block of `atlas3d.js` and writes `trunk`, `parent`, `rootOf`, `rank`, `layer`, `comp`, `reach` and the list of threads as JSON. The original block is copied with its attribution header; it is not rewritten.
 4. Extend the oracle to also dump the original particle buffers (position, colour, size, opacity, and which unit and element each one belongs to), replacing three.js with a minimal vector if needed to run it without a browser.
 5. Store as test data the two datasets Archify ships in `experiments/atlas-3d/` (`archify` and `langchain-core`) and the oracle output for each. The second contains a 17-module cycle, the case that puts Tarjan to the test.
 
@@ -41,8 +41,8 @@ Phases 2 and 3 may partly overlap: the renderer can start against `tests/resourc
 
 **Tasks**
 
-1. Place the schemas in `schemas/` and the examples in `tests/resources/contracts/`. Add a test that validates each example against its schema.
-2. Write `tools/convert/archify.mjs`: converts an Archify dataset (the format of `overlay/atlas.mjs`) into `graph.json` and its `view.json`. Modules become containers, files units, functions elements, dependencies between files `imports` edges, findings signals.
+1. Place the schemas in `docs/schemas/` and the examples in `tests/resources/contracts/`. Add a test that validates each example against its schema.
+2. Write `tests/resources/convert/archify.mjs`: converts an Archify dataset (the format of `overlay/atlas.mjs`) into `graph.json` and its `view.json`. Modules become containers, files units, functions elements, dependencies between files `imports` edges, findings signals.
 3. Generate `tests/resources/archify/<dataset>/` with the two converted datasets.
 4. Review the contracts with a critical eye. If something in the real data does not fit, propose the change before touching the schema.
 
@@ -108,7 +108,7 @@ If at some point exact parity forces reproducing an accidental tie-break of the 
 **Tasks**
 
 1. `containment` strategy in the core.
-2. `tools/convert/filesystem.mjs`: walks a folder and produces `graph.json` with folders as containers and files as units (size in bytes), no elements and no edges, with its `view.json`. It must allow including or omitting hidden files.
+2. `tests/resources/convert/filesystem.mjs`: walks a folder and produces `graph.json` with folders as containers and files as units (size in bytes), no elements and no edges, with its `view.json`. It must allow including or omitting hidden files.
 3. `tests/resources/filesystem/` with a fixed multi-level tree included in the repository.
 4. A theme other than `blossom` for that fixture, to check that the look changes without touching code.
 5. Clean up any leftover domain vocabulary.
@@ -129,11 +129,11 @@ If at some point exact parity forces reproducing an accidental tie-break of the 
 **Tasks**
 
 1. Cut in the core: depth, budgets and explicit lists of open and closed containers.
-2. `egraph-wasm`: the core compiled to WebAssembly with a `project` function.
+2. `wasm`: the core compiled to WebAssembly with a `project` function.
 3. Renderer `collapse/` module: drawing of folded containers, open and close, animated transition.
 4. Filters by label and by severity.
 5. Limit and priority of HTML labels.
-6. Generator of large synthetic graphs for measurement, in `tools/synth/`.
+6. Generator of large synthetic graphs for measurement, in `tests/resources/synth/`.
 
 **Acceptance criteria**
 

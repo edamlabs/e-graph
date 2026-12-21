@@ -2,7 +2,7 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { load, particles, run } from '../../../tools/oracle/oracle.mjs';
+import { load, particles, run } from '../../../tests/acceptance/oracle/oracle.mjs';
 
 export const ARCHIFY = fileURLToPath(new URL('../../../tests/resources/archify/', import.meta.url));
 export const CONTRACTS = fileURLToPath(new URL('../../../tests/resources/contracts/', import.meta.url));

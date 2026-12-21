@@ -12,10 +12,10 @@ sources -> adapter (one per entity kind) -> domain engine (model, rules, view) -
 
 | Piece | Where | What it is |
 | --- | --- | --- |
-| Engine | `crates/engine` (`egraph-engine`) | The generic mechanism every domain runs through: one sorted walk of the tree, parallel read and parse, one emit. |
+| Engine | `crates/engine` (`engine`) | The generic mechanism every domain runs through: one sorted walk of the tree, parallel read and parse, one emit. |
 | Domain | `crates/domains/<domain>` | One crate per domain. Implements the trait `Domain` in its own `engine.rs`. |
 | Adapter | `crates/domains/<domain>/src/adapters/<entity>.rs` | Reads one kind of entity (for code, a language) into the domain's facts. |
-| Core | `crates/core` | Every graph algorithm: validation, cycles (Tarjan), `algo` (`Digraph`, `Components`, transitive reach), layers, trunk, branches, totals, projection. A domain never runs its own copy. |
+| Core | `crates/kernel` | Every graph algorithm: validation, cycles (Tarjan), `algo` (`Digraph`, `Components`, transitive reach), layers, trunk, branches, totals, projection. A domain never runs its own copy. |
 
 Placement rule: an algorithm that needs only nodes and edges belongs to the core; a rule that needs a word of the
 domain belongs to the domain.
@@ -127,9 +127,9 @@ Each language keeps the gaps its adapter documents in its module comment. The ma
 
 ### Adding a language
 
-One adapter file, one row in `LANGUAGES`, its dependency lines (the parser is banned outside `egraph-code` in
+One adapter file, one row in `LANGUAGES`, its dependency lines (the parser is banned outside `code` in
 `deny.toml`), its literals in `bank/<language>.rs`, its facts in `facts/<language>.rs` when the common ones do not suffice, its unit tests, one row in `tests/repos.rs` and one in
-`tests/integration/repos.json`. A language that needs more than that says why, in its commit.
+`tests/resources/repos.json`. A language that needs more than that says why, in its commit.
 
 ## Annotators
 
@@ -190,7 +190,7 @@ read it).
 
 **Stages**: after the emit, per stage in ascending order: node and partition annotators in parallel, then graph
 annotators alone, then a barrier where the patches are sorted `(target, key)`, checked and merged through
-`egraph_core::merge`. An annotator reads the model and the namespaces of earlier stages, never its own stage's. Source
+`kernel::merge`. An annotator reads the model and the namespaces of earlier stages, never its own stage's. Source
 annotators run before stage 0.
 
 **Patch**: a list of `{target, key, value}` under the annotator's own namespace. `target` is a node id, `graph`, or
@@ -220,7 +220,7 @@ mode = "job"        # optional: overrides the manifest's
 timeout_ms = 5000   # optional: silence allowed before the process is killed
 ```
 
-**Jobs** (`crates/jobs`, `egraph-jobs`, the only crate on tokio): a `job`-mode annotator is not run by the scan; the scan
+**Jobs** (`crates/jobs`, `jobs`, the only crate on tokio): a `job`-mode annotator is not run by the scan; the scan
 submits it and prints its status. The job id is the SHA-256 of the manifest, the digest of the graph it reads and its
 scope, so the same job submitted twice is one. The store is plain files, `<dir>/jobs/<id>/`: `spec.json` (graph path,
 digest, manifest, how to start the annotator), `state.json` (`queued | running | done | failed | cancelled`, progress,
@@ -244,7 +244,7 @@ are dropped on purpose: a node annotator's `ancestors` stop at the slice's top, 
 refused as naming no node, so the document writes only nodes of the slice; the digest it carries is that of the whole
 graph, so `egraph annotate` merges it into the graph it was cut from. A graph-scope annotator over a slice sees the
 slice, and its graph-level values describe it. An annotator whose manifest says `content: "node"` gets each node's text
-resolved through `egraph-content` from `root`: each file once, checked against the digest of its file node, and fed to
+resolved through `content` from `root`: each file once, checked against the digest of its file node, and fed to
 the same `Texts` map the scan uses. A file that changed since the scan (`stale`) or is gone (`missing`) gives its nodes
 no content and one `refused` record in the document's `errors`, target `source:<uri>`; a content job with no `root`
 records one `refused` too. The job still ends `done`: a refusal is not the annotator's failure.
@@ -258,13 +258,13 @@ egraph jobs cancel <id> --dir D
 egraph annotate --graph out/graph.json --doc result.json --out annotated.json
 ```
 
-Acceptance (`make acceptance`, `tests/integration/annotators.spec.mjs`, `crates/domains/code/tests/annotators.rs`): on
+Acceptance (`make acceptance`, `tests/acceptance/annotators.spec.mjs`, `tests/integration/tests/code/annotators.rs`): on
 gin, scanned with the probes, every byte outside the annotations equals the plain scan; two runs, one thread against
 sixteen, and a shuffled `annotators.toml` give the same bytes; the crash and the hang probes are records and no process
 outlives the scan; a job answers at once, ends `done`, merges, and a cancelled sleeping one leaves nothing alive; the
 viewer's panel shows a probe's roll-up. On django, the empty registry is timed against the plain scan.
 
-### The Rust SDK (`egraph-sdk`)
+### The Rust SDK (`sdk`)
 
 A typed layer over the trait above. An annotator implements `Declare` (its `Identity`, its `Values` type, and the
 manifest's defaults: mode, stage, reads, languages, content, cascade — `NodeView.content` carries the text when asked, `NodeView.below` the children's values under `cascade() -> Cascade::Up`, as the raw key-values record, not decoded back into `Values`) and the one scope trait it serves — `SourceAnnotator`,
@@ -275,7 +275,7 @@ manifest's defaults: mode, stage, reads, languages, content, cascade — `NodeVi
 for the caller's); every input of a batch in flight at once; a `None` field writes nothing.
 
 ```rust
-egraph_sdk::values! { pub struct Size { lines: u64 => Sum, long: bool => Any } }
+sdk::values! { pub struct Size { lines: u64 => Sum, long: bool => Any } }
 impl Declare for Sizer { type Values = Size; fn identity(&self) -> Identity { Identity::new("acme.size", "1", "acme:size@1") } }
 impl NodeAnnotator for Sizer {
     async fn run(&self, view: NodeView<'_>) -> Result<Option<Size>, Failure> { /* … */ }
@@ -283,7 +283,7 @@ impl NodeAnnotator for Sizer {
 registry.add(Arc::new(Typed::node(Sizer)?))?;
 ```
 
-Gate: `crates/sdk/tests/sdk.rs` — a typed annotator writes the same graph bytes as its hand-written twin; every scope
+Gate: `tests/integration/tests/sdk/typed.rs` and `crates/sdk/src/typed/tests.rs` — a typed annotator writes the same graph bytes as its hand-written twin; every scope
 writes where it targets; a failed run is a record; an input of another scope is refused; sixteen 100 ms calls of one
 batch finish under 300 ms.
 
@@ -291,13 +291,13 @@ batch finish under 300 ms.
 
 | Tier | Command | What it proves |
 | --- | --- | --- |
-| Unit | `cargo test -p egraph-code` | Each rule of each adapter on inline sources and small trees. |
+| Unit | `cargo test -p code` | Each rule of each adapter on inline sources and small trees. |
 | Real repositories | `make fetch`, then `make parity` | Each adapter on its downloaded repository against Archify's graph of it (modules = 1, files = 1, functions ≥ 0.99, imports ≥ 0.98, signals = 1 by `id|kind|severity|title` and the nodes each id names, Jaccard); C and C++, which have no Archify graph, by integrity floors. A missing checkout fails. |
 | Regression | `make repos` | Archify rerun at its pin, our scan beside it: parity and the tenfold time bar. |
-| Integration | `make integration` | Scan, project and draw each repository marked `engine` in the viewer, and project its graph in the wasm core. |
+| Viewer | `make viewer` | Scan, project and draw each repository marked `engine` in the viewer, and project its graph in the wasm core. |
 
-Checkouts live in `tests/resources/repos/` (git-ignored), pinned by commit in `tests/integration/repos.json` and
-downloaded by `tools/repos/fetch.mjs`, their one owner.
+Checkouts live in `tests/resources/repos/` (git-ignored), pinned by commit in `tests/resources/repos.json` and
+downloaded by `tests/resources/fetch.mjs`, their one owner.
 
 ### Rules
 

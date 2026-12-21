@@ -20,10 +20,10 @@ use axum::http::{HeaderValue, Method, Request, StatusCode};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
-use egraph_content::resolver::Resolver;
-use egraph_core::lookup::Lookup;
-use egraph_core::model::annotation::Depth;
-use egraph_jobs::state::Aim;
+use content::resolver::Resolver;
+use jobs::state::Aim;
+use kernel::lookup::Lookup;
+use kernel::model::annotation::Depth;
 use serde::Deserialize;
 use serde_json::json;
 

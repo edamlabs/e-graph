@@ -14,7 +14,7 @@ RESOURCES = Path(__file__).parents[1] / "resources"
 @pytest.fixture(scope="session")
 def egraph() -> Path:
     """The release CLI, built (a no-op when current) once per session."""
-    subprocess.run(["cargo", "build", "--release", "-q", "-p", "egraph-cli"], cwd=REPO, check=True)
+    subprocess.run(["cargo", "build", "--release", "-q", "-p", "cli"], cwd=REPO, check=True)
     return REPO / "target" / "release" / "egraph"
 
 
@@ -77,7 +77,7 @@ def scan(egraph: Path, tmp_path: Path) -> Callable[..., Path]:
             [
                 str(egraph),
                 "scan",
-                str(REPO / "crates/core/src"),
+                str(REPO / "crates/kernel/src"),
                 "--language",
                 "rs",
                 "--out",

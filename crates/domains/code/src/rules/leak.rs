@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use egraph_core::model::graph::Severity;
+use kernel::model::graph::Severity;
 
 use crate::bank::rules::{Code, ENTRIES, LEAK_FILES, TITLE_LEAK, VENDORED};
 use crate::model::Model;

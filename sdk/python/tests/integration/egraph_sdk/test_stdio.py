@@ -62,7 +62,7 @@ async def test_scan_sdk_annotator_asking_for_content_reads_each_node_text(
     spans = {
         node["id"]: node["source"]["range"]["end"] - node["source"]["range"]["start"]
         if "range" in node.get("source", {})
-        else (REPO / "crates/core/src" / node["source"]["uri"]).stat().st_size
+        else (REPO / "crates/kernel/src" / node["source"]["uri"]).stat().st_size
         for node in graph["nodes"]
         if "uri" in node.get("source", {})
     }

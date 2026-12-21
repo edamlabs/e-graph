@@ -10,8 +10,6 @@ pub mod neo4j {
     pub const IMAGE: &str = "neo4j:2026.11.0-community";
     /// The server version prefix the statements were measured against.
     pub const PINNED: &str = "2026.11";
-    /// GDS Community caps every algorithm at four cores.
-    pub const MAX_THREADS: usize = 4;
 }
 
 /// Memgraph with MAGE, started by `make drivers-up`.
@@ -29,9 +27,6 @@ pub mod memgraph {
 pub mod ladybug {
     pub const PINNED: &str = "0.23";
 }
-
-/// The name of the in-memory projection GDS builds for a run.
-pub const PROJECTION: &str = "egraph";
 
 /// Rows per request when loading over Bolt.
 pub const BATCH: usize = 10_000;

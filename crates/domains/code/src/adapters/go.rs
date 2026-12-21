@@ -1,7 +1,7 @@
 //! Go, parsed by `tree-sitter-go`. Functions, measures, selection and import resolution follow Archify's Go
 //! extractor (`extract/go/{index.mjs,extract.go}` @ 694919b8) so the two graphs compare.
 
-use egraph_engine::Source;
+use engine::Source;
 use foldhash::{HashMap, HashMapExt, HashSet};
 use tree_sitter::{Node, Parser, Point};
 
@@ -483,3 +483,6 @@ impl Scope for Project {
             .collect()
     }
 }
+
+#[cfg(test)]
+mod tests;

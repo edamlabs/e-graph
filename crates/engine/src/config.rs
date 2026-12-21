@@ -17,7 +17,7 @@ use std::fs;
 use std::path::Path;
 use std::sync::Arc;
 
-use egraph_core::model::annotation::{AnnotationError, ErrorKind};
+use kernel::model::annotation::{AnnotationError, ErrorKind};
 use serde::Deserialize;
 
 use crate::annotator::{Annotator, Registry};

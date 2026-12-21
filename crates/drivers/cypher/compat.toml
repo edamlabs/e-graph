@@ -1,10 +1,12 @@
-# egraph-cypher: what this driver targets, in one place. `tests/compat.rs` holds it equal to the code, Cargo.lock,
-# tools/drivers/up.sh and the live tests. Edit here first; the spec (docs/spec/14-DRIVERS.md) points here.
+# cypher: what this driver targets, in one place. `tests/integration/tests/drivers/cypher/compat.rs` holds it equal to the code, Cargo.lock,
+# tests/integration/drivers/up.sh and the live tests. Edit here first; the spec (docs/spec/14-DRIVERS.md) points here.
+# The driver ingests and retrieves; it runs no algorithm. What each engine computes natively, and the definition it
+# really computes, is `tests/bench/arms` (src/algo/<category>/<engine>.rs), not stated here.
 # A driver moves apart from the core: bump `version` (and CHANGELOG.md) when a standard, an engine or a client moves.
 schema = "compat/1"
-driver = "egraph-cypher"
+driver = "cypher"
 version = "0.1.0"
-release_tag = "egraph-cypher-v0.1.0"
+release_tag = "cypher-v0.1.0"
 
 [contract]
 # The core document this driver loads and reads back. A new core contract is a new line here, never an edit.
@@ -44,11 +46,11 @@ status = "tested"
 image = "neo4j:2026.11.0-community"
 server = "2026.11"
 tested = ["2026.11.0"]
+# The GDS plugin the server image gets from up.sh: the bench arms run on it (tests/bench/arms), the driver never calls it.
 gds = "2026.11.0"
 client = "neo4rs"
 client_version = "0.8.1"
 dialects = ["cypher", "gql"]
-algorithms = ["bfs", "sssp", "wcc", "scc", "pagerank", "cdlp", "louvain", "layers", "lcc"]
 retrieval = ["lookup", "neighbours", "pattern", "path", "subgraph"]
 retrieval_client = ["subgraph"]
 verified = "2026-12-18"
@@ -62,7 +64,6 @@ tested = ["3.15.0"]
 client = "neo4rs"
 client_version = "0.8.1"
 dialects = ["cypher"]
-algorithms = ["bfs", "sssp", "wcc", "scc", "pagerank", "louvain", "lcc"]
 retrieval = ["lookup", "neighbours", "pattern", "path", "subgraph"]
 retrieval_client = ["subgraph"]
 verified = "2026-12-18"
@@ -76,7 +77,6 @@ tested = ["0.23.1"]
 client = "lbug"
 client_version = "0.23.1"
 dialects = ["cypher"]
-algorithms = ["bfs", "sssp"]
 retrieval = ["lookup", "neighbours", "pattern", "path", "subgraph"]
 retrieval_client = ["subgraph"]
 verified = "2026-12-18"
@@ -84,33 +84,9 @@ verified = "2026-12-18"
 ##### RETRIEVAL #####
 # The basic retrieval of a typed, scoped ingest (docs/spec/14-DRIVERS.md "Retrieval"): `retrieval` is what each engine
 # answers, `retrieval_client` the questions it composes from native statements (one per frontier) because no single
-# statement of its dialect bounds the work. Held equal to egraph_naming::retrieve::Shape by tests/compat.rs.
+# statement of its dialect bounds the work. Held equal to port::retrieve::Shape by tests/integration/tests/drivers/cypher/compat.rs.
 
 ##### DEVIATIONS (measured; docs/spec/14-DRIVERS.md "Differences measured") #####
-
-[[deviation]]
-engine = "neo4j"
-text = "PageRank is not normalised in GDS (the six-vertex fixture sums to about 5); compare ranks across engines, not values"
-
-[[deviation]]
-engine = "memgraph"
-text = "PageRank sums to 1; Louvain labels an isolated vertex -1"
-
-[[deviation]]
-engine = "memgraph"
-text = "no cdlp and no layers: the arm writes unsupported"
-
-[[deviation]]
-engine = "ladybug"
-text = "only bfs and sssp, as recursive-relationship traversals; wcc, scc, pagerank, cdlp, louvain, layers, lcc are unsupported"
-
-[[deviation]]
-engine = "ladybug"
-text = "the `algo` extension (K-Core, Louvain, PageRank, SCC, WCC) cannot be loaded from the statically linked crate: LOAD algo fails on missing libnetworkit/libarrow, then on an undefined Ladybug symbol the host does not export"
-
-[[deviation]]
-engine = "ladybug"
-text = "var_length_extend_max_depth defaults to 30; the driver raises it to the node count before a traversal"
 
 [[deviation]]
 engine = "neo4j"
@@ -126,10 +102,6 @@ text = "neo4rs 0.8.1 offers Bolt 4.0/4.1 only yet talks to Neo4j 2026.11; no old
 
 [[deviation]]
 engine = "neo4j"
-text = "GDS Community caps every algorithm at 4 cores; the driver clamps concurrency to 4"
-
-[[deviation]]
-engine = "neo4j"
 text = "native load is neo4j-admin database import full, offline: it builds a new database, so the driver takes an empty target only (Error::Offline) and creates the scope constraint after the server starts; no online bulk path exists in Community"
 
 [[deviation]]
@@ -139,10 +111,6 @@ text = "native load is LOAD CSV in IN_MEMORY_ANALYTICAL storage mode (transactio
 [[deviation]]
 engine = "memgraph"
 text = "the default database `neo4j` is refused: the driver names `memgraph`"
-
-[[deviation]]
-engine = "memgraph"
-text = "BFS/WSHORTEST leave the source out of the result (so does Ladybug's recursive match); the driver adds it at distance 0"
 
 [[deviation]]
 engine = "neo4j"

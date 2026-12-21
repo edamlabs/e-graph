@@ -1,5 +1,5 @@
 [package]
-name = "egraph-jobs"
+name = "jobs"
 description = "egraph jobs: heavy annotators as asynchronous jobs with ids, a store and a worker"
 version.workspace = true
 edition.workspace = true
@@ -9,9 +9,9 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
-egraph-content.workspace = true
-egraph-core.workspace = true
-egraph-engine.workspace = true
+content.workspace = true
+kernel.workspace = true
+engine.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

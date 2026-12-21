@@ -3,11 +3,11 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, test } from 'vitest';
 import Ajv2020 from 'ajv/dist/2020.js';
-import { generate } from '../../tools/synth/synth.mjs';
+import { generate } from '../../tests/resources/synth/synth.mjs';
 import { loadCore } from '../src/core/index.js';
 
 const RESOURCES = fileURLToPath(new URL('../../tests/resources/', import.meta.url));
-const WASM = fileURLToPath(new URL('../src/core/pkg/egraph_wasm_bg.wasm', import.meta.url));
+const WASM = fileURLToPath(new URL('../src/core/pkg/wasm_bg.wasm', import.meta.url));
 const ARCHIFY = join(RESOURCES, 'archify');
 
 const datasets = [
@@ -60,7 +60,7 @@ describe('wasm core', () => {
 
   test('a cut projection, folded and aggregated, still validates against the contract', () => {
     const ajv = new Ajv2020({ allErrors: true, strict: false });
-    const valid = ajv.compile(JSON.parse(readFileSync(join(RESOURCES, '../../schemas/projection.schema.json'), 'utf8')));
+    const valid = ajv.compile(JSON.parse(readFileSync(join(RESOURCES, '../../docs/schemas/projection.schema.json'), 'utf8')));
     const { graph, view } = generate({ containers: 300, units: 3000, elements: 4000, edges: 5000, signals: 30, levels: 5 });
     const container = graph.nodes.find((n) => n.parent === null).id;
     const projection = core.project(graph, { ...view, limits: { maxDepth: 2, containerBudget: 40, unitBudget: 500 } }, { expanded: [container], collapsed: [] });

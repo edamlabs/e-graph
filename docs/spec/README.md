@@ -5,7 +5,7 @@ Work package for a coding agent. It describes how to build, from scratch and in 
 1. **Core** (Rust): takes a generic graph, computes its structure (cycles, layers, trunk, branches, totals) and emits a **projection** ready to draw.
 2. **Renderer** (JavaScript, three.js): draws that projection as a 3D particle tree, with the look of Archify's Atlas 3D view.
 
-The project is named `egraph`. Its crates are `egraph-core`, `egraph-cli`, `egraph-wasm`, `egraph-engine` and one per domain (`egraph-code`), unpublished (`publish = false`) until a public name is chosen.
+The project is named `egraph`. Its crates are `kernel`, `cli`, `wasm`, `engine` and one per domain (`code`), unpublished (`publish = false`) until a public name is chosen.
 
 ## Reading order
 
@@ -25,9 +25,9 @@ The project is named `egraph`. Its crates are `egraph-core`, `egraph-cli`, `egra
 | `11-DOMAINS.md` | The shape every domain crate takes: required modules, splitting, gates. |
 | `12-INTRINSICS.md` | Intrinsic traits against extrinsic annotations: the contract, the code catalogue, the lazy door. |
 | `13-CONTENT.md` | The locator and the content door: how a node reaches the literal text it stands for, lazily. |
-| `14-DRIVERS.md` | The Cypher-family drivers: Neo4j, Memgraph, Ladybug; the mapping, native algorithms, dialect differences, the bench arm. |
-| `15-SPARQL.md` | The SPARQL driver: a graph as RDF in Oxigraph, QLever and Fuseki, BFS without algorithms, the bench arm, the ontology converter. |
-| `schemas/` | JSON Schema of the three contracts (version 0.1). |
+| `14-DRIVERS.md` | The Cypher-family drivers: Neo4j, Memgraph, Ladybug; the mapping, ingest, retrieval, dialect differences; the native algorithms and the bench arm live in `tests/bench/arms`. |
+| `15-SPARQL.md` | The SPARQL driver: a graph as RDF in Oxigraph, QLever and Fuseki, no algorithm (the BFS and the arm are the bench's), the ontology converter. |
+| `docs/schemas/` | JSON Schema of the three contracts (version 0.1). |
 | `tests/resources/contracts/` | A minimal, consistent example of each contract. |
 
 ## Scope of this specification

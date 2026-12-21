@@ -1,8 +1,8 @@
-//! Neo4j statements: schema, load, read back, GDS projection and algorithm calls.
+//! Neo4j statements: schema, load, read back and retrieval.
 //!
 //! Where Cypher and GQL differ the text carries a marker, `{each}`, `{create}` or `{and}`, that the dialect fills.
 
-use egraph_naming::Ident;
+use port::names::Ident;
 
 use crate::bank::typed::{Slot, bind};
 use crate::model::Dialect;
@@ -11,16 +11,12 @@ use crate::model::Dialect;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Neo4jStatement {
     Version,
-    GdsVersion,
     Constraint,
     ConstraintScope,
     ClearScopeEdges,
     ClearScopeNodes,
     LoadNodesTyped,
     LoadEdgesTyped,
-    ProjectAll,
-    BfsTyped,
-    SsspTyped,
     PathTyped,
     ClearEdges,
     ClearNodes,
@@ -28,24 +24,7 @@ pub enum Neo4jStatement {
     LoadEdges,
     ReadNodes,
     ReadEdges,
-    Project,
-    Drop,
-    Wcc,
-    Scc,
-    Bfs,
-    Sssp,
-    Pagerank,
-    Cdlp,
-    Louvain,
-    Layers,
-    Lcc,
 }
-
-/// Relationship orientations of a GDS projection.
-pub const NATURAL: &str = "NATURAL";
-pub const UNDIRECTED: &str = "UNDIRECTED";
-
-const GQL_PREFIX: &str = "CYPHER 25 ";
 
 impl Neo4jStatement {
     #[allow(clippy::too_many_lines, reason = "a statement bank is one match over its statements")]
@@ -54,7 +33,6 @@ impl Neo4jStatement {
             Self::Version => {
                 "CALL dbms.components() YIELD name, versions WHERE name = 'Neo4j Kernel' RETURN versions[0] AS version"
             }
-            Self::GdsVersion => "RETURN gds.version() AS version",
             Self::Constraint => "CREATE CONSTRAINT node_id IF NOT EXISTS FOR (n:Node) REQUIRE n.id IS UNIQUE",
             // ### One constraint for every label: an id is unique within its scope, never across scopes or against the user's nodes.
             Self::ConstraintScope => {
@@ -75,22 +53,6 @@ impl Neo4jStatement {
             Self::LoadEdgesTyped => {
                 "{each} MATCH (a:EGraph:{from} {scope: $scope, id: r.from}), (b:EGraph:{to} {scope: $scope, id: r.to}) \
                  {create} (a)-[:{type} {label: r.label, weight: r.weight, props: r.props}]->(b)"
-            }
-            // ### Every label and every type, weights kept: the engine's own '*' projection.
-            Self::ProjectAll => {
-                "CALL gds.graph.project($graph, 'EGraph', {ALL: {type: '*', orientation: $orientation, \
-                 properties: ['weight']}}) YIELD nodeCount RETURN nodeCount"
-            }
-            Self::BfsTyped => {
-                "MATCH (s:EGraph {scope: $scope, id: $source}) \
-                 CALL gds.allShortestPaths.dijkstra.stream($graph, {sourceNode: s, concurrency: $threads}) \
-                 YIELD targetNode, totalCost RETURN gds.util.asNode(targetNode).id AS id, toInteger(totalCost) AS value"
-            }
-            Self::SsspTyped => {
-                "MATCH (s:EGraph {scope: $scope, id: $source}) \
-                 CALL gds.allShortestPaths.dijkstra.stream($graph, \
-                 {sourceNode: s, relationshipWeightProperty: 'weight', concurrency: $threads}) \
-                 YIELD targetNode, totalCost RETURN gds.util.asNode(targetNode).id AS id, totalCost AS value"
             }
             // ### The shortest path by hops between two ids; the predicate keeps it inside the scope, as the pattern says it.
             Self::PathTyped => {
@@ -116,54 +78,6 @@ impl Neo4jStatement {
                 "MATCH (a:Node)-[e:EDGE]->(b:Node) \
                  RETURN a.id AS from, b.id AS to, e.label AS label, e.weight AS weight, e.props AS props"
             }
-            Self::Project => {
-                "CALL gds.graph.project($graph, 'Node', {EDGE: {orientation: $orientation, properties: ['weight']}}) \
-                 YIELD nodeCount RETURN nodeCount"
-            }
-            Self::Drop => "CALL gds.graph.drop($graph, false) YIELD graphName RETURN graphName",
-            Self::Wcc => {
-                "CALL gds.wcc.stream($graph, {concurrency: $threads}) YIELD nodeId, componentId \
-                 RETURN gds.util.asNode(nodeId).id AS id, componentId AS value"
-            }
-            Self::Scc => {
-                "CALL gds.scc.stream($graph, {concurrency: $threads}) YIELD nodeId, componentId \
-                 RETURN gds.util.asNode(nodeId).id AS id, componentId AS value"
-            }
-            // ### gds.bfs.stream returns the visit order, not depths: the unweighted single-source shortest path is the depth.
-            Self::Bfs => {
-                "MATCH (s:Node {id: $source}) \
-                 CALL gds.allShortestPaths.dijkstra.stream($graph, {sourceNode: s, concurrency: $threads}) \
-                 YIELD targetNode, totalCost RETURN gds.util.asNode(targetNode).id AS id, toInteger(totalCost) AS value"
-            }
-            Self::Sssp => {
-                "MATCH (s:Node {id: $source}) \
-                 CALL gds.allShortestPaths.dijkstra.stream($graph, \
-                 {sourceNode: s, relationshipWeightProperty: 'weight', concurrency: $threads}) \
-                 YIELD targetNode, totalCost RETURN gds.util.asNode(targetNode).id AS id, totalCost AS value"
-            }
-            Self::Pagerank => {
-                "CALL gds.pageRank.stream($graph, {maxIterations: $iterations, dampingFactor: $damping, \
-                 tolerance: 0.0, concurrency: $threads}) YIELD nodeId, score \
-                 RETURN gds.util.asNode(nodeId).id AS id, score AS value"
-            }
-            Self::Cdlp => {
-                "CALL gds.labelPropagation.stream($graph, {maxIterations: $iterations, concurrency: $threads}) \
-                 YIELD nodeId, communityId RETURN gds.util.asNode(nodeId).id AS id, communityId AS value"
-            }
-            Self::Louvain => {
-                "CALL gds.louvain.stream($graph, {concurrency: $threads}) YIELD nodeId, communityId \
-                 RETURN gds.util.asNode(nodeId).id AS id, communityId AS value"
-            }
-            // ### Longest path from any source of a DAG: the layer index of each vertex.
-            Self::Layers => {
-                "CALL gds.dag.longestPath.stream($graph, {concurrency: $threads}) YIELD targetNode, totalCost \
-                 RETURN gds.util.asNode(targetNode).id AS id, toInteger(max(totalCost)) AS value"
-            }
-            Self::Lcc => {
-                "CALL gds.localClusteringCoefficient.stream($graph, {concurrency: $threads}) \
-                 YIELD nodeId, localClusteringCoefficient \
-                 RETURN gds.util.asNode(nodeId).id AS id, localClusteringCoefficient AS value"
-            }
         }
     }
 
@@ -176,14 +90,14 @@ impl Neo4jStatement {
                 "CREATE",
                 ":",
                 "MATCH p = shortestPath((a)-[*]->(b))",
-                "",
+                Dialect::Cypher.prefix(),
             ),
             Dialect::Gql => (
                 "FOR r IN $rows",
                 "INSERT",
                 "&",
                 "MATCH p = ANY SHORTEST (a)-[]->+(b)",
-                GQL_PREFIX,
+                Dialect::Gql.prefix(),
             ),
         };
         format!(

@@ -68,6 +68,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "arms"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cypher",
+ "kernel",
+ "port",
+ "serde",
+ "serde_json",
+ "sparql",
+ "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
 name = "arrayvec"
 version = "0.7.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -382,12 +397,63 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e0921b3876b3a1df8a1c9f912e7f94342458022c2e84288015893d83c4d62a79"
 
 [[package]]
+name = "cli"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "clap",
+ "code",
+ "content",
+ "engine",
+ "jobs",
+ "kernel",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "cmake"
 version = "0.1.58"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c0f78a02292a74a88ac736019ab962ece0bc380e3f977bf72e376c5d78ff0678"
 dependencies = [
  "cc",
+]
+
+[[package]]
+name = "code"
+version = "0.1.0"
+dependencies = [
+ "cpd-core",
+ "cpd-tokenizer",
+ "engine",
+ "foldhash 0.2.0",
+ "globset",
+ "kernel",
+ "oxc_allocator 0.163.0",
+ "oxc_ast 0.163.0",
+ "oxc_ast_visit 0.163.0",
+ "oxc_parser 0.163.0",
+ "oxc_span 0.163.0",
+ "oxc_syntax 0.163.0",
+ "proc-macro2",
+ "quote",
+ "rayon",
+ "ruff_python_ast",
+ "ruff_python_parser",
+ "ruff_text_size",
+ "serde",
+ "serde_json",
+ "sha2",
+ "syn 3.0.10",
+ "thiserror 2.0.21",
+ "toml",
+ "tree-sitter",
+ "tree-sitter-c",
+ "tree-sitter-cpp",
+ "tree-sitter-go",
+ "tree-sitter-java",
 ]
 
 [[package]]
@@ -425,6 +491,15 @@ name = "const-oid"
 version = "0.10.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "be95d4a884358a21a199689323c29e9256b4a1b315e22f183d155422041d3a9a"
+
+[[package]]
+name = "content"
+version = "0.1.0"
+dependencies = [
+ "kernel",
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "core-foundation"
@@ -589,6 +664,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "cypher"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cypher",
+ "kernel",
+ "lbug",
+ "neo4rs",
+ "port",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "toml",
+]
+
+[[package]]
 name = "dashmap"
 version = "6.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -667,173 +759,22 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9bda8e21c04aca2ae33ffc2fd8c23134f3cac46db123ba97bd9d3f3b8a4a85e1"
 
 [[package]]
-name = "egraph-cli"
-version = "0.1.0"
-dependencies = [
- "axum",
- "clap",
- "egraph-code",
- "egraph-content",
- "egraph-core",
- "egraph-engine",
- "egraph-jobs",
- "serde",
- "serde_json",
- "tokio",
-]
-
-[[package]]
-name = "egraph-code"
-version = "0.1.0"
-dependencies = [
- "cpd-core",
- "cpd-tokenizer",
- "egraph-core",
- "egraph-engine",
- "foldhash 0.2.0",
- "globset",
- "oxc_allocator 0.163.0",
- "oxc_ast 0.163.0",
- "oxc_ast_visit 0.163.0",
- "oxc_parser 0.163.0",
- "oxc_span 0.163.0",
- "oxc_syntax 0.163.0",
- "proc-macro2",
- "quote",
- "rayon",
- "ruff_python_ast",
- "ruff_python_parser",
- "ruff_text_size",
- "serde",
- "serde_json",
- "sha2",
- "syn 3.0.10",
- "thiserror 2.0.21",
- "toml",
- "tree-sitter",
- "tree-sitter-c",
- "tree-sitter-cpp",
- "tree-sitter-go",
- "tree-sitter-java",
-]
-
-[[package]]
-name = "egraph-content"
-version = "0.1.0"
-dependencies = [
- "egraph-core",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "egraph-core"
-version = "0.1.0"
-dependencies = [
- "fixedbitset",
- "foldhash 0.2.0",
- "petgraph",
- "proptest",
- "serde",
- "serde_json",
- "sha2",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "egraph-cypher"
-version = "0.1.0"
-dependencies = [
- "clap",
- "egraph-core",
- "egraph-cypher",
- "egraph-naming",
- "lbug",
- "neo4rs",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "tokio",
- "toml",
-]
-
-[[package]]
-name = "egraph-engine"
-version = "0.1.0"
-dependencies = [
- "egraph-core",
- "rayon",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "toml",
-]
-
-[[package]]
-name = "egraph-jobs"
-version = "0.1.0"
-dependencies = [
- "egraph-content",
- "egraph-core",
- "egraph-engine",
- "serde",
- "serde_json",
- "sha2",
- "thiserror 2.0.21",
- "tokio",
-]
-
-[[package]]
-name = "egraph-naming"
-version = "0.1.0"
-dependencies = [
- "egraph-core",
- "serde_json",
- "thiserror 2.0.21",
- "toml",
-]
-
-[[package]]
-name = "egraph-sdk"
-version = "0.1.0"
-dependencies = [
- "egraph-core",
- "egraph-engine",
- "futures-util",
- "serde_json",
- "tokio",
-]
-
-[[package]]
-name = "egraph-sparql"
-version = "0.1.0"
-dependencies = [
- "clap",
- "egraph-core",
- "egraph-naming",
- "oxigraph",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "toml",
- "ureq",
-]
-
-[[package]]
-name = "egraph-wasm"
-version = "0.1.0"
-dependencies = [
- "egraph-core",
- "serde",
- "serde_json",
- "wasm-bindgen",
-]
-
-[[package]]
 name = "either"
 version = "1.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0e9c71c2167ca323c882b99918929403426e2373ea17242ff5653e0d5e1058be"
+
+[[package]]
+name = "engine"
+version = "0.1.0"
+dependencies = [
+ "kernel",
+ "rayon",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "toml",
+]
 
 [[package]]
 name = "equivalent"
@@ -1357,6 +1298,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "integration"
+version = "0.1.0"
+dependencies = [
+ "code",
+ "content",
+ "cypher",
+ "engine",
+ "jobs",
+ "kernel",
+ "oxigraph",
+ "port",
+ "rayon",
+ "sdk",
+ "serde_json",
+ "sparql",
+ "tokio",
+ "toml",
+]
+
+[[package]]
 name = "is-macro"
 version = "0.3.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1390,6 +1351,20 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
+name = "jobs"
+version = "0.1.0"
+dependencies = [
+ "content",
+ "engine",
+ "kernel",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
 name = "js-sys"
 version = "0.3.107"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1405,6 +1380,20 @@ name = "json-event-parser"
 version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "574b0cd5e90ee2ba03a66d0611fc9a09c9a0c28b2ecc2dc8a181dd31a53ca5d7"
+
+[[package]]
+name = "kernel"
+version = "0.1.0"
+dependencies = [
+ "fixedbitset",
+ "foldhash 0.2.0",
+ "petgraph",
+ "proptest",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.21",
+]
 
 [[package]]
 name = "lbug"
@@ -2302,6 +2291,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
+name = "port"
+version = "0.1.0"
+dependencies = [
+ "kernel",
+ "serde_json",
+ "thiserror 2.0.21",
+ "toml",
+]
+
+[[package]]
 name = "potential_utf"
 version = "0.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2805,6 +2804,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d68f2ec51b097e4c1a75b681a8bec621909b5e91f15bb7b840c4f2f7b01148b2"
 
 [[package]]
+name = "sdk"
+version = "0.1.0"
+dependencies = [
+ "engine",
+ "futures-util",
+ "kernel",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "security-framework"
 version = "2.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3050,6 +3060,22 @@ dependencies = [
  "oxrdf",
  "rand 0.10.5",
  "spargebra",
+]
+
+[[package]]
+name = "sparql"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "kernel",
+ "oxigraph",
+ "port",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "toml",
+ "ureq",
 ]
 
 [[package]]
@@ -3574,6 +3600,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b67efb37e106e55ce722a510d6b5f9c17f083e5fc79afc2badeb12cc313d9487"
 dependencies = [
  "wit-bindgen",
+]
+
+[[package]]
+name = "wasm"
+version = "0.1.0"
+dependencies = [
+ "kernel",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
 ]
 
 [[package]]

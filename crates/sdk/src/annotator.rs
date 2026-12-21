@@ -4,9 +4,9 @@
 use std::collections::BTreeMap;
 use std::future::Future;
 
-use egraph_core::model::annotation::{Layers, Values as Written};
-use egraph_core::model::graph::{Edge, Graph, Node};
-use egraph_engine::annotator::{Cascade, Content, Failure, Mode};
+use engine::annotator::{Cascade, Content, Failure, Mode};
+use kernel::model::annotation::{Layers, Values as Written};
+use kernel::model::graph::{Edge, Graph, Node};
 
 use crate::values::Values;
 

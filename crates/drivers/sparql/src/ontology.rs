@@ -13,7 +13,7 @@ use std::collections::{HashMap, HashSet};
 use std::io::Read;
 use std::path::Path;
 
-use egraph_core::model::graph::{Edge, Graph};
+use kernel::model::graph::{Edge, Graph};
 use oxigraph::io::{RdfFormat, RdfParser};
 use oxigraph::model::vocab::{rdf, rdfs};
 use oxigraph::model::{NamedOrBlankNode, Term};
@@ -200,3 +200,6 @@ pub fn convert(reader: impl Read, format: RdfFormat) -> Result<Converted> {
         dropped,
     })
 }
+
+#[cfg(test)]
+mod tests;

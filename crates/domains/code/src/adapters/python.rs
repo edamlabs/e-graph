@@ -5,7 +5,7 @@ pub mod collect;
 pub mod intrinsics;
 pub mod measure;
 
-use egraph_engine::Source;
+use engine::Source;
 use ruff_python_ast::PySourceType;
 use ruff_python_ast::visitor::Visitor;
 
@@ -229,3 +229,6 @@ impl Scope for Project<'_> {
             .collect()
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -3,7 +3,7 @@
 //!
 //! `.h` belongs to C: a `.h` in a C++ tree is parsed as C, a known limit.
 
-use egraph_engine::Source;
+use engine::Source;
 
 use crate::adapters::cpp::{Includes, Walk};
 use crate::adapters::{Entry, Language, Scope, Tree};
@@ -36,3 +36,6 @@ impl Language for C {
         Box::new(Includes::of(tree))
     }
 }
+
+#[cfg(test)]
+mod tests;

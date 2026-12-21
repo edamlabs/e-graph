@@ -1,6 +1,5 @@
 //! `egraph` binary: the only place that reads and writes files around the core.
 
-mod bench;
 mod jobs;
 mod serve;
 
@@ -12,15 +11,15 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 use clap::{Parser, Subcommand};
-use egraph_code::rules::config::Settings;
-use egraph_content::file::FilePort;
-use egraph_content::resolver::Resolver;
-use egraph_core::lookup::Lookup;
-use egraph_core::model::annotation::Document;
-use egraph_core::model::graph::Graph;
-use egraph_core::model::relabel::Relabel;
-use egraph_core::model::view::{Cut, Preload, View};
-use egraph_engine::config::Config;
+use code::rules::config::Settings;
+use content::file::FilePort;
+use content::resolver::Resolver;
+use engine::config::Config;
+use kernel::lookup::Lookup;
+use kernel::model::annotation::Document;
+use kernel::model::graph::Graph;
+use kernel::model::relabel::Relabel;
+use kernel::model::view::{Cut, Preload, View};
 use serde::de::DeserializeOwned;
 
 /// Validate and project egraph documents.
@@ -83,7 +82,7 @@ enum Command {
         #[arg(long, value_delimiter = ',')]
         language: Vec<String>,
         /// Container levels the view draws before anything is unfolded: 1 is the modules alone.
-        #[arg(long, default_value_t = egraph_code::bank::FOLD, value_parser = clap::value_parser!(u32).range(1..))]
+        #[arg(long, default_value_t = code::bank::FOLD, value_parser = clap::value_parser!(u32).range(1..))]
         depth: u32,
         /// Directory the two documents are written into.
         #[arg(long)]
@@ -131,8 +130,6 @@ enum Command {
     /// Submit, poll, fetch and cancel annotator jobs.
     #[command(subcommand)]
     Jobs(jobs::Jobs),
-    /// One arm of the benchmark harness (`bench/1`): a core algorithm over a Graphalytics dataset.
-    BenchArm(bench::Arm),
 }
 
 /// Where `egraph serve` listens unless told otherwise: the 45xxx family, beside the viewer's 45175.
@@ -214,13 +211,13 @@ fn scan(job: &Scan<'_>) -> Result<(), Failure> {
         .transpose()?
         .unwrap_or_default();
     let code = match job.domain {
-        Domain::Code => egraph_code::engine::Code::of(job.language)
+        Domain::Code => code::engine::Code::of(job.language)
             .with_depth(job.depth)
             .with_settings(settings),
     };
     let mut emit = match registry {
-        None => egraph_engine::run(&code, job.root),
-        Some(registry) => egraph_engine::run_tuned(
+        None => engine::run(&code, job.root),
+        Some(registry) => engine::run_tuned(
             &code,
             job.root,
             registry,
@@ -239,9 +236,9 @@ fn scan(job: &Scan<'_>) -> Result<(), Failure> {
     clock.lap(job.timing, "write");
     loaded.iter().try_for_each(|l| {
         let root = fs::canonicalize(job.root).map_err(|e| Failure("io", format!("{}: {e}", job.root.display())))?;
-        let aim = egraph_jobs::state::Aim {
+        let aim = ::jobs::state::Aim {
             root: Some(root),
-            ..egraph_jobs::state::Aim::default()
+            ..::jobs::state::Aim::default()
         };
         jobs::submit(job.jobs.unwrap_or(job.out), &graph, l, &aim).map(drop)
     })
@@ -259,7 +256,7 @@ struct Serve<'a> {
 }
 
 fn serve(door: &Serve<'_>) -> Result<(), Failure> {
-    let core = |e: egraph_core::error::Error| Failure(e.code.as_str(), e.message);
+    let core = |e: kernel::error::Error| Failure(e.code.as_str(), e.message);
     let mut clock = Clock(Instant::now());
     let graph = read::<Graph>(door.graph, &mut clock, false)?;
     let view = read::<View>(door.view, &mut clock, false)?;
@@ -268,8 +265,8 @@ fn serve(door: &Serve<'_>) -> Result<(), Failure> {
         .iter()
         .map(|path| read::<Document>(path, &mut clock, false))
         .collect::<Result<Vec<_>, _>>()?;
-    let graph = egraph_core::merge(graph, &docs).map_err(core)?;
-    let projection = egraph_core::project(&graph, &view, &Cut::default()).map_err(core)?;
+    let graph = kernel::merge(graph, &docs).map_err(core)?;
+    let projection = kernel::project(&graph, &view, &Cut::default()).map_err(core)?;
     let mut bytes = serde_json::to_vec_pretty(&projection).map_err(|e| Failure("serialize", e.to_string()))?;
     bytes.push(b'\n');
     let lookup = Lookup::build(graph, &view).map_err(core)?;
@@ -277,7 +274,7 @@ fn serve(door: &Serve<'_>) -> Result<(), Failure> {
         .root
         .map(|root| {
             FilePort::rooted(root)
-                .map(|port| Resolver::new().with(egraph_content::bank::FILE, port))
+                .map(|port| Resolver::new().with(content::bank::FILE, port))
                 .map_err(|e| Failure("io", format!("{}: {e}", root.display())))
         })
         .transpose()?;
@@ -302,10 +299,10 @@ fn serve(door: &Serve<'_>) -> Result<(), Failure> {
 }
 
 fn run(command: Command) -> Result<(), Failure> {
-    let core = |e: egraph_core::error::Error| Failure(e.code.as_str(), e.message);
+    let core = |e: kernel::error::Error| Failure(e.code.as_str(), e.message);
     let mut clock = Clock(Instant::now());
     match command {
-        Command::Validate { graph, view } => egraph_core::validate(
+        Command::Validate { graph, view } => kernel::validate(
             &read::<Graph>(&graph, &mut clock, false)?,
             &read::<View>(&view, &mut clock, false)?,
         )
@@ -316,12 +313,12 @@ fn run(command: Command) -> Result<(), Failure> {
                 .iter()
                 .map(|path| read::<Document>(path, &mut clock, false))
                 .collect::<Result<Vec<_>, _>>()?;
-            write(&egraph_core::merge(graph, &docs).map_err(core)?, &out)
+            write(&kernel::merge(graph, &docs).map_err(core)?, &out)
         }
         Command::Relabel { graph, rules, out } => {
             let graph = read::<Graph>(&graph, &mut clock, false)?;
             let rules = read::<Relabel>(&rules, &mut clock, false)?;
-            let done = egraph_core::relabel(graph, &rules).map_err(core)?;
+            let done = kernel::relabel(graph, &rules).map_err(core)?;
             done.unused
                 .nodes
                 .iter()
@@ -356,7 +353,6 @@ fn run(command: Command) -> Result<(), Failure> {
             config: config.as_deref(),
         }),
         Command::Jobs(command) => command.run(),
-        Command::BenchArm(arm) => arm.run(),
         Command::Serve {
             graph,
             view,
@@ -389,7 +385,7 @@ fn run(command: Command) -> Result<(), Failure> {
                 .unwrap_or_default();
             let graph = read::<Graph>(&graph, &mut clock, timing)?;
             let view = read::<View>(&view, &mut clock, false)?;
-            let projection = egraph_core::project(&graph, &view, &cut).map_err(core)?;
+            let projection = kernel::project(&graph, &view, &cut).map_err(core)?;
             clock.lap(timing, "core");
             let written = write(&projection, &out);
             clock.lap(timing, "write");

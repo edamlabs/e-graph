@@ -43,7 +43,7 @@ async def test_door_refuses_an_unknown_node_with_its_code(
 async def test_door_serves_the_literal_text_of_a_function_from_its_root(
     scan: Callable[..., Path], serving: Callable[..., Awaitable[str]]
 ) -> None:
-    root = Path(__file__).parents[6] / "crates/core/src"
+    root = Path(__file__).parents[6] / "crates/kernel/src"
     out = scan("content")
     graph = json.loads((out / "graph.json").read_text())
     function = next(n for n in graph["nodes"] if n["label"] == "Function")
@@ -135,7 +135,7 @@ async def test_door_refuses_async_without_a_jobs_directory_and_an_unknown_job(
 async def test_door_content_too_large_inline_is_a_job_with_the_same_text(
     scan: Callable[..., Path], tally: Callable[..., Path], serving: Callable[..., Awaitable[str]], tmp_path: Path
 ) -> None:
-    root = Path(__file__).parents[6] / "crates/core/src"
+    root = Path(__file__).parents[6] / "crates/kernel/src"
     out = scan("bigcontent")
     top = top_of(out)
     args = ("--root", str(root), "--annotators", str(tally(inline_limit=3)), "--jobs", str(tmp_path / "jobs"))

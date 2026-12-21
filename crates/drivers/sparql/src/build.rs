@@ -2,8 +2,8 @@
 
 use std::collections::BTreeMap;
 
-use egraph_core::model::annotation::{Annotations, Values};
-use egraph_core::model::graph::{Edge, Graph, Node, SCHEMA};
+use kernel::model::annotation::{Annotations, Values};
+use kernel::model::graph::{Edge, Graph, Node, SCHEMA};
 
 /// A graph with nodes and edges and nothing else: no signals, intrinsics or annotations.
 #[must_use]

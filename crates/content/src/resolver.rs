@@ -2,11 +2,11 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use egraph_core::error::Error;
-use egraph_core::hash::sha256;
-use egraph_core::lookup::Lookup;
-use egraph_core::model::annotation::Depth;
-use egraph_core::model::graph::{Graph, Node};
+use kernel::error::Error;
+use kernel::hash::sha256;
+use kernel::lookup::Lookup;
+use kernel::model::annotation::Depth;
+use kernel::model::graph::{Graph, Node};
 
 use crate::bank;
 use crate::content::{Content, State, Text};
@@ -152,3 +152,6 @@ impl Resolver {
             .collect()
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -4,14 +4,14 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::time::Duration;
 
-use egraph_content::content::Content as Resolved;
-use egraph_content::file::FilePort;
-use egraph_content::locator::Locator;
-use egraph_content::resolver::Resolver;
-use egraph_core::model::annotation::{AnnotationError, Depth, Document, ErrorKind};
-use egraph_core::model::graph::Graph;
-use egraph_engine::annotator::{Annotator, Content, Registry, SOURCE};
-use egraph_engine::schedule::{Schedule, Texts};
+use content::content::Content as Resolved;
+use content::file::FilePort;
+use content::locator::Locator;
+use content::resolver::Resolver;
+use engine::annotator::{Annotator, Content, Registry, SOURCE};
+use engine::schedule::{Schedule, Texts};
+use kernel::model::annotation::{AnnotationError, Depth, Document, ErrorKind};
+use kernel::model::graph::Graph;
 
 use crate::slice::Slice;
 use crate::state::Spec;

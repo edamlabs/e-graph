@@ -1,6 +1,6 @@
 //! `coupling/hub`: a module that many depend on and that depends on many.
 
-use egraph_core::model::graph::Severity;
+use kernel::model::graph::Severity;
 
 use crate::bank::rules::{Code, HUB_FAN_IN, HUB_FAN_OUT, TITLE_HUB};
 use crate::model::Model;

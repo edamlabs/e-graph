@@ -3,16 +3,17 @@
 //! An engine says how to read a node, the nodes and edges among some ids, one hop out of some ids, a labelled pattern
 //! and a shortest path ([`Reader`]); the questions are built from those, so Neo4j, Memgraph and Ladybug answer the
 //! same request the same way and differ only in the statement each bank holds. Everything is read inside the mapping's
-//! scope, and labels and types reach a statement only as [`egraph_naming::Ident`]s the mapping made.
+//! scope, and labels and types reach a statement only as [`port::names::Ident`]s the mapping made.
 
 pub mod bolt;
 pub mod ladybug;
 
 use std::collections::BTreeSet;
 
-use egraph_core::model::graph::{Edge, Node};
-use egraph_naming::retrieve::{Answer, Direction, Path, Retrieve};
-use egraph_naming::{Ident, Mode};
+use kernel::model::graph::{Edge, Node};
+use port::mode::Mode;
+use port::names::Ident;
+use port::retrieve::{Answer, Direction, Path, Retrieve};
 
 use crate::error::{Error, Result};
 use crate::mapping::Mapping;
@@ -104,3 +105,6 @@ async fn answer_path<R: Reader>(reader: &R, from: &str, to: &str) -> Result<Answ
     }
     Ok(Answer::Path(reader.path(from, to).await?))
 }
+
+#[cfg(test)]
+mod tests;

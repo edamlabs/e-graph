@@ -9,12 +9,12 @@
     "node": ">=24"
   },
   "scripts": {
-    "test": "vitest run",
-    "oracle": "node tools/oracle/all.mjs",
-    "demo": "vite",
-    "build:demo": "vite build",
+    "test": "vitest run -c renderer/vitest.config.mjs",
+    "oracle": "node tests/acceptance/oracle/all.mjs",
+    "demo": "vite -c renderer/vite.config.mjs",
+    "build:demo": "vite build -c renderer/vite.config.mjs",
     "predemo": "make wasm synth",
-    "integration": "playwright test -c tests/integration/playwright.config.mjs"
+    "viewer": "playwright test -c tests/acceptance/playwright.config.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.66.0",

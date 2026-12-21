@@ -1,6 +1,6 @@
 //! The view the code domain ships: which label plays which role, what orders, what sizes.
 
-use egraph_core::model::view::{self, Limits, Metrics, Role, Strategy, View};
+use kernel::model::view::{self, Limits, Metrics, Role, Strategy, View};
 use serde_json::json;
 
 use crate::bank;

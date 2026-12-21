@@ -8,12 +8,12 @@ use std::sync::Arc;
 use axum::http::StatusCode;
 use axum::http::header::CONTENT_TYPE;
 use axum::response::{IntoResponse, Response};
-use egraph_engine::annotator::{Annotator, Scope};
-use egraph_engine::config::Loaded;
-use egraph_engine::tuning::Tuning;
-use egraph_jobs::state::{Aim, Spec, Status};
-use egraph_jobs::store::Store;
-use egraph_jobs::worker::Worker;
+use engine::annotator::{Annotator, Scope};
+use engine::config::Loaded;
+use engine::tuning::Tuning;
+use jobs::state::{Aim, Spec, Status};
+use jobs::store::Store;
+use jobs::worker::Worker;
 use serde::Serialize;
 use serde_json::json;
 
@@ -48,7 +48,7 @@ impl Work {
         loaded: Option<Loaded>,
         jobs: Option<PathBuf>,
         root: Option<PathBuf>,
-        graph: &egraph_core::model::graph::Graph,
+        graph: &kernel::model::graph::Graph,
         source: &Path,
         merged: bool,
     ) -> Result<Self, Failure> {
@@ -58,9 +58,7 @@ impl Work {
                 fs::create_dir_all(&dir).map_err(|e| io(&dir, e))?;
                 let file = if merged {
                     let bytes = serde_json::to_vec(graph).map_err(|e| Failure("serialize", e.to_string()))?;
-                    let copy = dir
-                        .join(GRAPHS)
-                        .join(format!("{}.json", egraph_core::hash::sha256(&bytes)));
+                    let copy = dir.join(GRAPHS).join(format!("{}.json", kernel::hash::sha256(&bytes)));
                     fs::create_dir_all(dir.join(GRAPHS))
                         .and_then(|()| (!copy.exists()).then(|| fs::write(&copy, &bytes)).transpose().map(drop))
                         .map_err(|e| io(&copy, e))?;
@@ -77,7 +75,7 @@ impl Work {
             })
             .transpose()?;
         Ok(Self {
-            digest: egraph_core::digest(graph),
+            digest: kernel::digest(graph),
             loaded,
             queue,
             root,

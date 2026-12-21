@@ -263,3 +263,6 @@ impl Settings {
         Ok(Self { boundaries, duplicates })
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -1,8 +1,6 @@
 //! The keys of a row, as the statements name them and the drivers read them.
 
-/// Result column holding a vertex id.
-pub const ID: &str = "id";
-/// Result column holding an algorithm's value.
+/// Result column holding the value of a statement of the user's own.
 pub const VALUE: &str = "value";
 /// Result column holding a count.
 pub const COUNT: &str = "count";
@@ -34,12 +32,6 @@ pub mod edge {
 pub mod param {
     pub const ROWS: &str = "rows";
     pub const SCOPE: &str = "scope";
-    pub const GRAPH: &str = "graph";
-    pub const ORIENTATION: &str = "orientation";
-    pub const SOURCE: &str = "source";
-    pub const DAMPING: &str = "damping";
-    pub const ITERATIONS: &str = "iterations";
-    pub const THREADS: &str = "threads";
     pub const IDS: &str = "ids";
     pub const NAME: &str = "name";
     pub const FROM: &str = "from";

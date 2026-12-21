@@ -1,6 +1,6 @@
 //! One file parsed alone: its functions, the items it declares and the `use` items it holds.
 
-use egraph_engine::Source;
+use engine::Source;
 use quote::ToTokens;
 use syn::spanned::Spanned;
 use syn::visit::{self, Visit};

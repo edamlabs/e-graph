@@ -1,6 +1,6 @@
 //! What a driver can fail with.
 
-use crate::model::{Algorithm, Engine};
+use crate::model::Engine;
 
 /// A driver failure: the engine's own words, or what the document could not carry.
 #[derive(Debug, thiserror::Error)]
@@ -17,24 +17,16 @@ pub enum Error {
     Json(#[from] serde_json::Error),
     #[error("io: {0}")]
     Io(#[from] std::io::Error),
-    #[error("{engine} does not run {algorithm}: {reason}")]
-    Unsupported {
-        engine: Engine,
-        algorithm: Algorithm,
-        reason: &'static str,
-    },
     #[error("{engine} is {found}, the statements are measured against {pinned}")]
     Version {
         engine: Engine,
         found: String,
         pinned: &'static str,
     },
-    #[error("{algorithm} needs a source vertex")]
-    Source { algorithm: Algorithm },
     #[error("unexpected result: {0}")]
     Shape(String),
     #[error("naming: {0}")]
-    Naming(#[from] egraph_naming::NamingError),
+    Naming(#[from] port::names::NamingError),
     #[error("an edge names `{0}`, which the graph does not hold")]
     Dangling(String),
     #[error("the flat mapping has no typed labels or types to ask for")]
@@ -51,8 +43,6 @@ pub enum Error {
     Offline(&'static str),
     #[error("docker: {0}")]
     Docker(String),
-    #[error("dataset: {0}")]
-    Dataset(String),
 }
 
 /// A driver result.

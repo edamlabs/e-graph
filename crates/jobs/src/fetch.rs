@@ -1,10 +1,10 @@
 //! One content job's run: the content of the nodes a job is about, read from the files under its root.
 
-use egraph_content::bank::FILE;
-use egraph_content::file::FilePort;
-use egraph_content::resolver::Resolver;
-use egraph_core::model::annotation::Depth;
-use egraph_core::model::graph::Graph;
+use content::bank::FILE;
+use content::file::FilePort;
+use content::resolver::Resolver;
+use kernel::model::annotation::Depth;
+use kernel::model::graph::Graph;
 use serde_json::{Value, json};
 
 use crate::slice::Slice;

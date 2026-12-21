@@ -1,7 +1,7 @@
 //! The literals of the code domain's intrinsics: the trait keys a node carries, the words they take, and how each
 //! rolls up the containment. What each word means in each language is `docs/spec/12-INTRINSICS.md`.
 
-use egraph_core::model::annotation::Aggregation;
+use kernel::model::annotation::Aggregation;
 
 /// The intrinsics' name: the domain's own, no annotation namespace may take it.
 pub const NAME: &str = "code";
@@ -53,3 +53,6 @@ pub const JAVA: &str = "java";
 
 /// Script extensions that are TypeScript; every other script extension is JavaScript.
 pub const TYPESCRIPT_EXTENSIONS: &[&str] = &["ts", "tsx", "mts", "cts"];
+
+#[cfg(test)]
+mod tests;

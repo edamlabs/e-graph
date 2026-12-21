@@ -1,35 +1,40 @@
 ##### LAW #####
 catalog = ["rust/eager"]
-roots = ["crates"]
+roots = ["crates", "tests/bench/arms", "tests/integration"]
+
+### A module's unit tests sit in its `tests.rs`: the catalogue excludes only a `tests/` directory, so the test files are named here.
+[per-file-ignores]
+"crates/**/src/**/tests.rs" = ["symbolon.no-unwrap"]
+"crates/**/src/tests.rs" = ["symbolon.no-unwrap"]
 
 ##### LAYOUT #####
 [layout.core]
-crates = "crates/core"
+crates = "crates/kernel"
 depends = []
 
 [layout.content]
 crates = "crates/content"
-depends = ["egraph-core"]
+depends = ["kernel"]
 
 [layout.engine]
 crates = "crates/engine"
-depends = ["egraph-core"]
+depends = ["kernel"]
 
 [layout.jobs]
 crates = "crates/jobs"
-depends = ["egraph-core", "egraph-engine", "egraph-content"]
+depends = ["kernel", "engine", "content"]
 
 [layout.drivers]
 crates = "crates/drivers/*"
-depends = ["egraph-core", "egraph-naming"]
+depends = ["kernel", "port"]
 
 [layout.sdk]
 crates = "crates/sdk"
-depends = ["egraph-core", "egraph-engine"]
+depends = ["kernel", "engine"]
 
 [layout.wasm]
 crates = "crates/wasm"
-depends = ["egraph-core"]
+depends = ["kernel"]
 
 [layout.cli]
 crates = "crates/cli"
@@ -37,7 +42,7 @@ depends = ["*"]
 
 [layout.domains]
 crates = "crates/domains/*"
-depends = ["egraph-core", "egraph-engine"]
+depends = ["kernel", "engine"]
 modules = ["lib", "engine", "facts", "adapters", "model", "rules", "view", "bank"]
 required = ["lib", "engine", "facts", "model", "view", "bank"]
 
@@ -49,3 +54,11 @@ model = ["adapters", "facts", "bank"]
 view = ["bank"]
 rules = ["model", "facts", "bank"]
 engine = ["*"]
+
+[layout.integration]
+crates = "tests/integration"
+depends = ["*"]
+
+[layout.bench]
+crates = "tests/bench/arms"
+depends = ["kernel", "port", "cypher", "sparql"]

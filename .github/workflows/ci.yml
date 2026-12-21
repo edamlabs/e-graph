@@ -39,8 +39,8 @@ jobs:
       - name: Gate
         run: make check
 
-  integration:
-    name: integration · Playwright
+  viewer:
+    name: viewer · Playwright
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
@@ -58,7 +58,7 @@ jobs:
         run: |
           npm ci
           npx playwright install --with-deps chromium
-      - name: Integration
-        run: make integration
+      - name: Viewer
+        run: make viewer
         env:
           CI: "1"

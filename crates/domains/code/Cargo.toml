@@ -1,5 +1,5 @@
 [package]
-name = "egraph-code"
+name = "code"
 description = "egraph code domain: source code as a graph of modules, files and functions"
 version.workspace = true
 edition.workspace = true
@@ -11,8 +11,8 @@ publish.workspace = true
 [dependencies]
 cpd-core.workspace = true
 cpd-tokenizer.workspace = true
-egraph-core.workspace = true
-egraph-engine.workspace = true
+kernel.workspace = true
+engine.workspace = true
 foldhash.workspace = true
 globset.workspace = true
 proc-macro2.workspace = true

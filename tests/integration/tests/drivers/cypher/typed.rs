@@ -1,0 +1,351 @@
+//! The engines loaded with real labels and types: `(:Module)-[:IMPORTS]->(:Module)`, read back unchanged, retrieved
+//! from. Ladybug runs by default; the servers behind `make drivers-test`.
+
+#![allow(clippy::unwrap_used, reason = "a failed write or lookup is the test failing")]
+
+use cypher::error::Error;
+use cypher::ingest::flat;
+use cypher::mapping::Mapping;
+use cypher::model::{Dialect, Engine};
+use cypher::provider::Provider;
+use kernel::model::graph::Graph;
+use port::mode::Mode;
+use port::retrieve::{Answer, Reference, Retrieve};
+use port::scope::Scope;
+use serde_json::json;
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+
+fn resource(path: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join(path)
+}
+
+fn read_graph(path: &Path) -> Graph {
+    serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+}
+
+/// The driver fixture: three labels, two edge types, a trait on a node.
+fn fixture() -> Graph {
+    read_graph(&resource("../../tests/resources/drivers/flat.json"))
+}
+
+/// Four node labels (one that is not an identifier), three edge types, a type shared by two pairs of labels.
+fn typed() -> Graph {
+    read_graph(&resource("../../tests/resources/drivers/typed.json"))
+}
+
+fn scope(name: &str) -> Scope {
+    name.parse().unwrap()
+}
+
+fn scoped(name: &str) -> Mapping {
+    Mapping {
+        scope: Some(scope(name)),
+        ..Mapping::default()
+    }
+}
+
+fn mapping(mode: Mode, prefix: Option<&str>) -> Mapping {
+    Mapping {
+        mode,
+        prefix: prefix.map(str::to_owned),
+        scope: Some(scope("alpha")),
+    }
+}
+
+/// The user's own reset of a server store: a typed ingest never does this for them.
+async fn emptied(provider: Provider) -> Provider {
+    match provider.engine() {
+        Engine::Ladybug => {}
+        Engine::Neo4j | Engine::Memgraph => {
+            provider.query("MATCH (n) DETACH DELETE n").await.unwrap();
+        }
+    }
+    provider
+}
+
+async fn loaded(engine: Engine, dialect: Dialect, mapping: Mapping, graph: &Graph) -> Provider {
+    let provider = emptied(Provider::open(engine, dialect, 2, mapping).await.unwrap()).await;
+    provider.load(graph).await.unwrap();
+    provider
+}
+
+/// What the user keeps in the store beside what is imported: statements to put it there, and what must still read
+/// back from it, as `(statement, expected)` pairs whose rows are one `value` column.
+struct Foreign {
+    seed: &'static [&'static str],
+    checks: &'static [(&'static str, &'static [&'static str])],
+}
+
+/// Two `Module` nodes of the user's own, ids as in the fixture, joined by an `IMPORTS` edge, no marker and no scope.
+const SERVER_FOREIGN: Foreign = Foreign {
+    seed: &["CREATE (:Module {id: 'm1'})-[:IMPORTS {label: 'user'}]->(:Module {id: 'm2'})"],
+    checks: &[
+        (
+            "MATCH (n:Module) WHERE n.scope IS NULL RETURN n.id AS value",
+            &["m1", "m2"],
+        ),
+        (
+            "MATCH (a:Module)-[:IMPORTS]->(b:Module) WHERE a.scope IS NULL AND b.scope IS NULL \
+             RETURN a.id + '>' + b.id AS value",
+            &["m1>m2"],
+        ),
+    ],
+};
+
+fn strings(values: &[&str]) -> BTreeSet<String> {
+    values.iter().map(|value| (*value).to_owned()).collect()
+}
+
+async fn foreign_intact(provider: &Provider, foreign: &Foreign, when: &str) {
+    for (statement, expected) in foreign.checks {
+        assert_eq!(
+            provider.query(statement).await.unwrap(),
+            strings(expected),
+            "{when}: {statement}"
+        );
+    }
+}
+
+/// The graph of scope B: the typed fixture with one edge fewer, ids shared with scope A's on purpose.
+fn beta() -> Graph {
+    let mut graph = typed();
+    graph.edges.truncate(1);
+    graph
+}
+
+/// A second, different graph for scope A: a node of A's first graph is gone, one is new.
+fn alpha_again() -> Graph {
+    serde_json::from_value(json!({
+        "schema": "graph/0.1",
+        "nodes": [
+            {"id": "m1", "label": "Module", "name": "m1"},
+            {"id": "z", "label": "Module", "name": "z"},
+            {"id": "w", "label": "Widget", "name": "w"}
+        ],
+        "edges": [{"from": "m1", "to": "z", "label": "imports", "weight": 1.0}]
+    }))
+    .unwrap()
+}
+
+async fn scopes_replace_only_their_own(engine: Engine, dialect: Dialect, foreign: &Foreign) {
+    let alpha = emptied(Provider::open(engine, dialect, 2, scoped("alpha")).await.unwrap()).await;
+    let beta_scope = alpha.scoped(scope("beta"));
+    for statement in foreign.seed {
+        alpha.query(statement).await.unwrap();
+    }
+
+    alpha.load(&typed()).await.unwrap();
+    beta_scope.load(&beta()).await.unwrap();
+    foreign_intact(&alpha, foreign, "after both ingests").await;
+    assert_eq!(alpha.read().await.unwrap(), flat::canon(&typed()).unwrap());
+    assert_eq!(beta_scope.read().await.unwrap(), flat::canon(&beta()).unwrap());
+
+    alpha.load(&alpha_again()).await.unwrap();
+    foreign_intact(&alpha, foreign, "after A is ingested again").await;
+    assert_eq!(alpha.read().await.unwrap(), flat::canon(&alpha_again()).unwrap());
+    assert_eq!(beta_scope.read().await.unwrap(), flat::canon(&beta()).unwrap());
+    assert_eq!(
+        alpha.linked("Module", "imports", "Module").await.unwrap(),
+        pairs(&[("m1", "z")])
+    );
+    assert_eq!(
+        beta_scope.linked("Module", "imports", "Module").await.unwrap(),
+        pairs(&[("m1", "m2")])
+    );
+}
+
+async fn typed_needs_a_scope(engine: Engine) {
+    let provider = Provider::open(engine, Dialect::Cypher, 1, Mapping::default())
+        .await
+        .unwrap();
+    assert!(matches!(provider.load(&typed()).await, Err(Error::NoScope)));
+}
+
+fn pairs(pairs: &[(&str, &str)]) -> BTreeSet<(String, String)> {
+    pairs.iter().map(|(a, b)| ((*a).to_owned(), (*b).to_owned())).collect()
+}
+
+async fn round_trip(engine: Engine, dialect: Dialect, mode: Mode, graph: Graph) {
+    let provider = loaded(engine, dialect, mapping(mode, None), &graph).await;
+    assert_eq!(provider.read().await.unwrap(), flat::canon(&graph).unwrap());
+}
+
+async fn holds_real_labels(engine: Engine, dialect: Dialect, prefix: Option<&str>) {
+    let provider = loaded(engine, dialect, mapping(Mode::Typed, prefix), &typed()).await;
+    let cases = [
+        (("Module", "imports", "Module"), pairs(&[("m1", "m2"), ("m2", "m1")])),
+        (("File", "imports", "Module"), pairs(&[("a/ü.rs", "m2")])),
+        (("Function", "calls", "Function"), pairs(&[("f1", "f2"), ("f2", "f1")])),
+        (("data-class", "defined in", "File"), pairs(&[("d1", "b.rs")])),
+        (("Function", "defined in", "data-class"), pairs(&[("f1", "d1")])),
+    ];
+    for ((from, kind, to), expected) in cases {
+        assert_eq!(
+            provider.linked(from, kind, to).await.unwrap(),
+            expected,
+            "{from} {kind} {to}"
+        );
+    }
+}
+
+async fn flat_has_no_labels(engine: Engine) {
+    let provider = loaded(engine, Dialect::Cypher, Mapping::new(Mode::Flat), &typed()).await;
+    assert!(matches!(
+        provider.linked("Module", "imports", "Module").await,
+        Err(Error::Flat)
+    ));
+}
+
+/// What the fixture's ingest holds, asked as retrieval where it was once asked as a traversal: the shortest path by
+/// hops from `f1` to each function, and what one edge out of `f1` reaches, each equal to the oracle's.
+async fn paths_agree(engine: Engine) {
+    let graph = fixture();
+    let provider = loaded(engine, Dialect::Cypher, scoped("alpha"), &graph).await;
+    let oracle = Reference::of(&graph);
+    let path = |to: &str| Retrieve::Path {
+        from: "f1".to_owned(),
+        to: to.to_owned(),
+    };
+    let mut hops = Vec::new();
+    for to in ["f1", "f2", "f3", "f4", "f5", "f6"] {
+        let request = path(to);
+        let answer = provider.retrieve(&request).await.unwrap();
+        assert!(oracle.agrees(&request, &answer), "{request:?}\n  engine: {answer:?}");
+        // ### The oracle agreed above, so a path answer is the only variant left.
+        hops.push(match answer {
+            Answer::Path(path) => path.map(|path| path.length()),
+            _ => None,
+        });
+    }
+    assert_eq!(hops, [Some(0), Some(1), Some(2), Some(3), Some(4), None]);
+    let out = Retrieve::Neighbours {
+        id: "f1".to_owned(),
+        direction: port::retrieve::Direction::Out,
+        kind: None,
+    };
+    let answer = provider.retrieve(&out).await.unwrap();
+    assert!(oracle.agrees(&out, &answer), "{out:?}\n  engine: {answer:?}");
+    assert_eq!(answer, Answer::Ids(["f2".to_owned()].into()));
+}
+
+#[tokio::test]
+#[ignore = "needs `make drivers-up`"]
+async fn neo4j_typed_scopes_replace_only_their_own() {
+    scopes_replace_only_their_own(Engine::Neo4j, Dialect::Cypher, &SERVER_FOREIGN).await;
+}
+
+#[tokio::test]
+#[ignore = "needs `make drivers-up`"]
+async fn neo4j_gql_typed_scopes_replace_only_their_own() {
+    scopes_replace_only_their_own(Engine::Neo4j, Dialect::Gql, &SERVER_FOREIGN).await;
+}
+
+#[tokio::test]
+#[ignore = "needs `make drivers-up`"]
+async fn neo4j_typed_needs_a_scope() {
+    typed_needs_a_scope(Engine::Neo4j).await;
+}
+
+#[tokio::test]
+#[ignore = "needs `make drivers-up`"]
+async fn memgraph_typed_scopes_replace_only_their_own() {
+    scopes_replace_only_their_own(Engine::Memgraph, Dialect::Cypher, &SERVER_FOREIGN).await;
+}
+
+#[tokio::test]
+#[ignore = "needs `make drivers-up`"]
+async fn memgraph_typed_needs_a_scope() {
+    typed_needs_a_scope(Engine::Memgraph).await;
+}
+
+#[tokio::test]
+#[ignore = "needs `make drivers-up`"]
+async fn neo4j_typed_round_trip_reads_back_the_graph() {
+    round_trip(Engine::Neo4j, Dialect::Cypher, Mode::Typed, fixture()).await;
+}
+
+#[tokio::test]
+#[ignore = "needs `make drivers-up`"]
+async fn neo4j_typed_round_trip_reads_back_three_labels_and_two_types() {
+    round_trip(Engine::Neo4j, Dialect::Cypher, Mode::Typed, typed()).await;
+}
+
+#[tokio::test]
+#[ignore = "needs `make drivers-up`"]
+async fn neo4j_gql_typed_round_trip_reads_back_three_labels_and_two_types() {
+    round_trip(Engine::Neo4j, Dialect::Gql, Mode::Typed, typed()).await;
+}
+
+#[tokio::test]
+#[ignore = "needs `make drivers-up`"]
+async fn neo4j_flat_round_trip_reads_back_three_labels_and_two_types() {
+    round_trip(Engine::Neo4j, Dialect::Cypher, Mode::Flat, typed()).await;
+}
+
+#[tokio::test]
+#[ignore = "needs `make drivers-up`"]
+async fn neo4j_typed_holds_real_labels_and_types() {
+    holds_real_labels(Engine::Neo4j, Dialect::Cypher, None).await;
+}
+
+#[tokio::test]
+#[ignore = "needs `make drivers-up`"]
+async fn neo4j_gql_typed_holds_prefixed_labels_and_types() {
+    holds_real_labels(Engine::Neo4j, Dialect::Gql, Some("code")).await;
+}
+
+#[tokio::test]
+#[ignore = "needs `make drivers-up`"]
+async fn neo4j_typed_load_replaces_a_flat_one() {
+    loaded(Engine::Neo4j, Dialect::Cypher, Mapping::new(Mode::Flat), &fixture()).await;
+    round_trip(Engine::Neo4j, Dialect::Cypher, Mode::Typed, typed()).await;
+}
+
+#[tokio::test]
+#[ignore = "needs `make drivers-up`"]
+async fn neo4j_flat_has_no_labels_to_ask_for() {
+    flat_has_no_labels(Engine::Neo4j).await;
+}
+
+#[tokio::test]
+#[ignore = "needs `make drivers-up`"]
+async fn memgraph_typed_round_trip_reads_back_the_graph() {
+    round_trip(Engine::Memgraph, Dialect::Cypher, Mode::Typed, fixture()).await;
+}
+
+#[tokio::test]
+#[ignore = "needs `make drivers-up`"]
+async fn memgraph_typed_round_trip_reads_back_three_labels_and_two_types() {
+    round_trip(Engine::Memgraph, Dialect::Cypher, Mode::Typed, typed()).await;
+}
+
+#[tokio::test]
+#[ignore = "needs `make drivers-up`"]
+async fn memgraph_flat_round_trip_reads_back_three_labels_and_two_types() {
+    round_trip(Engine::Memgraph, Dialect::Cypher, Mode::Flat, typed()).await;
+}
+
+#[tokio::test]
+#[ignore = "needs `make drivers-up`"]
+async fn memgraph_typed_holds_real_labels_and_types() {
+    holds_real_labels(Engine::Memgraph, Dialect::Cypher, None).await;
+}
+
+#[tokio::test]
+#[ignore = "needs `make drivers-up`"]
+async fn memgraph_typed_holds_prefixed_labels_and_types() {
+    holds_real_labels(Engine::Memgraph, Dialect::Cypher, Some("code")).await;
+}
+
+#[tokio::test]
+#[ignore = "needs `make drivers-up`"]
+async fn neo4j_typed_paths_agree_with_the_fixture() {
+    paths_agree(Engine::Neo4j).await;
+}
+
+#[tokio::test]
+#[ignore = "needs `make drivers-up`"]
+async fn memgraph_typed_paths_agree_with_the_fixture() {
+    paths_agree(Engine::Memgraph).await;
+}

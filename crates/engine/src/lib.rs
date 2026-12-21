@@ -1,6 +1,6 @@
 //! The generic mechanism every domain runs through: walk a source tree, parse in parallel, emit graph and view.
 //!
-//! It knows no domain. A domain plugs in through [`Domain`]; the graph algorithms stay in `egraph-core`.
+//! It knows no domain. A domain plugs in through [`Domain`]; the graph algorithms stay in `kernel`.
 
 pub mod annotator;
 pub mod config;
@@ -12,8 +12,8 @@ use std::borrow::Cow;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use egraph_core::model::graph::Graph;
-use egraph_core::model::view::View;
+use kernel::model::graph::Graph;
+use kernel::model::view::View;
 use rayon::prelude::*;
 
 use crate::annotator::{Mode, Registry};
@@ -50,7 +50,7 @@ impl Source {
         let text = text.into();
         Self {
             path: path.into(),
-            hash: egraph_core::hash::sha256(text.as_bytes()),
+            hash: kernel::hash::sha256(text.as_bytes()),
             text,
             lossy: false,
         }
@@ -134,7 +134,7 @@ fn run_read(root: &Path, path: String) -> Result<Source, Error> {
     let text = String::from_utf8_lossy(&bytes);
     Ok(Source {
         path,
-        hash: egraph_core::hash::sha256(&bytes),
+        hash: kernel::hash::sha256(&bytes),
         lossy: matches!(text, Cow::Owned(_)),
         text: text.into_owned(),
     })

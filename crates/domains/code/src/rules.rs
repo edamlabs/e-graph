@@ -12,8 +12,8 @@ pub mod leak;
 
 use std::collections::{BTreeMap, HashSet};
 
-use egraph_core::algo::Digraph;
-use egraph_core::model::graph::{Severity, Signal};
+use kernel::algo::Digraph;
+use kernel::model::graph::{Severity, Signal};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 

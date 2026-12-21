@@ -14,7 +14,7 @@ use cpd_core::detect::{PathFilters, PreparedSource, detect_prepared};
 use cpd_core::models::{CpdClone, Fragment};
 use cpd_tokenizer::formats::get_format_by_extension;
 use cpd_tokenizer::tokenizer::{Mode, TokenizeOptions, tokenize_to_detection};
-use egraph_core::model::graph::Severity;
+use kernel::model::graph::Severity;
 use rayon::prelude::*;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -268,3 +268,6 @@ impl Duplicate<'_> {
             .collect()
     }
 }
+
+#[cfg(test)]
+mod tests;

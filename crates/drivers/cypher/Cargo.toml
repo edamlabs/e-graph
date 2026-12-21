@@ -1,6 +1,6 @@
 [package]
-name = "egraph-cypher"
-description = "egraph Cypher drivers: a graph/0.1 document loaded into Neo4j, Memgraph or Ladybug, read back, and run through their native algorithms"
+name = "cypher"
+description = "egraph Cypher drivers: a graph/0.1 document loaded into Neo4j, Memgraph or Ladybug, read back and retrieved from"
 version = "0.1.0"
 edition.workspace = true
 license.workspace = true
@@ -8,26 +8,14 @@ repository.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
-[[bin]]
-name = "egraph-cypher-arm"
-path = "src/main.rs"
-
-[[bin]]
-name = "egraph-cypher-import"
-path = "src/import.rs"
-
-[[bin]]
-name = "egraph-cypher-retrieve"
-path = "src/verify.rs"
-
 [features]
 ### A statement of the user's own on the store: how a test stands where the user stands. Never in the public API by default.
 raw = []
 
 [dependencies]
 clap.workspace = true
-egraph-core.workspace = true
-egraph-naming.workspace = true
+kernel.workspace = true
+port.workspace = true
 lbug = "=0.23.1"
 neo4rs = "=0.8.1"
 serde.workspace = true
@@ -37,7 +25,7 @@ tokio.workspace = true
 
 [dev-dependencies]
 ### The crate's own tests stand where the user stands: they turn `raw` on for themselves.
-egraph-cypher = { path = ".", features = ["raw"] }
+cypher = { path = ".", features = ["raw"] }
 toml.workspace = true
 
 [lints]

@@ -4,7 +4,7 @@ Decisions that belong to the project owner. Decided rows carry their value and d
 
 | # | Decision | Value | Status | Blocks |
 | --- | --- | --- | --- | --- |
-| 1 | Name of the project, the crates and the renderer package | `egraph`; crates in `crates/core`, `crates/cli`, `crates/wasm` as `egraph-core`, `egraph-cli` (binary `egraph`), `egraph-wasm`; renderer `@edamlabs/egraph-renderer`. `publish = false` until a public name is chosen (crates.io `egraph` and `egraph-core` are taken) | Decided 2026-12-16 | Publishing under a public name |
+| 1 | Name of the project, the crates and the renderer package | `egraph`; crates in `crates/kernel`, `crates/cli`, `crates/wasm` as `kernel`, `cli` (binary `egraph`), `wasm`; renderer `@edamlabs/egraph-renderer`. `publish = false` until a public name is chosen (crates.io `egraph` and `kernel` are taken) | Decided 2026-12-16 | Publishing under a public name |
 | 2 | Licence of the new repository | MIT | Decided 2026-12-16 | — |
 | 3 | Legal review of the reuse of Archify code and data | Follow `07-ARCHIFY-REFERENCE.md` | Provisional | Publishing |
 | 4 | Language of the repository documentation | English; code and contracts in English | Decided 2026-12-16 | — |

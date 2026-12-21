@@ -3,11 +3,11 @@
 
 use std::collections::BTreeMap;
 
-use egraph_core::model::annotation::{Annotations, Values};
-use egraph_core::model::graph::{self, Edge, Graph, Node};
-use egraph_engine::Harvest;
+use engine::Harvest;
 use foldhash::{HashMap, HashSet};
 use globset::{Glob, GlobSet, GlobSetBuilder};
+use kernel::model::annotation::{Annotations, Values};
+use kernel::model::graph::{self, Edge, Graph, Node};
 use serde_json::json;
 
 use crate::adapters::{self, Entry, Kind, Language, Scope, Tree};

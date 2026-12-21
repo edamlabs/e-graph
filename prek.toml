@@ -16,7 +16,7 @@ hooks = [
     { id = "check-toml" },
     { id = "check-yaml" },
     { id = "end-of-file-fixer", exclude = "^tests/resources/" },
-    { id = "trailing-whitespace", exclude = "^tests/resources/|^tools/oracle/vendor/" },
+    { id = "trailing-whitespace", exclude = "^tests/resources/|^tests/acceptance/oracle/vendor/" },
 ]
 
 [[repos]]

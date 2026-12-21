@@ -1,0 +1,53 @@
+[package]
+name = "arms"
+description = "egraph bench arms: each engine's native algorithms beside ours, the Graphalytics reader and the measuring binaries"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "kernel-arm"
+path = "src/bin/kernel-arm.rs"
+
+[[bin]]
+name = "cypher-arm"
+path = "src/bin/cypher-arm.rs"
+
+[[bin]]
+name = "cypher-import"
+path = "src/bin/cypher-import.rs"
+
+[[bin]]
+name = "cypher-retrieve"
+path = "src/bin/cypher-retrieve.rs"
+
+[[bin]]
+name = "sparql-arm"
+path = "src/bin/sparql-arm.rs"
+
+[[bin]]
+name = "sparql-import"
+path = "src/bin/sparql-import.rs"
+
+[[bin]]
+name = "sparql-retrieve"
+path = "src/bin/sparql-retrieve.rs"
+
+[dependencies]
+clap.workspace = true
+### The drivers load and read; the arms ask them for the rows of their own statements, behind `raw`.
+cypher = { workspace = true, features = ["raw"] }
+kernel.workspace = true
+port.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+### The same door for the triple stores: `Triplestore::select` is the port, a statement of the bench's own goes through it.
+sparql.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+
+[lints]
+workspace = true
