@@ -1,12 +1,14 @@
 //! A strategy turns the container graph into a drawn tree. New strategies are one file and one dispatch row.
 
 pub mod containment;
+pub mod flow;
 pub mod layers;
 
 use std::collections::BTreeMap;
 
 use crate::model::view;
 use crate::strategy::containment::Containment;
+use crate::strategy::flow::Flow;
 use crate::strategy::layers::Layers;
 
 /// What every strategy reads: the listed containers, in projection order, and their aggregated relations.
@@ -47,12 +49,36 @@ pub(crate) struct Shape {
 pub(crate) trait Strategy {
     /// The shape of the tree over the ground.
     fn run(&self, ground: &Ground<'_>) -> Shape;
+
+    /// The labels that order containers; `None` counts every relation and lists every visible container.
+    fn relations(&self) -> Option<&[String]> {
+        None
+    }
+
+    /// The prop whose text names a container when ties are broken by alphabet; the node's name when absent.
+    fn tiebreak(&self) -> Option<&str> {
+        None
+    }
+
+    /// Whether each cycle group becomes a signal.
+    fn cycles(&self) -> bool {
+        false
+    }
 }
 
-/// The strategy a view asks for.
-pub(crate) fn of(spec: &view::Strategy) -> Box<dyn Strategy> {
+/// The strategy a view asks for, holding the view's typed parameters: the one table a new strategy adds a row to.
+pub(crate) fn of(spec: &view::Strategy) -> Box<dyn Strategy + '_> {
     match spec {
-        view::Strategy::DependencyLayers { .. } => Box::new(Layers),
+        view::Strategy::DependencyLayers {
+            relations,
+            emit_cycle_signals,
+            tiebreak,
+        } => Box::new(Layers {
+            relations,
+            tiebreak: tiebreak.as_deref(),
+            cycles: *emit_cycle_signals,
+        }),
         view::Strategy::Containment => Box::new(Containment),
+        view::Strategy::Flow { relations } => Box::new(Flow { relations }),
     }
 }

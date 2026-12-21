@@ -64,6 +64,27 @@
               "const": "containment"
             }
           }
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "relations"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "flow"
+            },
+            "relations": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 1
+            }
+          }
         }
       ]
     },

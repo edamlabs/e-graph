@@ -9,7 +9,14 @@ use crate::strategy::{Ground, Shape, Strategy};
 
 /// Grows the tree from the most relied-upon container along the strongest relations.
 #[derive(Debug, Clone, Copy)]
-pub(crate) struct Layers;
+pub(crate) struct Layers<'v> {
+    /// The labels that order containers.
+    pub relations: &'v [String],
+    /// The prop whose text breaks growth ties; the node's name when absent.
+    pub tiebreak: Option<&'v str>,
+    /// Whether each cycle group becomes a signal.
+    pub cycles: bool,
+}
 
 /// Adjacency of the container graph, both directions, targets ascending.
 struct Adjacency {
@@ -170,7 +177,7 @@ impl Growth {
     }
 }
 
-impl Layers {
+impl Layers<'_> {
     /// Highest `reach`, then `fan_in`, then size; the smallest index on a full tie.
     fn trunk(reach: &[usize], fan_in: &[usize], sizes: &[f64]) -> Option<usize> {
         (0..reach.len()).reduce(|best, v| {
@@ -211,7 +218,7 @@ impl Layers {
     }
 }
 
-impl Layers {
+impl Layers<'_> {
     /// The shape, growing branches with the heap (`heap`) or with the direct quadratic scan kept as reference.
     fn shape(ground: &Ground<'_>, heap: bool) -> Shape {
         let n = ground.names.len();
@@ -286,9 +293,21 @@ impl Layers {
     }
 }
 
-impl Strategy for Layers {
+impl Strategy for Layers<'_> {
     fn run(&self, ground: &Ground<'_>) -> Shape {
         Self::shape(ground, true)
+    }
+
+    fn relations(&self) -> Option<&[String]> {
+        Some(self.relations)
+    }
+
+    fn tiebreak(&self) -> Option<&str> {
+        self.tiebreak
+    }
+
+    fn cycles(&self) -> bool {
+        self.cycles
     }
 }
 
