@@ -132,3 +132,20 @@ oracle holds on all nine datasets.
 
 **Rejected.** Making the label the container's name: the name is the path the cut and the fold address. Hard-coding
 `label` in the core: the core knows no domain's props.
+
+## 2026-12-21 — The drivers reach Python as one PyO3 module, JSON text at the border
+
+**Decision.** `crates/bindings/python` builds one abi3 wheel, `egraph` (PyO3 0.30, maturin, `pyo3-async-runtimes` on
+tokio): both drivers, the retrieval oracle and `relabel`. Contract documents cross as JSON text, parsed off the GIL;
+every store call is an awaitable, the synchronous stores on tokio's blocking pool. The SDK stays pure Python and reaches
+the binding through a `drivers` extra and a `DriverPort` protocol.
+
+**Evidence.** `.ergon/reports/bindings/bench.md`: JSON text (msgspec encode, serde_json parse) against a dict
+(msgspec `to_builtins`, `pythonize`) at 1k / 10k / 100k nodes: 2.0 / 22.7 / 242 ms against 4.0 / 42.4 / 659 ms, the
+dict 1.8–2.0× slower, paired. An asyncio ticker during a 200 ms blocking call: 2 ms worst gap through the blocking pool,
+201 ms through a sync method. Conformance: Ladybug, Oxigraph, Neo4j and Memgraph answer as the oracle from Python.
+
+**Rejected.** A dict at the border: twice the cost and a second encoding of the contract. Sync methods: they hold the
+caller's event loop for the whole store call. One wheel per driver: two builds and two versions for what one feature
+flag per driver already separates. uniffi: ctypes and an IDL layer, free-threading unverified — not benched, the gap
+declared in the report. The SDK importing the binding: every SDK user would build Rust, C++ (Ladybug) and Oxigraph.

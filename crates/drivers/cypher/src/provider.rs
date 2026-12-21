@@ -8,13 +8,14 @@ use port::driver::Driver;
 use port::retrieve::{Answer, Retrieve};
 use port::scope::Scope;
 
+use crate::bank::server;
 use crate::engine::ladybug::LadybugDriver;
 use crate::engine::memgraph::MemgraphDriver;
 use crate::engine::neo4j::Neo4jDriver;
 use crate::error::{Error, Result};
 use crate::ingest::counts::Counts;
 use crate::mapping::Mapping;
-use crate::model::{Dialect, Engine};
+use crate::model::{Dialect, Engine, Login};
 #[cfg(feature = "raw")]
 use crate::raw::{Cell, Row};
 
@@ -31,26 +32,29 @@ impl Provider {
     /// # Errors
     /// The engine does not answer or is another version than the statements were measured against.
     pub async fn open(engine: Engine, dialect: Dialect, threads: usize, mapping: Mapping) -> Result<Self> {
-        Self::open_at(engine, None, dialect, threads, mapping).await
+        Self::open_at(engine, None, None, dialect, threads, mapping).await
     }
 
-    /// [`Self::open`] with a server of the pinned image answering at `uri` (`host:port`) instead of the default port:
-    /// a throwaway container. Ladybug is in process and has no address.
+    /// [`Self::open`] with a server of the pinned version answering at `uri` (`host:port`) instead of the default port,
+    /// opened as `login` (the test login when absent). Ladybug is in process and has neither.
     ///
     /// # Errors
-    /// The engine does not answer or is another version than the statements were measured against.
+    /// The engine does not answer, refuses the login, or is another version than the statements were measured against.
     pub async fn open_at(
         engine: Engine,
         uri: Option<&str>,
+        login: Option<Login<'_>>,
         dialect: Dialect,
         threads: usize,
         mapping: Mapping,
     ) -> Result<Self> {
         match (engine, uri) {
-            (Engine::Neo4j, None) => Neo4jDriver::connect(dialect, mapping).await.map(Self::Neo4j),
-            (Engine::Neo4j, Some(uri)) => Neo4jDriver::connect_at(uri, dialect, mapping).await.map(Self::Neo4j),
-            (Engine::Memgraph, None) => MemgraphDriver::connect(mapping).await.map(Self::Memgraph),
-            (Engine::Memgraph, Some(uri)) => MemgraphDriver::connect_at(uri, mapping).await.map(Self::Memgraph),
+            (Engine::Neo4j, uri) => Neo4jDriver::connect_at(uri.unwrap_or(server::neo4j::URI), login, dialect, mapping)
+                .await
+                .map(Self::Neo4j),
+            (Engine::Memgraph, uri) => MemgraphDriver::connect_at(uri.unwrap_or(server::memgraph::URI), login, mapping)
+                .await
+                .map(Self::Memgraph),
             (Engine::Ladybug, _) => LadybugDriver::open(threads, mapping).map(Self::Ladybug),
         }
     }

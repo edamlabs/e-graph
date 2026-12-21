@@ -12,7 +12,7 @@ SHELL := bash
 MAKEFLAGS += --no-print-directory
 
 ##### TARGETS #####
-.PHONY: help install affected wasm synth fmt lint test integration viewer fetch parity repos boundaries duplicates acceptance cascade oracle convert project bench-project bench-data bench bench-test deny law check build run clean sdk drivers-up drivers-down drivers-test sparql-up sparql-down sparql-test ontology
+.PHONY: help install affected wasm synth fmt lint test integration viewer fetch parity repos boundaries duplicates acceptance cascade oracle convert project bench-project bench-data bench bench-test deny law check build run clean sdk bindings drivers-up drivers-down drivers-test sparql-up sparql-down sparql-test ontology
 
 help:
 	@printf "$(BOLD)$(CYAN)e-graph$(RESET) $(GRAY)· cargo · clippy · cargo-deny · e-law · node · vitest · prek$(RESET)\n\n"
@@ -82,6 +82,9 @@ bench: ## arms interleaved over datasets and algorithms, outputs validated, repo
 bench-test: ## the bench harness: ruff, ty, then its unit and integration tests (builds the release arms)
 	@cargo build -q --release --locked -p arms
 	@cd tests/bench && uv run ruff check src tests && uv run ty check src tests && uv run pytest tests/unit tests/integration $(ARGS)
+
+bindings: ## the Python binding (`egraph`): built in debug by maturin, then ruff, ty and its conformance tests against the oracle
+	@cd crates/bindings/python && uv sync -q --no-install-project && uv run maturin develop -q --uv && uv run ruff check tests && uv run ruff format --check tests && uv run ty check tests && uv run pytest tests/integration $(ARGS)
 
 sdk: ## the Python SDK: ruff, ty, then its unit and integration tests (builds the release CLI)
 	@cd sdk/python && uv run ruff check src tests && uv run ty check src tests && uv run pytest tests/unit tests/integration $(ARGS)

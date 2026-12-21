@@ -1,0 +1,43 @@
+[build-system]
+requires = ["maturin>=1.9.4,<2"]
+build-backend = "maturin"
+
+[project]
+name = "egraph"
+version = "0.1.0"
+description = "e-graph for Python: ingest a graph/0.1 into Neo4j, Memgraph, Ladybug, Oxigraph, QLever or Fuseki and retrieve from it, asyncio-native."
+requires-python = ">=3.12"
+license = "MIT"
+classifiers = ["Programming Language :: Rust", "Programming Language :: Python :: Implementation :: CPython"]
+
+[dependency-groups]
+dev = [
+    "maturin>=1.9.4,<2",
+    "pytest>=8",
+    "pytest-asyncio>=1.0",
+    "ruff>=0.12",
+    "ty>=0.0.1a1",
+]
+
+[tool.maturin]
+module-name = "egraph"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+addopts = ["--import-mode=importlib", "-m", "not live"]
+markers = ["live: needs the test servers of `make drivers-up` (run with `make bindings ARGS='-m live'`)"]
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "TID", "PT", "BLE", "S110", "SIM", "RUF"]
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.ty.environment]
+python-version = "3.12"

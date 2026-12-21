@@ -1,7 +1,7 @@
 ##### WORKSPACE #####
 [workspace]
 resolver = "3"
-members = ["crates/cli", "crates/content", "crates/kernel", "crates/domains/*", "crates/drivers/*", "crates/engine", "crates/jobs", "crates/sdk", "crates/wasm", "tests/bench/arms", "tests/integration"]
+members = ["crates/bindings/*", "crates/cli", "crates/content", "crates/kernel", "crates/domains/*", "crates/drivers/*", "crates/engine", "crates/jobs", "crates/sdk", "crates/wasm", "tests/bench/arms", "tests/integration"]
 ### Downloaded repositories carry their own manifests; cargo must never take them for members.
 exclude = ["tests/resources/repos"]
 
@@ -57,6 +57,8 @@ tree-sitter-go = "=0.25.0"
 syn = { version = "=3.0.10", features = ["full", "visit"] }
 tree-sitter-java = "=0.23.5"
 thiserror = "2.0.21"
+pyo3 = { version = "0.30.1", features = ["abi3-py312"] }
+pyo3-async-runtimes = { version = "0.30.0", features = ["tokio-runtime"] }
 ureq = { version = "3.6.0", default-features = false }
 tokio = { version = "1", default-features = false, features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 toml = "1.2.3"

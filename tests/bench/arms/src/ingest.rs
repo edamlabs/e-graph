@@ -193,7 +193,7 @@ impl Race<'_> {
         let uri = format!("127.0.0.1:{port}");
         let mut failure = Error::Docker("the server never answered".to_owned());
         for _ in 0..READY_ATTEMPTS {
-            match Provider::open_at(engine, Some(&uri), Dialect::Cypher, self.threads, self.mapping()).await {
+            match Provider::open_at(engine, Some(&uri), None, Dialect::Cypher, self.threads, self.mapping()).await {
                 Ok(provider) => return Ok(provider),
                 Err(error) => failure = error.into(),
             }

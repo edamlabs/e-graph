@@ -17,16 +17,20 @@ use crate::ingest::counts::Counts;
 use crate::ingest::flat;
 use crate::ingest::native;
 use crate::mapping::Mapping;
-use crate::model::Engine;
+use crate::model::{Engine, Login};
 #[cfg(feature = "raw")]
 use crate::raw::{Cell, Row};
 use port::scope::Scope;
 
-const fn endpoint(uri: &str) -> Endpoint<'_> {
-    Endpoint {
-        uri,
+fn endpoint<'a>(uri: &'a str, login: Option<Login<'a>>) -> Endpoint<'a> {
+    let login = login.unwrap_or(Login {
         user: server::memgraph::USER,
         password: server::memgraph::PASSWORD,
+    });
+    Endpoint {
+        uri,
+        user: login.user,
+        password: login.password,
         database: server::memgraph::DATABASE,
     }
 }
@@ -45,15 +49,15 @@ impl MemgraphDriver {
     /// # Errors
     /// The server does not answer, or is another version.
     pub async fn connect(mapping: Mapping) -> Result<Self> {
-        Self::connect_at(server::memgraph::URI, mapping).await
+        Self::connect_at(server::memgraph::URI, None, mapping).await
     }
 
-    /// Connects like `connect` to a server of the pinned image answering elsewhere: a throwaway one on another port.
+    /// Connects like `connect` to a server of the pinned version answering at `uri`, as `login` or the test login.
     ///
     /// # Errors
-    /// The server does not answer, or is another version.
-    pub async fn connect_at(uri: &str, mapping: Mapping) -> Result<Self> {
-        let bolt = Bolt::connect(endpoint(uri)).await?;
+    /// The server does not answer, refuses the login, or is another version.
+    pub async fn connect_at(uri: &str, login: Option<Login<'_>>, mapping: Mapping) -> Result<Self> {
+        let bolt = Bolt::connect(endpoint(uri, login)).await?;
         let version = bolt.version(MemgraphStatement::Version.text()).await?;
         bolt::pinned(Engine::Memgraph, &version, server::memgraph::PINNED)?;
         Ok(Self { bolt, mapping, version })

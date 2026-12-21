@@ -1,0 +1,28 @@
+[package]
+name = "python"
+description = "egraph for Python: the drivers, the retrieval oracle and relabel as one extension module, asyncio-native"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+name = "egraph"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+clap.workspace = true
+cypher.workspace = true
+kernel.workspace = true
+port.workspace = true
+pyo3.workspace = true
+pyo3-async-runtimes.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sparql.workspace = true
+tokio.workspace = true
+
+[lints]
+workspace = true

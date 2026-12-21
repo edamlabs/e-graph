@@ -30,6 +30,13 @@ impl fmt::Display for Engine {
     }
 }
 
+/// Who a server is opened as; absent, the login of the pinned test server (`bank::server`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Login<'a> {
+    pub user: &'a str,
+    pub password: &'a str,
+}
+
 /// How statements are written where Cypher and GQL differ.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, ValueEnum)]
 pub enum Dialect {
