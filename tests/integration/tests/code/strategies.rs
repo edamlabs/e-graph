@@ -56,6 +56,9 @@ fn catalogue(view: &View) -> Vec<Strategy> {
         Strategy::Flow {
             relations: relations.clone(),
         },
+        Strategy::Communities {
+            relations: relations.clone(),
+        },
     ]
 }
 

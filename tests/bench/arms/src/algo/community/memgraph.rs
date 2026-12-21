@@ -1,8 +1,10 @@
 //! community on memgraph: the statements it runs and the definition it computes.
 //!
-//! Memgraph with MAGE: `community_detection.get`, Louvain modularity optimisation over the `weight` property of the
-//! stored edges (the arm loads an undirected dataset both ways). An isolated vertex is labelled -1. MAGE has no label
-//! propagation. A community id is an arbitrary label: compare the partition, never the numbers.
+//! Memgraph with MAGE 3.15: `community_detection.get`, Louvain modularity optimisation over the `weight` property of the
+//! stored edges (the arm loads an undirected dataset both ways), run by Grappolo in parallel (OpenMP, half the cores by
+//! default): its determinism across runs is unverified. An isolated vertex is labelled -1. MAGE has no label
+//! propagation. A community id is an arbitrary label: compare the partition, never the numbers. Verified 2026-12-21
+//! against the MAGE docs and `community_detection_module.cpp` on main.
 
 /// The memgraph statements of community, by what they compute.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

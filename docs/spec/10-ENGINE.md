@@ -15,7 +15,7 @@ sources -> adapter (one per entity kind) -> domain engine (model, rules, view) -
 | Engine | `crates/engine` (`engine`) | The generic mechanism every domain runs through: one sorted walk of the tree, parallel read and parse, one emit. |
 | Domain | `crates/domains/<domain>` | One crate per domain. Implements the trait `Domain` in its own `engine.rs`. |
 | Adapter | `crates/domains/<domain>/src/adapters/<entity>.rs` | Reads one kind of entity (for code, a language) into the domain's facts. |
-| Core | `crates/kernel` | Every graph algorithm: validation, cycles (Tarjan), `algo` (`Digraph`, `Components`, transitive reach), layers, trunk, branches, totals, projection. A domain never runs its own copy. |
+| Core | `crates/kernel` | Every graph algorithm: validation, cycles (Tarjan), `algo` — one public module per category (`traversal`, `components`, `layers`, …), one free function per algorithm, and the `Algorithm`/`Category` names the bench shares, layers, trunk, branches, totals, projection. A domain never runs its own copy. |
 
 Placement rule: an algorithm that needs only nodes and edges belongs to the core; a rule that needs a word of the
 domain belongs to the domain.

@@ -21,6 +21,7 @@ export const en = Object.freeze({
   'strategy_dependency-layers': 'Dependency layers',
   strategy_containment: 'Containment',
   strategy_flow: 'Flow',
+  strategy_communities: 'Communities',
   overview: 'Overview',
   containers: 'containers',
   units: 'units',

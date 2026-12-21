@@ -4,6 +4,7 @@
 use std::collections::HashSet;
 
 use kernel::algo::Digraph;
+use kernel::algo::components::scc;
 use kernel::model::graph::Severity;
 
 use crate::bank::rules::{Code, TITLE_CYCLE, TITLE_FILES, TITLE_IMPORT_CYCLE, TITLE_MODULES};
@@ -45,17 +46,18 @@ impl Rule for ImportCycle {
             .filter(|(_, tie)| tie.loads)
             .map(|(&(from, to), tie)| (rank[from], rank[to], tie.eager))
             .collect::<Vec<_>>();
-        let all = Digraph::new(files.len(), edges.iter().map(|&(from, to, _)| (from, to)))
-            .components()
-            .cycles();
-        let eager = Digraph::new(
+        let all = scc(&Digraph::new(
+            files.len(),
+            edges.iter().map(|&(from, to, _)| (from, to)),
+        ))
+        .cycles();
+        let eager = scc(&Digraph::new(
             files.len(),
             edges
                 .iter()
                 .filter(|&&(.., eager)| eager)
                 .map(|&(from, to, _)| (from, to)),
-        )
-        .components()
+        ))
         .cycles();
         let (all_keys, eager_keys) = (all.iter().collect::<HashSet<_>>(), eager.iter().collect::<HashSet<_>>());
         let graded = all.iter().map(|cycle| (cycle, eager_keys.contains(cycle))).chain(
@@ -88,12 +90,11 @@ impl Rule for ImportCycle {
 
 impl Rule for Cycle {
     fn run(&self, scene: &Scene<'_, '_>) -> Vec<Finding> {
-        let all = scene.graph.components().cycles();
-        let eager = Digraph::new(
+        let all = scc(&scene.graph).cycles();
+        let eager = scc(&Digraph::new(
             scene.modules.len(),
             scene.edges.iter().filter(|(_, tie)| tie.eager).map(|(&pair, _)| pair),
-        )
-        .components()
+        ))
         .cycles();
         let eager_keys = eager.iter().collect::<HashSet<_>>();
         all.iter()

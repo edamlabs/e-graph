@@ -185,12 +185,13 @@ Container fields:
 | `root` | Index of the root of its tree. The trunk is its own root. |
 | `rank` | Height level within its tree. The root has 0. |
 | `layer` | Absolute dependency layer. In `containment` it equals `depth`. |
-| `component` | Identifier of its cycle group. |
-| `inCycle` | True if its group has more than one member. |
+| `component` | Identifier of its group: the cycle group, or the community under `communities`. |
+| `inCycle` | True if its group is a cycle: a cycle group of more than one member. |
 | `trunk` | True in exactly one container. |
 | `branchWeight` | Weight of the aggregated relation with `treeParent`. 0 at roots. |
 | `reach` | How many containers rely on it, directly or indirectly. |
 | `fanIn`, `fanOut` | Distinct containers that rely on it and that it relies on. |
+| `score` | Optional: its centrality, emitted by `communities` only (`PageRank`). |
 | `totals` | What lies below, including folded content: containers, units, elements, size and worst severity. |
 
 Other fields:

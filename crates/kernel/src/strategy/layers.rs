@@ -4,6 +4,9 @@
 use std::cmp::{Ordering, Reverse};
 use std::collections::BinaryHeap;
 
+use crate::algo::components::scc;
+use crate::algo::layers::heights;
+use crate::algo::traversal::reach;
 use crate::algo::{Components, Digraph};
 use crate::strategy::{Ground, Shape, Strategy};
 
@@ -207,9 +210,9 @@ impl Layers<'_> {
         let n = ground.names.len();
         let adjacency = Adjacency::new(ground);
         let graph = Digraph::new(n, ground.edges.keys().copied());
-        let groups = graph.components();
-        let layer = groups.heights(&graph);
-        let reach = groups.reach(&graph);
+        let groups = scc(&graph);
+        let layer = heights(&graph, &groups);
+        let reach = reach(&graph, &groups);
         let fan_in: Vec<usize> = adjacency.inn.iter().map(Vec::len).collect();
         let fan_out: Vec<usize> = adjacency.out.iter().map(Vec::len).collect();
         let trunk = Self::trunk(&reach, &fan_in, &ground.sizes);
@@ -264,6 +267,7 @@ impl Layers<'_> {
             in_cycle: (0..n).map(|v| groups.members[groups.of[v]].len() > 1).collect(),
             component: groups.of,
             tree_parent: growth.parent,
+            score: None,
             root: growth.root,
             rank,
             layer,

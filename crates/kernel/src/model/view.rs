@@ -80,6 +80,10 @@ pub enum Strategy {
     Flow {
         relations: Vec<String>,
     },
+    /// Associations: `A → B` means A and B go together, either way.
+    Communities {
+        relations: Vec<String>,
+    },
 }
 
 impl Strategy {
@@ -90,6 +94,7 @@ impl Strategy {
             Self::DependencyLayers { .. } => "dependency-layers",
             Self::Containment => "containment",
             Self::Flow { .. } => "flow",
+            Self::Communities { .. } => "communities",
         }
     }
 }
