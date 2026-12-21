@@ -12,7 +12,7 @@ SHELL := bash
 MAKEFLAGS += --no-print-directory
 
 ##### TARGETS #####
-.PHONY: help install wasm synth fmt lint test integration fetch parity repos boundaries duplicates acceptance cascade oracle convert project bench-project bench-data bench bench-test deny law check build run clean sdk drivers-up drivers-down drivers-test sparql-up sparql-down sparql-test ontology
+.PHONY: help install affected wasm synth fmt lint test integration fetch parity repos boundaries duplicates acceptance cascade oracle convert project bench-project bench-data bench bench-test deny law check build run clean sdk drivers-up drivers-down drivers-test sparql-up sparql-down sparql-test ontology
 
 help:
 	@printf "$(BOLD)$(CYAN)e-graph$(RESET) $(GRAY)· cargo · clippy · cargo-deny · e-law · node · vitest · prek$(RESET)\n\n"
@@ -35,6 +35,9 @@ lint: ## rustfmt check and clippy with the house lints
 test: wasm ## every test: Rust workspace, then the oracle and the renderer (vitest)
 	@cargo test --workspace --all-targets --all-features --locked --no-fail-fast $(ARGS)
 	@npx vitest run -c renderer/vitest.config.mjs
+
+affected: ## the tests a change reaches: touched crates and their dependents, their integration modules, vitest if JS moved (BASE=origin/main, DRY=1)
+	@python3 -I tests/affected.py
 
 oracle: ## regenerate the oracle documents under tests/resources/archify
 	@node tests/acceptance/oracle/all.mjs
