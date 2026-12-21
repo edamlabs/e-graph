@@ -11,9 +11,11 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 use arms::arm::{OUTPUT, Report, SCHEMA};
-use arms::model::Algorithm;
 use clap::Parser;
-use kernel::algo::Digraph;
+use kernel::algo::components::scc;
+use kernel::algo::layers::heights;
+use kernel::algo::traversal::depths;
+use kernel::algo::{Algorithm, Digraph};
 
 /// What Graphalytics prints for a vertex a BFS never reaches.
 const UNREACHED: &str = "9223372036854775807";
@@ -130,18 +132,12 @@ fn ms(since: Instant) -> f64 {
 /// One value per vertex, in vertex position order, or why the core cannot run the algorithm.
 fn run(algorithm: Algorithm, graph: &Digraph, source: Option<usize>) -> Result<Vec<String>, String> {
     match algorithm {
-        Algorithm::Scc => Ok(graph.components().of.iter().map(ToString::to_string).collect()),
-        Algorithm::Layers => Ok(graph
-            .components()
-            .heights(graph)
-            .iter()
-            .map(ToString::to_string)
-            .collect()),
+        Algorithm::Scc => Ok(scc(graph).of.iter().map(ToString::to_string).collect()),
+        Algorithm::Layers => Ok(heights(graph, &scc(graph)).iter().map(ToString::to_string).collect()),
         Algorithm::Bfs => source
             .ok_or_else(|| "the dataset names no bfs source vertex".to_owned())
             .map(|s| {
-                graph
-                    .depths(s)
+                depths(graph, s)
                     .iter()
                     .map(|d| d.map_or_else(|| UNREACHED.to_owned(), |h| h.to_string()))
                     .collect()

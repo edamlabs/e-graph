@@ -1,5 +1,7 @@
 //! `coupling/concentration`: too much of the project in one module, hanging off it, or in one file.
 
+use kernel::algo::components::scc;
+use kernel::algo::traversal::reach;
 use kernel::model::graph::Severity;
 
 use crate::bank::rules::{Code, FILE_LINES, MIN_MODULES, REACH_SHARE, SIZE_SHARE, TITLE_CONCENTRATION, TITLE_LARGE};
@@ -19,7 +21,7 @@ fn share(part: usize, whole: usize) -> f64 {
 impl Concentration {
     fn run_modules(scene: &Scene<'_, '_>) -> Vec<Finding> {
         let count = scene.modules.len();
-        let reach = scene.graph.components().reach(&scene.graph);
+        let reach = reach(&scene.graph, &scc(&scene.graph));
         let loc = scene
             .modules
             .iter()

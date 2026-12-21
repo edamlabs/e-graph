@@ -6,6 +6,9 @@ use std::cmp::Reverse;
 use std::collections::BTreeSet;
 
 use crate::algo::Digraph;
+use crate::algo::components::scc;
+use crate::algo::layers::heights;
+use crate::algo::traversal::{back_edges, reach};
 use crate::strategy::{Ground, Shape, Strategy};
 
 /// Grows the tree forward from each step with no predecessor, every step hung from its heaviest forward predecessor.
@@ -41,12 +44,12 @@ impl Strategy for Flow<'_> {
     fn run(&self, ground: &Ground<'_>) -> Shape {
         let n = ground.names.len();
         let all = Digraph::new(n, ground.edges.keys().copied());
-        let back: BTreeSet<(usize, usize)> = all.back_edges().into_iter().collect();
+        let back: BTreeSet<(usize, usize)> = back_edges(&all).into_iter().collect();
         let forward: Vec<(usize, usize)> = ground.edges.keys().copied().filter(|e| !back.contains(e)).collect();
         let reversed = Digraph::new(n, forward.iter().map(|&(a, b)| (b, a)));
-        let steps = reversed.components();
-        let layer = steps.heights(&reversed);
-        let reach = steps.reach(&reversed);
+        let steps = scc(&reversed);
+        let layer = heights(&reversed, &steps);
+        let reach = reach(&reversed, &steps);
         let parent = Self::parents(ground, &forward, &layer);
         let mut by_layer: Vec<usize> = (0..n).collect();
         by_layer.sort_by_key(|&i| layer[i]);
@@ -54,7 +57,7 @@ impl Strategy for Flow<'_> {
         for &i in &by_layer {
             root[i] = parent[i].map_or(i, |p| root[p]);
         }
-        let groups = all.components();
+        let groups = scc(&all);
         let trunk = (0..n).filter(|&i| parent[i].is_none()).max_by(|&a, &b| {
             reach[a]
                 .cmp(&reach[b])
