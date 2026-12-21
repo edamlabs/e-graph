@@ -53,7 +53,7 @@ if (graphSrc) {
   const limits = { maxDepth: Number(params.get('depth') ?? 2), containerBudget: 400, unitBudget: 20000 };
   const folded = { ...view, limits };
   const first = core.project(graph, folded, EMPTY_CUT);
-  const renderer = createRenderer(host, first, { locale });
+  const renderer = createRenderer(host, first, { locale, strategies: true });
   explore({ renderer, core, graph, view: folded, projection: first, onProject: (p, cut) => ((current = p), (status.textContent = `${status0(p)} · open ${cut.expanded.length} · closed ${cut.collapsed.length}`)) });
   renderer.on('select', (sel) => sel && (status.textContent = `${sel.type} #${sel.index} · ${status0(current)}`));
   window.egraph = renderer;

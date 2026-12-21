@@ -1,6 +1,7 @@
 // Derived from Archify atlas3d.js (MIT, Copyright (c) 2026 theshyfan; portions (c) 2026 tt-a1i, (c) 2025 Cocoon AI), https://github.com/tt-a1i/archify @ 694919b
 // The generic side panel: name, label, path, totals, signals and the source link of whatever is selected, or the overview.
 import { foldable } from '../collapse/index.js';
+import { STRATEGIES } from '../collapse/strategy.js';
 import { layersOf, overviewOf, sectionsOf } from './annotations.js';
 import { el, fmt } from './dom.js';
 import { short } from './short.js';
@@ -12,7 +13,7 @@ const tiles = (list) => el('div', { class: 'egraph-tiles' }, list.map(([v, k]) =
 const heading = (title, note) => el('h5', { class: 'egraph-h' }, title, note ? el('small', { text: note }) : null);
 
 /** Everything the panel needs to know about one projection; `show(sel)` renders the selection into `root`. */
-export const createPanel = ({ root, projection, unitNames, t, theme, consistent, limit = Infinity, work = null, onSelect, onFold }) => {
+export const createPanel = ({ root, projection, unitNames, t, theme, consistent, limit = Infinity, work = null, onSelect, onFold, onStrategy }) => {
   const { containers, units, elements, signals, namespaces = [], intrinsics } = projection;
   const declared = intrinsics ? [intrinsics, ...namespaces] : namespaces;
   const notes = (item, rolled) => sectionsOf(layersOf(item, intrinsics), declared, rolled, t);
@@ -149,6 +150,15 @@ export const createPanel = ({ root, projection, unitNames, t, theme, consistent,
     },
   };
 
+  /** The strategy selector: only where the host can re-project (`onStrategy` given), with the projection's own strategy chosen. */
+  const strategyPicker = () => {
+    if (!onStrategy) return null;
+    const select = el('select', { class: 'egraph-strategy', 'aria-label': t('strategy') }, STRATEGIES.map((name) => el('option', { value: name, text: t(`strategy_${name}`) })));
+    select.value = projection.strategy;
+    select.addEventListener('change', () => onStrategy(select.value));
+    return el('label', { class: 'egraph-pick' }, el('span', { text: t('strategy') }), select);
+  };
+
   const overview = () => {
     const ranked = signals.map((_, i) => i).sort((a, b) => (SEVERITY_RANK[signals[a].severity] ?? 3) - (SEVERITY_RANK[signals[b].severity] ?? 3));
     return [
@@ -166,7 +176,7 @@ export const createPanel = ({ root, projection, unitNames, t, theme, consistent,
     /** Render `sel` ({ type, index }) or, with a falsy `sel`, the overview. */
     show(sel) {
       refill = null;
-      root.replaceChildren(...(views[sel?.type]?.(sel.index) ?? overview()).filter(Boolean));
+      root.replaceChildren(...[strategyPicker(), ...(views[sel?.type]?.(sel.index) ?? overview())].filter(Boolean));
       root.scrollTop = 0;
     },
     /** Redraw the work section of what is shown, and nothing else: a job moves while the reader scrolls. */

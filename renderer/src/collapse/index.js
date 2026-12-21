@@ -1,6 +1,8 @@
 // Folding and unfolding: the cut a click asks for, and the loop that asks the core for the projection it gives.
 // The renderer never computes structure: it only edits the cut (ids to open, ids to close) and draws what comes back.
 
+import { nextView } from './strategy.js';
+
 export const EMPTY_CUT = Object.freeze({ expanded: Object.freeze([]), collapsed: Object.freeze([]) });
 
 const without = (list, id) => list.filter((x) => x !== id);
@@ -25,24 +27,33 @@ export const toggle = (cut, projection, index) => {
 
 /**
  * Wire a renderer to a core over one graph and view: each 'expand' event re-projects with the new cut and redraws,
- * keeping the camera and re-selecting the container that was toggled. `projection`, when given, is what the renderer
- * already draws for `cut`, so the first draw is not repeated. Returns `{ cut(), projection(), dispose() }`.
+ * keeping the camera and re-selecting the container that was toggled; each 'strategy' event does the same with the
+ * view rebuilt for the chosen strategy (`nextView`, always from the original `view`), keeping the cut. `projection`,
+ * when given, is what the renderer already draws for `cut`, so the first draw is not repeated.
+ * Returns `{ cut(), projection(), view(), dispose() }`.
  */
 export const explore = ({ renderer, core, graph, view, cut = EMPTY_CUT, projection: drawn, onProject }) => {
   let current = cut;
-  let projection = drawn ?? core.project(graph, view, current);
+  let active = view;
+  let projection = drawn ?? core.project(graph, active, current);
   if (!drawn) renderer.setProjection(projection);
   onProject?.(projection, current);
-  const off = renderer.on('expand', ({ index }) => {
-    const next = toggle(current, projection, index);
-    if (next === current) return;
-    const { id } = projection.containers[index];
-    current = next;
-    projection = core.project(graph, view, current);
+  const redraw = (id) => {
+    projection = core.project(graph, active, current);
     renderer.setProjection(projection);
-    const again = projection.containers.findIndex((c) => c.id === id);
+    const again = id === undefined ? -1 : projection.containers.findIndex((c) => c.id === id);
     if (again >= 0) renderer.select({ type: 'container', index: again });
     onProject?.(projection, current);
+  };
+  const offExpand = renderer.on('expand', ({ index }) => {
+    const next = toggle(current, projection, index);
+    if (next === current) return;
+    current = next;
+    redraw(projection.containers[index].id);
   });
-  return { cut: () => current, projection: () => projection, dispose: off };
+  const offStrategy = renderer.on('strategy', ({ type }) => {
+    active = nextView(view, graph, type);
+    redraw();
+  });
+  return { cut: () => current, projection: () => projection, view: () => active, dispose: () => (offExpand(), offStrategy()) };
 };

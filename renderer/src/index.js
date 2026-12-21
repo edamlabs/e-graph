@@ -46,6 +46,8 @@ const themeSpec = (projection, option) => (typeof option === 'string' ? { name: 
  * Options: `theme` (name or partial theme, over `projection.theme`), `locale` ('en' | 'es'), `config` (partial overrides of DEFAULT_CONFIG),
  * `door` (the base URL of an `egraph serve`: a selected node's annotation layers the projection left out are asked of it
  * on selection) and `under` (graph ids whose whole subtree is asked of the door as soon as the projection is drawn).
+ * `strategies: true` adds a strategy selector to the panel; picking one emits 'strategy' (`{ type }`) for a host that re-projects
+ * (`explore` does). Without it, a host that has only a projection shows no selector.
  * The root's `data-egraph-lazy` reads `loading`, `ready` or `failed` while the door is asked.
  * A selected node that carries a `source` also asks the door's `/content` for its text, once, and the panel shows it in a
  * `<pre>` block cut at `config.content.maxChars`; `data-egraph-content` reads `loading`, `ready` or `failed`.
@@ -60,7 +62,7 @@ export const createRenderer = (host, projection, options = {}) => {
   const config = resolveConfig(options.config);
   const t = translator(options.locale);
   const motion = createMotion(window.matchMedia?.bind(window));
-  const handlers = { select: new Set(), expand: new Set() };
+  const handlers = { select: new Set(), expand: new Set(), strategy: new Set() };
   const cleanup = [];
 
   if (!document.getElementById(STYLE_ID)) document.head.append(el('style', { id: STYLE_ID, text: STYLE }));
@@ -228,7 +230,7 @@ export const createRenderer = (host, projection, options = {}) => {
     finder = makeFinder(next);
     const lazy = options.door ? createLazy({ door: options.door, projection: next }) : null;
     const work = lazy ? createWork({ door: options.door, land: lazy.land }) : null;
-    const panel = createPanel({ root: body, projection: next, unitNames, t, theme, consistent, limit: config.content.maxChars, work, onSelect: select, onFold: (index) => emit('expand', { index, id: next.containers[index].id, open: next.containers[index].collapsed }) });
+    const panel = createPanel({ root: body, projection: next, unitNames, t, theme, consistent, limit: config.content.maxChars, work, onSelect: select, onFold: (index) => emit('expand', { index, id: next.containers[index].id, open: next.containers[index].collapsed }), onStrategy: options.strategies ? (type) => emit('strategy', { type }) : null });
     if (!hasWebgl2()) {
       stage.prepend(el('p', { class: 'egraph-fallback', text: t('noWebgl') }));
       panel.show(null);
@@ -378,7 +380,7 @@ export const createRenderer = (host, projection, options = {}) => {
       finder?.sync(filter);
       applyFilter();
     },
-    /** Subscribe to 'select' (`{ type, index }` or null) or 'expand'; returns the unsubscribe function. */
+    /** Subscribe to 'select' (`{ type, index }` or null), 'expand' or 'strategy'; returns the unsubscribe function. */
     on(type, handler) {
       handlers[type].add(handler);
       return () => handlers[type].delete(handler);
