@@ -2,7 +2,7 @@
 
 use crate::algo::centrality::pagerank;
 use crate::algo::clustering::lcc;
-use crate::algo::community::cdlp;
+use crate::algo::community::{cdlp, louvain, modularity};
 use crate::algo::components::{scc, wcc};
 use crate::algo::layers::heights;
 use crate::algo::paths::sssp;
@@ -131,11 +131,39 @@ fn lcc_counts_directed_links_among_the_undirected_neighbourhood() {
 
 #[test]
 fn sssp_sums_weights_along_the_lightest_path_and_never_reaches_the_unlinked() {
-    let weights = |a: usize, b: usize| match (a, b) {
-        (0, 1) => 4.0,
-        (0, 2) => 1.0,
-        _ => 2.0,
-    };
-    let got = sssp(&Digraph::new(4, [(0, 1), (0, 2), (2, 1)]), weights, 0);
-    assert_eq!(got, [0.0, 3.0, 1.0, f64::INFINITY]);
+    let graph = Digraph::weighted(4, [(0, 1, 4.0), (0, 2, 1.0), (2, 1, 2.0)]);
+    assert_eq!(sssp(&graph, 0), [0.0, 3.0, 1.0, f64::INFINITY]);
+}
+
+/// Two four-cliques joined by one edge, both ways, and a node alone.
+fn barbell() -> Digraph {
+    let clique =
+        |base: usize| (0..4).flat_map(move |a| (0..4).filter(move |&b| b != a).map(move |b| (base + a, base + b)));
+    Digraph::new(9, clique(0).chain(clique(4)).chain([(3, 4), (4, 3)]))
+}
+
+#[test]
+fn louvain_finds_the_two_cliques_and_leaves_the_lone_node_alone() {
+    let groups = louvain(&barbell());
+    assert_eq!(groups[..4], [groups[0]; 4]);
+    assert_eq!(groups[4..8], [groups[4]; 4]);
+    assert_ne!(groups[0], groups[4]);
+    assert!(groups[8] != groups[0] && groups[8] != groups[4]);
+}
+
+#[test]
+fn louvain_labels_each_community_by_its_smallest_node_and_raises_modularity() {
+    let graph = barbell();
+    let groups = louvain(&graph);
+    assert_eq!(groups, [0, 0, 0, 0, 4, 4, 4, 4, 8]);
+    let alone: Vec<usize> = (0..9).collect();
+    assert!(modularity(&graph, &groups) > modularity(&graph, &alone));
+    assert!((modularity(&graph, &groups) - 11.0 / 26.0).abs() < 1e-12);
+}
+
+#[test]
+fn a_weighted_graph_sums_a_repeated_edge_and_louvain_follows_the_weight() {
+    let graph = Digraph::weighted(4, [(0, 1, 1.0), (0, 1, 4.0), (2, 3, 5.0), (1, 2, 1.0), (1, 2, 0.5)]);
+    assert_eq!(sssp(&graph, 0), [0.0, 5.0, 6.5, 11.5]);
+    assert_eq!(louvain(&graph), [0, 0, 2, 2]);
 }

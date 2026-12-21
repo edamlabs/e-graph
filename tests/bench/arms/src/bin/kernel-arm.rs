@@ -14,7 +14,7 @@ use arms::arm::{OUTPUT, Report, SCHEMA};
 use clap::Parser;
 use kernel::algo::centrality::pagerank;
 use kernel::algo::clustering::lcc;
-use kernel::algo::community::cdlp;
+use kernel::algo::community::{cdlp, louvain};
 use kernel::algo::components::{scc, wcc};
 use kernel::algo::layers::heights;
 use kernel::algo::paths::sssp;
@@ -181,14 +181,11 @@ fn run(algorithm: Algorithm, graph: &Digraph, loaded: &Loaded) -> Result<Vec<Str
                 .map(|d| d.map_or_else(|| UNREACHED.to_owned(), |h| h.to_string()))
                 .collect()
         }),
-        Algorithm::Sssp => source().map(|s| {
-            let weight: HashMap<(usize, usize), f64> = loaded.edges.iter().map(|&(a, b, w)| ((a, b), w)).collect();
-            text(sssp(graph, |a, b| weight[&(a, b)], s))
-        }),
+        Algorithm::Sssp => source().map(|s| text(sssp(graph, s))),
         Algorithm::Pagerank => Ok(text(pagerank(graph, loaded.damping, loaded.pagerank_rounds))),
         Algorithm::Cdlp => Ok(ids(cdlp(graph, loaded.cdlp_rounds))),
         Algorithm::Lcc => Ok(text(lcc(graph))),
-        Algorithm::Louvain => Err("the core has no louvain yet: TODO_algorithms step 4".to_owned()),
+        Algorithm::Louvain => Ok(ids(louvain(graph))),
     }
 }
 
@@ -205,7 +202,7 @@ impl Arm {
         let loaded = load(&self.dataset)?;
         let load_ms = ms(started);
         let started = Instant::now();
-        let graph = Digraph::new(loaded.ids.len(), loaded.edges.iter().map(|&(a, b, _)| (a, b)));
+        let graph = Digraph::weighted(loaded.ids.len(), loaded.edges.iter().copied());
         let project_ms = ms(started);
         let started = Instant::now();
         let values = run(self.algorithm, &graph, &loaded);
