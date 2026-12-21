@@ -3,8 +3,12 @@
 //! bench arms (`tests/bench/arms/src/algo/`) keep the same categories for each engine's own algorithms. A domain
 //! numbers its nodes in the order it wants results sorted by.
 
+pub mod centrality;
+pub mod clustering;
+pub mod community;
 pub mod components;
 pub mod layers;
+pub mod paths;
 pub mod traversal;
 
 mod digraph;

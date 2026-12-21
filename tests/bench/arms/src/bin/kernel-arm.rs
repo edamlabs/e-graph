@@ -12,10 +12,18 @@ use std::time::Instant;
 
 use arms::arm::{OUTPUT, Report, SCHEMA};
 use clap::Parser;
-use kernel::algo::components::scc;
+use kernel::algo::centrality::pagerank;
+use kernel::algo::clustering::lcc;
+use kernel::algo::community::cdlp;
+use kernel::algo::components::{scc, wcc};
 use kernel::algo::layers::heights;
+use kernel::algo::paths::sssp;
 use kernel::algo::traversal::depths;
 use kernel::algo::{Algorithm, Digraph};
+
+/// The damping and the round count when a dataset's properties name none: the bench contract's defaults.
+const DAMPING: f64 = 0.85;
+const ROUNDS: u32 = 20;
 
 /// What Graphalytics prints for a vertex a BFS never reaches.
 const UNREACHED: &str = "9223372036854775807";
@@ -43,11 +51,15 @@ struct Arm {
     threads: usize,
 }
 
-/// The dataset as read: vertex ids in file order, edges as positions into them, the source vertex's position.
+/// The dataset as read: vertex ids in file order, edges as positions into them with their weight (1 when the file
+/// has none), the source vertex's position, and the rounds and damping its properties give.
 struct Loaded {
     ids: Vec<u64>,
-    edges: Vec<(usize, usize)>,
+    edges: Vec<(usize, usize, f64)>,
     source: Option<usize>,
+    damping: f64,
+    pagerank_rounds: u32,
+    cdlp_rounds: u32,
 }
 
 fn io(path: &Path, e: &dyn std::fmt::Display) -> Failure {
@@ -93,23 +105,43 @@ fn load(dir: &Path) -> Result<Loaded, Failure> {
         .filter(|line| !line.trim().is_empty())
         .map(|line| {
             let mut tokens = line.split_ascii_whitespace();
-            Ok((
+            let (from, to) = (
                 at(tokens.next().unwrap_or_default(), line)?,
                 at(tokens.next().unwrap_or_default(), line)?,
-            ))
+            );
+            let weight = tokens
+                .next()
+                .map(|t| t.parse::<f64>().map_err(|_| bad(&edge_path, line)))
+                .transpose()?
+                .unwrap_or(1.0);
+            Ok((from, to, weight))
         })
-        .collect::<Result<Vec<(usize, usize)>, Failure>>()?;
+        .collect::<Result<Vec<(usize, usize, f64)>, Failure>>()?;
     let edges = if directed {
         edges
     } else {
-        edges.iter().flat_map(|&(a, b)| [(a, b), (b, a)]).collect()
+        edges.iter().flat_map(|&(a, b, w)| [(a, b, w), (b, a, w)]).collect()
     };
+    let number = |key: &str| property(&properties, name, key);
     let source = ["bfs", "sssp"]
         .iter()
         .find_map(|algorithm| property(&properties, name, &format!("{algorithm}.source-vertex")))
         .and_then(|v| v.parse::<u64>().ok())
         .and_then(|id| index.get(&id).copied());
-    Ok(Loaded { ids, edges, source })
+    Ok(Loaded {
+        ids,
+        edges,
+        source,
+        damping: number("pr.damping-factor")
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(DAMPING),
+        pagerank_rounds: number("pr.num-iterations")
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(ROUNDS),
+        cdlp_rounds: number("cdlp.max-iterations")
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(ROUNDS),
+    })
 }
 
 /// Peak resident set of this process, from the OS.
@@ -129,23 +161,34 @@ fn ms(since: Instant) -> f64 {
     since.elapsed().as_secs_f64() * 1e3
 }
 
-/// One value per vertex, in vertex position order, or why the core cannot run the algorithm.
-fn run(algorithm: Algorithm, graph: &Digraph, source: Option<usize>) -> Result<Vec<String>, String> {
+/// One value per vertex, in vertex position order, or why the core cannot run the algorithm. A label names a vertex
+/// by its id, as Graphalytics writes it.
+fn run(algorithm: Algorithm, graph: &Digraph, loaded: &Loaded) -> Result<Vec<String>, String> {
+    let text = |values: Vec<f64>| values.iter().map(ToString::to_string).collect();
+    let ids = |labels: Vec<usize>| labels.iter().map(|&l| loaded.ids[l].to_string()).collect();
+    let source = || {
+        loaded
+            .source
+            .ok_or_else(|| format!("the dataset names no {algorithm} source vertex"))
+    };
     match algorithm {
         Algorithm::Scc => Ok(scc(graph).of.iter().map(ToString::to_string).collect()),
+        Algorithm::Wcc => Ok(ids(wcc(graph))),
         Algorithm::Layers => Ok(heights(graph, &scc(graph)).iter().map(ToString::to_string).collect()),
-        Algorithm::Bfs => source
-            .ok_or_else(|| "the dataset names no bfs source vertex".to_owned())
-            .map(|s| {
-                depths(graph, s)
-                    .iter()
-                    .map(|d| d.map_or_else(|| UNREACHED.to_owned(), |h| h.to_string()))
-                    .collect()
-            }),
-        other => Err(format!(
-            "the core has no {} yet: it arrives in-house through TODO_strategies",
-            other.name()
-        )),
+        Algorithm::Bfs => source().map(|s| {
+            depths(graph, s)
+                .iter()
+                .map(|d| d.map_or_else(|| UNREACHED.to_owned(), |h| h.to_string()))
+                .collect()
+        }),
+        Algorithm::Sssp => source().map(|s| {
+            let weight: HashMap<(usize, usize), f64> = loaded.edges.iter().map(|&(a, b, w)| ((a, b), w)).collect();
+            text(sssp(graph, |a, b| weight[&(a, b)], s))
+        }),
+        Algorithm::Pagerank => Ok(text(pagerank(graph, loaded.damping, loaded.pagerank_rounds))),
+        Algorithm::Cdlp => Ok(ids(cdlp(graph, loaded.cdlp_rounds))),
+        Algorithm::Lcc => Ok(text(lcc(graph))),
+        Algorithm::Louvain => Err("the core has no louvain yet: TODO_algorithms step 4".to_owned()),
     }
 }
 
@@ -162,10 +205,10 @@ impl Arm {
         let loaded = load(&self.dataset)?;
         let load_ms = ms(started);
         let started = Instant::now();
-        let graph = Digraph::new(loaded.ids.len(), loaded.edges.iter().copied());
+        let graph = Digraph::new(loaded.ids.len(), loaded.edges.iter().map(|&(a, b, _)| (a, b)));
         let project_ms = ms(started);
         let started = Instant::now();
-        let values = run(self.algorithm, &graph, loaded.source);
+        let values = run(self.algorithm, &graph, &loaded);
         let algorithm_ms = ms(started);
         fs::create_dir_all(&self.out).map_err(|e| io(&self.out, &e))?;
         let path = self.out.join(OUTPUT);

@@ -1,5 +1,5 @@
-//! One taxonomy on both sides: the categories of `kernel::algo::Category` are the modules of the bench's
-//! `src/algo/`, and every module of the core's `algo/` is a category or the graph itself.
+//! One taxonomy on both sides: the categories of `kernel::algo::Category` are exactly the modules of the bench's
+//! `src/algo/` and of the core's `algo/` (beside the graph itself and the tests).
 
 #![allow(clippy::unwrap_used, reason = "a failed read is the test failing")]
 
@@ -33,11 +33,9 @@ fn the_bench_has_one_module_per_category() {
 }
 
 #[test]
-fn every_module_of_the_core_is_a_category_or_the_graph() {
-    let core = modules(&root().join("crates/kernel/src/algo"));
-    let stray: Vec<&String> = core
-        .iter()
-        .filter(|m| !categories().contains(*m) && !["digraph", "tests"].contains(&m.as_str()))
-        .collect();
-    assert!(stray.is_empty(), "core modules outside the taxonomy: {stray:?}");
+fn the_core_has_one_module_per_category() {
+    let mut core = modules(&root().join("crates/kernel/src/algo"));
+    core.remove("digraph");
+    core.remove("tests");
+    assert_eq!(core, categories());
 }

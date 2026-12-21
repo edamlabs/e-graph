@@ -24,7 +24,9 @@ async def test_harness_run_writes_a_report_where_every_arm_agrees(datasets: dict
         True,
     ]
     assert bfs.arms["rustworkx"].vs_baseline is not None
-    assert (pagerank.arms, set(pagerank.unsupported)) == ({}, {"egraph", "rustworkx"})
+    assert (set(pagerank.arms), set(pagerank.unsupported)) == ({"egraph"}, {"rustworkx"})
+    assert pagerank.arms["egraph"].reference is not None
+    assert pagerank.arms["egraph"].reference.ok
     assert json.loads((tmp_path / "report.json").read_text())["cells"][0]["rounds"] == 3
     assert "bfs" in (tmp_path / "report.md").read_text()
 

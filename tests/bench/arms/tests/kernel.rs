@@ -71,7 +71,7 @@ fn layers_count_the_longest_chain_down_to_a_sink() {
 
 #[test]
 fn an_algorithm_the_core_lacks_is_unsupported_with_no_output() {
-    let (output, result) = arm("pr-small", "pagerank");
+    let (output, result) = arm("louvain-small", "louvain");
     assert_eq!(output, "");
     assert_eq!(result["unsupported"], true);
     assert!(result.get("output").is_none());

@@ -1,7 +1,11 @@
 //! The graph algorithms over indices, by category, and the names they share with the bench.
 
-use crate::algo::components::scc;
+use crate::algo::centrality::pagerank;
+use crate::algo::clustering::lcc;
+use crate::algo::community::cdlp;
+use crate::algo::components::{scc, wcc};
 use crate::algo::layers::heights;
+use crate::algo::paths::sssp;
 use crate::algo::traversal::{back_edges, depths, reach};
 use crate::algo::{Algorithm, Category, Digraph};
 
@@ -78,4 +82,60 @@ fn an_algorithm_reads_back_from_its_name_and_hangs_from_one_category() {
         assert!(Category::ALL.contains(&algorithm.category()));
     }
     assert!("dijkstra".parse::<Algorithm>().is_err());
+}
+
+/// Relative closeness, as the bench's epsilon rule reads it.
+fn close(got: &[f64], want: &[f64]) -> bool {
+    got.len() == want.len()
+        && got
+            .iter()
+            .zip(want)
+            .all(|(g, w)| (g - w).abs() <= 1e-12 * w.abs().max(1.0))
+}
+
+#[test]
+fn wcc_labels_each_weak_component_by_its_smallest_node_and_walks_edges_backwards() {
+    assert_eq!(wcc(&graph()), [0, 0, 0, 0, 0, 0, 6]);
+    assert_eq!(wcc(&Digraph::new(3, [(2, 1)])), [0, 1, 1]);
+}
+
+#[test]
+fn pagerank_spreads_a_sink_rank_over_every_node_for_a_fixed_number_of_rounds() {
+    assert!(close(&pagerank(&Digraph::new(2, [(0, 1)]), 0.85, 1), &[0.2875, 0.7125]));
+    let total: f64 = pagerank(&graph(), 0.85, 20).iter().sum();
+    assert!((total - 1.0).abs() < 1e-12, "{total}");
+    assert_eq!(pagerank(&Digraph::new(0, []), 0.85, 3), Vec::<f64>::new());
+}
+
+#[test]
+fn cdlp_takes_the_most_frequent_label_both_ways_smallest_on_a_tie_synchronously() {
+    let path = Digraph::new(4, [(0, 1), (1, 2)]);
+    assert_eq!(cdlp(&path, 1), [1, 0, 1, 3]);
+    assert_eq!(cdlp(&path, 2), [0, 1, 0, 3]);
+}
+
+#[test]
+fn cdlp_counts_twice_a_neighbour_reached_both_ways() {
+    assert_eq!(cdlp(&Digraph::new(3, [(0, 1), (1, 0), (0, 2)]), 1), [1, 0, 0]);
+}
+
+#[test]
+fn lcc_counts_directed_links_among_the_undirected_neighbourhood() {
+    let mirrored = Digraph::new(4, [(0, 1), (1, 0), (1, 2), (2, 1), (0, 2), (2, 0), (2, 3), (3, 2)]);
+    assert!(close(&lcc(&mirrored), &[1.0, 1.0, 1.0 / 3.0, 0.0]));
+    assert!(close(
+        &lcc(&Digraph::new(3, [(0, 1), (0, 2), (1, 2)])),
+        &[0.5, 0.5, 0.5]
+    ));
+}
+
+#[test]
+fn sssp_sums_weights_along_the_lightest_path_and_never_reaches_the_unlinked() {
+    let weights = |a: usize, b: usize| match (a, b) {
+        (0, 1) => 4.0,
+        (0, 2) => 1.0,
+        _ => 2.0,
+    };
+    let got = sssp(&Digraph::new(4, [(0, 1), (0, 2), (2, 1)]), weights, 0);
+    assert_eq!(got, [0.0, 3.0, 1.0, f64::INFINITY]);
 }
