@@ -61,7 +61,7 @@ One meaning per field, whatever the strategy:
 | `component`, `inCycle` | cycle group, and whether it has more than one member | Tarjan group | itself, false | Tarjan group (a loop) |
 | `reach` | containers that rely on it, transitively | containers reaching it | descendant containers | containers downstream of it |
 | `fanIn`, `fanOut` | direct dependants, direct dependencies | distinct sources, targets | children, 1 if it has a parent | distinct successors, predecessors |
-| `treeParent`, `branchWeight` | the drawn tree and the weight of its branch | branch growth | `containmentParent`, units below | heaviest forward predecessor |
+| `treeParent`, `branchWeight` | the drawn tree, and the weight of the relation along its branch | branch growth | `containmentParent` | heaviest forward predecessor |
 
 ### 4a. Strategy `dependency-layers`
 
@@ -104,7 +104,8 @@ For domains with no ordering relation.
 - The trunk is the root container. If there are several roots, the one with the largest total size (tie-break by smallest index); the others are roots of their own tree.
 - `reach` is the number of descendant containers. `fanIn` is the number of direct children and `fanOut` is 1 if it has a parent and 0 otherwise.
 - Each container is its own group; `inCycle` is always false.
-- `branchWeight` is the number of units below, folded ones included; 0 at a root, which hangs from nothing.
+- `branchWeight` is the weight of the relation from the container to its own, 0 when there is none and at a root; every
+  other relation is a thread (§5), so branches, threads and inside links still add up to the links.
 - There is no container graph to order by, but `links` between units of different containers are still aggregated as `threads`.
 
 ### 4c. Strategy `flow`

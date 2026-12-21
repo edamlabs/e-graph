@@ -12,7 +12,8 @@ use crate::model::graph::Graph;
 use crate::model::view::{Cut, View};
 use serde_json::{Value, json};
 
-/// R{A{A1{A11}}, B}, S; units a1 a2 | x1 x2 x3 | y1 | b1 | s1; relations cross containers, one against containment.
+/// R{A{A1{A11}}, B}, S; units a1 a2 | x1 x2 x3 | y1 | b1 | s1; relations cross containers: one into a descendant
+/// (a1 → y1) and one from a container to its own (x2 → a2, the only branch).
 fn graph() -> Graph {
     serde_json::from_value(json!({
         "schema": "graph/0.1",
@@ -36,7 +37,8 @@ fn graph() -> Graph {
             { "from": "x1", "to": "b1", "label": "r" },
             { "from": "y1", "to": "s1", "label": "r" },
             { "from": "b1", "to": "s1", "label": "r" },
-            { "from": "a1", "to": "y1", "label": "r", "weight": 2 }
+            { "from": "a1", "to": "y1", "label": "r", "weight": 2 },
+            { "from": "x2", "to": "a2", "label": "r", "weight": 2 }
         ]
     }))
     .unwrap()
@@ -87,10 +89,10 @@ fn row(parent: Option<&str>, root: &str, depth: u64, trunk: bool, branch: u64, r
 fn containment_draws_the_containment_tree() {
     let expected: BTreeMap<String, Value> = [
         ("R", row(None, "R", 0, true, 0, 4, (2, 0))),
-        ("A", row(Some("R"), "R", 1, false, 6, 2, (1, 1))),
-        ("A1", row(Some("A"), "R", 2, false, 4, 1, (1, 1))),
-        ("A11", row(Some("A1"), "R", 3, false, 1, 0, (0, 1))),
-        ("B", row(Some("R"), "R", 1, false, 1, 0, (0, 1))),
+        ("A", row(Some("R"), "R", 1, false, 0, 2, (1, 1))),
+        ("A1", row(Some("A"), "R", 2, false, 2, 1, (1, 1))),
+        ("A11", row(Some("A1"), "R", 3, false, 0, 0, (0, 1))),
+        ("B", row(Some("R"), "R", 1, false, 0, 0, (0, 1))),
         ("S", row(None, "S", 0, false, 0, 0, (0, 0))),
     ]
     .into_iter()
@@ -100,7 +102,7 @@ fn containment_draws_the_containment_tree() {
 }
 
 #[test]
-fn containment_turns_every_container_relation_into_a_thread() {
+fn containment_branches_the_relation_to_the_container_and_threads_every_other() {
     let projection = projection();
     let containers = projection["containers"].as_array().unwrap();
     let name = |i: &Value| {
@@ -119,6 +121,16 @@ fn containment_turns_every_container_relation_into_a_thread() {
     let expected = [("A", "A11", 2.0), ("A1", "B", 1.0), ("A11", "S", 1.0), ("B", "S", 1.0)]
         .map(|(a, b, w)| (a.to_owned(), b.to_owned(), w));
     assert_eq!(threads, expected);
-    assert_eq!(projection["stats"]["branchLinks"], json!(12));
+    assert_eq!(projection["stats"]["branchLinks"], json!(2));
     assert_eq!(projection["stats"]["threadLinks"], json!(5));
+    let links: f64 = projection["links"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|l| l["weight"].as_f64().unwrap())
+        .sum();
+    assert_eq!(
+        links, 7.0,
+        "inside 0 + branches 2 + threads 5: the split the viewer checks"
+    );
 }

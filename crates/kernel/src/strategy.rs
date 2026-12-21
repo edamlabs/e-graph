@@ -23,8 +23,6 @@ pub(crate) struct Ground<'a> {
     pub parent: Vec<Option<usize>>,
     /// Containers above each one in the containment.
     pub depth: Vec<usize>,
-    /// Units below each container, folded ones included.
-    pub units: Vec<usize>,
 }
 
 /// The tree a strategy draws over the containers.

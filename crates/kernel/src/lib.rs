@@ -106,7 +106,6 @@ pub fn project(graph: &Graph, view: &View, cut: &Cut) -> Result<Projection, Erro
             .map(|&c| tree.parent[c].and_then(|p| catalog.container[p]))
             .collect(),
         depth: catalog.containers.iter().map(|&c| tree.depth[c]).collect(),
-        units: catalog.containers.iter().map(|&c| census.totals(c).units).collect(),
     };
     let shape = strategy.run(&ground);
     let (mut signals, strongest) = totals::signals(graph, &tree, &catalog);

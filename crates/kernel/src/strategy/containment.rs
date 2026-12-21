@@ -1,21 +1,11 @@
-//! `containment`: the drawn tree is the containment itself (spec 04 §4b); every container relation is a thread.
+//! `containment`: the drawn tree is the containment itself (spec 04 §4b); a relation from a container to its own is
+//! its branch, every other is a thread.
 
 use crate::strategy::{Ground, Shape, Strategy};
 
-/// Draws the containment: depth as level, descendants as reach, units below as branch weight.
+/// Draws the containment: depth as level, descendants as reach.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Containment;
-
-impl Containment {
-    /// The units below a container that hangs from another; 0 at a root, which has no branch.
-    #[expect(
-        clippy::cast_precision_loss,
-        reason = "a count above 2^53 is not a count anyone will see"
-    )]
-    fn branch(ground: &Ground<'_>, i: usize) -> f64 {
-        ground.parent[i].map_or(0.0, |_| ground.units[i] as f64)
-    }
-}
 
 impl Strategy for Containment {
     fn run(&self, ground: &Ground<'_>) -> Shape {
@@ -47,8 +37,19 @@ impl Strategy for Containment {
             reach,
             fan_in,
             fan_out: parent.iter().map(|p| usize::from(p.is_some())).collect(),
-            branch_weight: (0..n).map(|i| Self::branch(ground, i)).collect(),
-            threads: ground.edges.iter().map(|(&(a, b), &w)| (a, b, w)).collect(),
+            branch_weight: (0..n)
+                .map(|i| {
+                    parent[i]
+                        .and_then(|p| ground.edges.get(&(i, p)).copied())
+                        .unwrap_or(0.0)
+                })
+                .collect(),
+            threads: ground
+                .edges
+                .iter()
+                .filter(|&(&(a, b), _)| parent[a] != Some(b))
+                .map(|(&(a, b), &w)| (a, b, w))
+                .collect(),
         }
     }
 }
