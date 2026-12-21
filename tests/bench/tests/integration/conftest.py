@@ -18,9 +18,13 @@ TINY = [
 
 @pytest.fixture(scope="session")
 def egraph() -> Path:
-    """The release binary, built from the working tree."""
+    """The release binaries, built from the working tree: the CLI and the kernel's bench arm."""
+    subprocess.run(["cargo", "build", "-q", "--release", "--locked", "-p", "cli"], cwd=HOME, check=True, env=os.environ)
     subprocess.run(
-        ["cargo", "build", "-q", "--release", "--locked", "-p", "cli"], cwd=HOME, check=True, env=os.environ
+        ["cargo", "build", "-q", "--release", "--locked", "-p", "arms", "--bin", "kernel-arm"],
+        cwd=HOME,
+        check=True,
+        env=os.environ,
     )
     return HOME / "target" / "release" / "egraph"
 
