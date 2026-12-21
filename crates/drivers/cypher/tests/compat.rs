@@ -89,7 +89,7 @@ fn compat_pins_are_the_banks() {
 
 #[test]
 fn compat_images_are_the_ones_up_sh_starts() {
-    let up = fs::read_to_string(root().join("../../../tools/drivers/up.sh")).unwrap();
+    let up = fs::read_to_string(root().join("../../../tests/integration/drivers/up.sh")).unwrap();
     for found in engines(&manifest()).into_iter().filter(|e| e.contains_key("image")) {
         assert!(
             up.contains(text(found, "image")),

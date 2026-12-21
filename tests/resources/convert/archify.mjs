@@ -3,8 +3,8 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DATASETS, ROOT } from '../oracle/all.mjs';
-import { bytes, load } from '../oracle/oracle.mjs';
+import { DATASETS, ROOT } from '../../acceptance/oracle/all.mjs';
+import { bytes, load } from '../../acceptance/oracle/oracle.mjs';
 
 const moduleId = (m) => `module:${m.id}`;
 const fileId = (path) => `file:${path}`;

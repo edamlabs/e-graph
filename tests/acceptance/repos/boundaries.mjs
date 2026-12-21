@@ -1,14 +1,14 @@
-// The boundary rule against Archify's: each tools/repos/boundaries/<repo>.json run through both with the same
+// The boundary rule against Archify's: each tests/acceptance/repos/boundaries/<repo>.json run through both with the same
 // config, the architecture/boundary findings compared by id, files and crossing pairs. Usage: boundaries.mjs [repo …]
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { HOME, REGISTRY, checkout, git } from './fetch.mjs';
+import { HOME, REGISTRY, checkout, git } from '../../resources/fetch.mjs';
 
 const RULE = 'architecture/boundary';
-const CONFIGS = join(HOME, 'tools/repos/boundaries');
+const CONFIGS = join(HOME, 'tests/acceptance/repos/boundaries');
 const CLI = join(HOME, 'target/release/egraph');
 const FILE = 'file:';
 

@@ -1,5 +1,5 @@
 # cypher: what this driver targets, in one place. `tests/compat.rs` holds it equal to the code, Cargo.lock,
-# tools/drivers/up.sh and the live tests. Edit here first; the spec (docs/spec/14-DRIVERS.md) points here.
+# tests/integration/drivers/up.sh and the live tests. Edit here first; the spec (docs/spec/14-DRIVERS.md) points here.
 # A driver moves apart from the core: bump `version` (and CHANGELOG.md) when a standard, an engine or a client moves.
 schema = "compat/1"
 driver = "cypher"

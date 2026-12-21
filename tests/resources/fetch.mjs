@@ -1,4 +1,4 @@
-// The pinned checkouts of tests/integration/repos.json, under tests/resources/repos/ (git-ignored): the one owner of
+// The pinned checkouts of tests/resources/repos.json, under tests/resources/repos/ (git-ignored): the one owner of
 // downloading a registry repository. Usage: fetch.mjs [name …]
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const HOME = fileURLToPath(new URL('../../', import.meta.url));
-export const REGISTRY = JSON.parse(readFileSync(join(HOME, 'tests/integration/repos.json'), 'utf8'));
+export const REGISTRY = JSON.parse(readFileSync(join(HOME, 'tests/resources/repos.json'), 'utf8'));
 export const CHECKOUTS = join(HOME, 'tests/resources/repos');
 
 export const git = (cwd, ...args) => execFileSync('git', args, { cwd, stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim();

@@ -158,5 +158,5 @@ workers).
   `failed`. The demo: `?door=<url>&under=<id,…>`.
 
 Gate: `crates/kernel/tests/lookup.rs`, `crates/cli/tests/serve.rs` (a live door over HTTP), `renderer/tests/lazy.test.js`,
-`renderer/tests/intrinsics.test.js`, and `tests/integration/lazy.spec.mjs` (traits, a click, a preloaded parent, a
+`renderer/tests/intrinsics.test.js`, and `tests/acceptance/lazy.spec.mjs` (traits, a click, a preloaded parent, a
 dead door) in `make acceptance`.

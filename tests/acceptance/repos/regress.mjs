@@ -1,4 +1,4 @@
-// Regression over the real repositories of tests/integration/repos.json: rerun the pinned analyser where the
+// Regression over the real repositories of tests/resources/repos.json: rerun the pinned analyser where the
 // fixture can be regenerated, check every committed file still comes out byte for byte, and time each stage.
 // Records land in .ergon/reports/repos/<stamp>/ (report.md, ledger.jsonl). Usage: regress.mjs [name …]
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -6,14 +6,14 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { documents, ROOT } from '../convert/archify.mjs';
+import { documents, ROOT } from '../../resources/convert/archify.mjs';
 import { load } from '../oracle/oracle.mjs';
-import { CHECKOUTS, HOME, REGISTRY, checkout, git } from './fetch.mjs';
+import { CHECKOUTS, HOME, REGISTRY, checkout, git } from '../../resources/fetch.mjs';
 import { parity } from './parity.mjs';
-import { resolveConfig } from '../../renderer/src/config.js';
-import { layout } from '../../renderer/src/layout/index.js';
-import { buildParticles } from '../../renderer/src/particles/index.js';
-import { resolveTheme } from '../../renderer/src/themes/index.js';
+import { resolveConfig } from '../../../renderer/src/config.js';
+import { layout } from '../../../renderer/src/layout/index.js';
+import { buildParticles } from '../../../renderer/src/particles/index.js';
+import { resolveTheme } from '../../../renderer/src/themes/index.js';
 
 const REPORTS = join(HOME, '.ergon/reports/repos');
 const CLI = join(HOME, 'target/release/egraph');

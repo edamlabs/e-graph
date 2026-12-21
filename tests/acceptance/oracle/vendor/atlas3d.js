@@ -3,7 +3,7 @@
 //         archify/modules/code-analysis/overlay/client/atlas3d.js (sha256 3abca42bde93e917c4751ad8d98418d52ad577b79ede0c353ac125855f44bc23)
 // Licence: MIT — Copyright (c) 2026 theshyfan; portions Copyright (c) 2026 tt-a1i (Archify),
 //          Copyright (c) 2025 Cocoon AI. Full notice in THIRD_PARTY_NOTICES.md.
-// Used only by tools/oracle to compute the reference structure and particles; never shipped.
+// Used only by tests/acceptance/oracle to compute the reference structure and particles; never shipped.
 // ---- vendored ----
 // Atlas 3D: the Atlas payload drawn as a particle tree (from experiments/atlas-3d).
 //

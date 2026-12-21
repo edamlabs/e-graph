@@ -27,7 +27,7 @@ The project is named `egraph`. Its crates are `kernel`, `cli`, `wasm`, `engine` 
 | `13-CONTENT.md` | The locator and the content door: how a node reaches the literal text it stands for, lazily. |
 | `14-DRIVERS.md` | The Cypher-family drivers: Neo4j, Memgraph, Ladybug; the mapping, native algorithms, dialect differences, the bench arm. |
 | `15-SPARQL.md` | The SPARQL driver: a graph as RDF in Oxigraph, QLever and Fuseki, BFS without algorithms, the bench arm, the ontology converter. |
-| `schemas/` | JSON Schema of the three contracts (version 0.1). |
+| `docs/schemas/` | JSON Schema of the three contracts (version 0.1). |
 | `tests/resources/contracts/` | A minimal, consistent example of each contract. |
 
 ## Scope of this specification

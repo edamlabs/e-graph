@@ -5,7 +5,7 @@
     clippy::panic,
     reason = "test helpers: a failed read, parse or projection is the test failing"
 )]
-//! the thread list, equal the oracle's output (`tools/oracle`) on every dataset. Committed projections stay fresh.
+//! the thread list, equal the oracle's output (`tests/acceptance/oracle`) on every dataset. Committed projections stay fresh.
 
 use std::fs;
 use std::path::PathBuf;

@@ -1,14 +1,14 @@
 # Contracts
 
-Three JSON documents join the pieces. Their schemas are in `schemas/` and there is a consistent example of each in `tests/resources/contracts/` (the same small case end to end).
+Three JSON documents join the pieces. Their schemas are in `docs/schemas/` and there is a consistent example of each in `tests/resources/contracts/` (the same small case end to end).
 
 | Document | Schema | Direction |
 | --- | --- | --- |
-| Graph | `schemas/graph.schema.json` | Core input |
-| View | `schemas/view.schema.json` | Core input |
-| Projection | `schemas/projection.schema.json` | Core output, renderer input |
-| Annotation | `schemas/annotation.schema.json` | One annotator's contribution, merged into a graph |
-| Relabel | `schemas/relabel.schema.json` | A map of old labels to new ones, applied to a graph |
+| Graph | `docs/schemas/graph.schema.json` | Core input |
+| View | `docs/schemas/view.schema.json` | Core input |
+| Projection | `docs/schemas/projection.schema.json` | Core output, renderer input |
+| Annotation | `docs/schemas/annotation.schema.json` | One annotator's contribution, merged into a graph |
+| Relabel | `docs/schemas/relabel.schema.json` | A map of old labels to new ones, applied to a graph |
 
 Each carries a `schema` field with name and version (`graph/0.1`, `view/0.1`, `projection/0.1`, `annotation/0.1`). An incompatible change bumps the number.
 
@@ -96,7 +96,7 @@ What one annotator, in or out of process, hands back; `egraph annotate` and `ker
 
 #### Relabel document (`relabel/0.1`)
 
-What a domain's parse is renamed by before any driver, the SDK export or the viewer reads it: `egraph relabel` and `kernel::relabel` apply it to a graph. Drivers never rename; the labels that land in a database are the ones decided here. Schema: `schemas/relabel.schema.json`.
+What a domain's parse is renamed by before any driver, the SDK export or the viewer reads it: `egraph relabel` and `kernel::relabel` apply it to a graph. Drivers never rename; the labels that land in a database are the ones decided here. Schema: `docs/schemas/relabel.schema.json`.
 
 ```json
 {

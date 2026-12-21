@@ -129,7 +129,7 @@ Each language keeps the gaps its adapter documents in its module comment. The ma
 
 One adapter file, one row in `LANGUAGES`, its dependency lines (the parser is banned outside `code` in
 `deny.toml`), its literals in `bank/<language>.rs`, its facts in `facts/<language>.rs` when the common ones do not suffice, its unit tests, one row in `tests/repos.rs` and one in
-`tests/integration/repos.json`. A language that needs more than that says why, in its commit.
+`tests/resources/repos.json`. A language that needs more than that says why, in its commit.
 
 ## Annotators
 
@@ -258,7 +258,7 @@ egraph jobs cancel <id> --dir D
 egraph annotate --graph out/graph.json --doc result.json --out annotated.json
 ```
 
-Acceptance (`make acceptance`, `tests/integration/annotators.spec.mjs`, `crates/domains/code/tests/annotators.rs`): on
+Acceptance (`make acceptance`, `tests/acceptance/annotators.spec.mjs`, `crates/domains/code/tests/annotators.rs`): on
 gin, scanned with the probes, every byte outside the annotations equals the plain scan; two runs, one thread against
 sixteen, and a shuffled `annotators.toml` give the same bytes; the crash and the hang probes are records and no process
 outlives the scan; a job answers at once, ends `done`, merges, and a cancelled sleeping one leaves nothing alive; the
@@ -296,8 +296,8 @@ batch finish under 300 ms.
 | Regression | `make repos` | Archify rerun at its pin, our scan beside it: parity and the tenfold time bar. |
 | Integration | `make integration` | Scan, project and draw each repository marked `engine` in the viewer, and project its graph in the wasm core. |
 
-Checkouts live in `tests/resources/repos/` (git-ignored), pinned by commit in `tests/integration/repos.json` and
-downloaded by `tools/repos/fetch.mjs`, their one owner.
+Checkouts live in `tests/resources/repos/` (git-ignored), pinned by commit in `tests/resources/repos.json` and
+downloaded by `tests/resources/fetch.mjs`, their one owner.
 
 ### Rules
 

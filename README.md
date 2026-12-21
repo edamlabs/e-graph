@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/e-graph.svg" alt="e-graph" height="110" />
+  <img src="docs/assets/e-graph.svg" alt="e-graph" height="110" />
 </p>
 
 **Graph algorithms on any domain, drawn as a 3D particle tree.** A domain engine in Rust reads sources into a graph, a
@@ -42,14 +42,14 @@ egraph scan <repo> --out out/ --annotators annotators.toml   # plug annotators i
 | `crates/cli` | `egraph scan`, `egraph project`, `egraph validate`, `egraph annotate`, `egraph relabel`, `egraph jobs` |
 | `crates/wasm` | the core in WebAssembly, for the renderer's fold and unfold |
 | `renderer/` | `@edamlabs/egraph-renderer` |
-| `schemas/` | JSON Schema of the three contracts |
-| `tools/` | Archify's code as the parity oracle, its data converter, the repository registry |
+| `tests/` | `resources/` fixtures, converter and repository registry; `acceptance/` Playwright cases and Archify's code as the parity oracle; `integration/` the driver servers; `bench/` the Python harness |
+| `docs/schemas/` | JSON Schema of the three contracts |
 | `docs/spec/` | The specification; `10-ENGINE.md` for the engine |
 
 ```sh
 make install      # toolchain, cargo-deny, npm packages, git hooks
 make check        # lint · test · deny · law — what CI runs
-make fetch        # download the pinned repositories of tests/integration/repos.json
+make fetch        # download the pinned repositories of tests/resources/repos.json
 make parity       # each language adapter against its repository and Archify's graph of it
 make integration  # scan, project and draw real repositories in the viewer (Playwright)
 ```

@@ -12,7 +12,7 @@ import { measure, open, state } from './support.mjs';
 const HOME = fileURLToPath(new URL('../../', import.meta.url));
 const CLI = join(HOME, 'target/release/egraph');
 const OUT = 'renderer/demo/data/engine';
-const SCANNED = JSON.parse(readFileSync(new URL('./repos.json', import.meta.url), 'utf8')).repos.filter((r) => r.engine);
+const SCANNED = JSON.parse(readFileSync(new URL('../resources/repos.json', import.meta.url), 'utf8')).repos.filter((r) => r.engine);
 const FIRST_DRAW = { direction: 'upper', threshold: 3000 };
 
 const egraph = (...args) => {

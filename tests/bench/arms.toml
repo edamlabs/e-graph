@@ -6,16 +6,16 @@
 command = ["target/release/egraph", "bench-arm", "--dataset", "{dataset}", "--algorithm", "{algorithm}", "--out", "{out}", "--threads", "{threads}"]
 
 [arm.rustworkx]
-command = ["tools/bench/.venv/bin/python", "-m", "ebench.inproc", "--engine", "rustworkx", "--dataset", "{dataset}", "--algorithm", "{algorithm}", "--out", "{out}", "--threads", "{threads}"]
-env = { PYTHONPATH = "tools/bench/src" }
+command = ["tests/bench/.venv/bin/python", "-m", "ebench.inproc", "--engine", "rustworkx", "--dataset", "{dataset}", "--algorithm", "{algorithm}", "--out", "{out}", "--threads", "{threads}"]
+env = { PYTHONPATH = "tests/bench/src" }
 
 [arm.networkx]
-command = ["tools/bench/.venv/bin/python", "-m", "ebench.inproc", "--engine", "networkx", "--dataset", "{dataset}", "--algorithm", "{algorithm}", "--out", "{out}", "--threads", "{threads}"]
-env = { PYTHONPATH = "tools/bench/src" }
+command = ["tests/bench/.venv/bin/python", "-m", "ebench.inproc", "--engine", "networkx", "--dataset", "{dataset}", "--algorithm", "{algorithm}", "--out", "{out}", "--threads", "{threads}"]
+env = { PYTHONPATH = "tests/bench/src" }
 
 [arm.graspologic]
-command = ["tools/bench/.venv/bin/python", "-m", "ebench.inproc", "--engine", "graspologic", "--dataset", "{dataset}", "--algorithm", "{algorithm}", "--out", "{out}", "--threads", "{threads}"]
-env = { PYTHONPATH = "tools/bench/src" }
+command = ["tests/bench/.venv/bin/python", "-m", "ebench.inproc", "--engine", "graspologic", "--dataset", "{dataset}", "--algorithm", "{algorithm}", "--out", "{out}", "--threads", "{threads}"]
+env = { PYTHONPATH = "tests/bench/src" }
 
 [arm.neo4j]
 command = ["target/release/cypher-arm", "--engine", "neo4j", "--dataset", "{dataset}", "--algorithm", "{algorithm}", "--out", "{out}", "--threads", "{threads}"]

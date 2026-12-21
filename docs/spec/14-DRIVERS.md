@@ -33,7 +33,7 @@ their `Cargo.toml` and their own `CHANGELOG.md` (the repo-root changelog is the 
 
 `port` has no engine: its `compat.toml` holds only its version, `release_tag` and the contract.
 `cargo test -p cypher --test compat` (no Docker) holds the manifest equal to the code: the image and server prefix
-to the bank (`bank::server`), the client versions to `Cargo.lock`, the images to `tools/drivers/up.sh`, the contract to
+to the bank (`bank::server`), the client versions to `Cargo.lock`, the images to `tests/integration/drivers/up.sh`, the contract to
 `graph::SCHEMA`, and each `tested` engine to a test named `<engine>_...`. Moving an engine means editing the bank, the
 manifest, the changelog and the driver version together; the gate refuses a partial move.
 

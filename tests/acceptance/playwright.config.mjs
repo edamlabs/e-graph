@@ -10,7 +10,7 @@ export default defineConfig({
   workers: 2,
   timeout: 60_000,
   expect: { timeout: 15_000 },
-  reporter: [['list'], ['../../tools/acceptance/reporter.mjs']],
+  reporter: [['list'], ['./support/reporter.mjs']],
   use: {
     baseURL: `http://127.0.0.1:${PORT}`,
     viewport: { width: 1400, height: 850 },
@@ -24,7 +24,7 @@ export default defineConfig({
     { name: 'performance', testMatch: 'performance.spec.mjs', dependencies: ['cases'], fullyParallel: false },
   ],
   webServer: {
-    command: `npx vite --port ${PORT} --strictPort --bypass-lock`,
+    command: `npx vite -c renderer/vite.config.mjs --port ${PORT} --strictPort --bypass-lock`,
     cwd: '../..',
     url: `http://127.0.0.1:${PORT}/renderer/demo/index.html`,
     reuseExistingServer: !process.env.CI,

@@ -5,7 +5,7 @@ import Ajv2020 from 'ajv/dist/2020.js';
 import { expect, test } from 'vitest';
 import { VIEW, generate } from '../synth.mjs';
 
-const SCHEMAS = fileURLToPath(new URL('../../../schemas/', import.meta.url));
+const SCHEMAS = fileURLToPath(new URL('../../../../docs/schemas/', import.meta.url));
 const ajv = new Ajv2020({ allErrors: true, strict: false });
 const schema = (name) => ajv.compile(JSON.parse(readFileSync(join(SCHEMAS, `${name}.schema.json`), 'utf8')));
 const VALIDATE = Object.freeze({ graph: schema('graph'), view: schema('view') });

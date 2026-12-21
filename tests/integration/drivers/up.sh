@@ -3,7 +3,7 @@
 # Each container's id is kept in target/drivers/<name>.id and `down.sh` kills by that id, never by name pattern.
 set -euo pipefail
 
-root="$(cd "$(dirname "$0")/../.." && pwd)"
+root="$(cd "$(dirname "$0")/../../.." && pwd)"
 state="$root/target/drivers"
 plugins="$state/plugins"
 mkdir -p "$plugins"

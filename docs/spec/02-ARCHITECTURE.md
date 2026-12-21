@@ -97,26 +97,28 @@ egraph/
       i18n/                  interface string dictionaries
     demo/                    demo page that loads a projection
     tests/                   renderer tests (vitest)
-  schemas/                   JSON Schema of the three contracts
   tests/
     resources/
       contracts/             minimal example of each contract
       archify/<dataset>/     Archify sample data converted to graph.json
       repos/                 pinned checkouts of the registry repositories (git-ignored; make fetch)
-    integration/             Playwright cases; repos.json, the registry of real repositories
-  tools/
-    oracle/                  Archify's original computation, for comparison
-    convert/
-      archify.mjs            converter from Archify data to graph.json
-    synth/                   generator of large synthetic graphs
-    acceptance/              indicators, bars and the Playwright reporter
-    repos/                   the registry's checkouts (fetch.mjs), regression and parity against Archify
+      repos.json             the registry of real repositories
+      fetch.mjs              the registry's checkouts, their one owner
+      convert/               archify.mjs: converter from Archify data to graph.json
+      synth/                 generator of large synthetic graphs
+    acceptance/              Playwright cases
+      support/               indicators, bars and the Playwright reporter
+      oracle/                Archify's original computation, for comparison
+      repos/                 regression, parity and the Archify rules against the registry's checkouts
+    integration/
+      drivers/               up.sh and down.sh: the Cypher servers as containers
+    bench/                   the Python bench harness (ebench)
   docs/
     spec/                    this specification
+    schemas/                 JSON Schema of the three contracts
+    assets/                  the e-graph wordmark
     decisions.md             decision record, one dated entry each
-    archify-reference.md     the pinned Archify commit
-  assets/                    the e-graph wordmark
   THIRD_PARTY_NOTICES.md
 ```
 
-The converters in `tools/` are test utilities. They contain domain knowledge and therefore live outside `crates/` and `renderer/`. Where an engine exists, they stay only as the reference it is measured against.
+The converters in `tests/resources/` are test utilities. They contain domain knowledge and therefore live outside `crates/` and `renderer/`. Where an engine exists, they stay only as the reference it is measured against.

@@ -1,5 +1,5 @@
 //! `egraph bench-arm`: the core's own algorithms as an arm of the benchmark harness (contract `bench/1`, see
-//! `tools/bench`). It reads a Graphalytics dataset, runs one algorithm and writes `result.json` and `output.tsv`.
+//! `tests/bench`). It reads a Graphalytics dataset, runs one algorithm and writes `result.json` and `output.tsv`.
 //! A subcommand rather than a second binary: one release build serves every other `make` target, and the arm reads
 //! the same crates the product runs.
 

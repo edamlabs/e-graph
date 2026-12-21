@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DATASETS, ROOT } from '../../tools/oracle/all.mjs';
-import { load } from '../../tools/oracle/oracle.mjs';
+import { DATASETS, ROOT } from '../../tests/acceptance/oracle/all.mjs';
+import { load } from '../../tests/acceptance/oracle/oracle.mjs';
 import { short } from '../src/interaction/short.js';
 
 describe('short', () => {

@@ -20,7 +20,7 @@ use engine::Source;
 use kernel::hash::sha256;
 use kernel::model::graph::{Graph, Node};
 
-/// Lowest agreement (Jaccard) each set may show: the bars of `tools/repos/parity.mjs`.
+/// Lowest agreement (Jaccard) each set may show: the bars of `tests/acceptance/repos/parity.mjs`.
 const BARS: [(&str, f64); 4] = [("modules", 1.0), ("files", 1.0), ("functions", 0.99), ("imports", 0.98)];
 
 fn home() -> PathBuf {

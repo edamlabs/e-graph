@@ -1,4 +1,4 @@
-// The duplicate-block rule against Archify's: each tools/repos/duplicates/<repo>.json run through both with the same
+// The duplicate-block rule against Archify's: each tests/acceptance/repos/duplicates/<repo>.json run through both with the same
 // config, the redundancy/duplicate-block findings compared by id, occurrences (file and line range) and measures.
 // Archify runs jscpd 5.4.3 beside it: JSCPD names that executable (default: `jscpd` on the PATH).
 // Usage: duplicates.mjs [repo …]
@@ -7,10 +7,10 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { HOME, REGISTRY, checkout, git } from './fetch.mjs';
+import { HOME, REGISTRY, checkout, git } from '../../resources/fetch.mjs';
 
 const RULE = 'redundancy/duplicate-block';
-const CONFIGS = join(HOME, 'tools/repos/duplicates');
+const CONFIGS = join(HOME, 'tests/acceptance/repos/duplicates');
 const CLI = join(HOME, 'target/release/egraph');
 
 const place = ({ file, line, endLine }) => `${file}:${line}-${endLine}`;

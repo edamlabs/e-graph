@@ -6,7 +6,7 @@ Source: <https://github.com/tt-a1i/archify> at commit `694919b8b402137380e97b4f6
 module `archify/modules/code-analysis/` (its own `LICENSE`, MIT).
 
 Used by:
-- `tools/oracle/vendor/atlas3d.js` — `overlay/client/atlas3d.js`, vendored verbatim, never shipped; it runs the oracle.
+- `tests/acceptance/oracle/vendor/atlas3d.js` — `overlay/client/atlas3d.js`, vendored verbatim, never shipped; it runs the oracle.
 - Every renderer file that derives from `atlas3d.js` or `atlas3d.css` carries a header saying so.
 - `crates/kernel` reimplements the `dependency-layers` method from its description; no code is translated.
 
@@ -93,7 +93,7 @@ ownership of a user's authored content, business data, or source repository.
 
 ## three.js (MIT)
 
-`tools/oracle/three.mjs` reproduces the r128 formulas of `Vector3`, `Color` and `CubicBezierCurve3`.
+`tests/acceptance/oracle/three.mjs` reproduces the r128 formulas of `Vector3`, `Color` and `CubicBezierCurve3`.
 Copyright © 2010-2026 three.js authors, <https://github.com/mrdoob/three.js>, MIT.
 
 ## jscpd — copy/paste detection (MIT)

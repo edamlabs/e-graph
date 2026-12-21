@@ -75,7 +75,7 @@ take (panel, filter). A failure is said in the door's own words. `data-egraph-jo
 `failed` or `cancelled`.
 
 Gate: `renderer/tests/lazy.test.js`, `renderer/tests/content.test.js`, `renderer/tests/work.test.js`,
-`tests/integration/lazy.spec.mjs`, `tests/integration/work.spec.mjs`.
+`tests/acceptance/lazy.spec.mjs`, `tests/acceptance/work.spec.mjs`.
 
 ## Annotators
 

@@ -85,7 +85,7 @@ Gate: e-law `natures.crate-imports`.
 
 `crates/domains/<name>/tests/`: one file per entity kind (its parser on fixtures), `engine.rs` (the model and the
 emitted documents), `repos.rs` (`#[ignore]`d rows against the downloaded repositories, run by `make parity`). The
-registry of repositories is `tests/integration/repos.json`; checkouts live under `tests/resources/repos/`
+registry of repositories is `tests/resources/repos.json`; checkouts live under `tests/resources/repos/`
 (git-ignored, `make fetch`).
 
 ## Adding a domain

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { bytes, digest, load, particles, run, structure } from './oracle.mjs';
 
-export const ROOT = fileURLToPath(new URL('../../tests/resources/archify/', import.meta.url));
+export const ROOT = fileURLToPath(new URL('../../resources/archify/', import.meta.url));
 export const DATASETS = readdirSync(ROOT, { withFileTypes: true })
   .filter((d) => d.isDirectory())
   .map((d) => d.name)
