@@ -25,7 +25,7 @@ The project is named `egraph`. Its crates are `kernel`, `cli`, `wasm`, `engine` 
 | `11-DOMAINS.md` | The shape every domain crate takes: required modules, splitting, gates. |
 | `12-INTRINSICS.md` | Intrinsic traits against extrinsic annotations: the contract, the code catalogue, the lazy door. |
 | `13-CONTENT.md` | The locator and the content door: how a node reaches the literal text it stands for, lazily. |
-| `14-DRIVERS.md` | The Cypher-family drivers: Neo4j, Memgraph, Ladybug; the mapping, native algorithms, dialect differences, the bench arm. |
+| `14-DRIVERS.md` | The Cypher-family drivers: Neo4j, Memgraph, Ladybug; the mapping, ingest, retrieval, dialect differences; the native algorithms and the bench arm live in `tests/bench/arms`. |
 | `15-SPARQL.md` | The SPARQL driver: a graph as RDF in Oxigraph, QLever and Fuseki, BFS without algorithms, the bench arm, the ontology converter. |
 | `docs/schemas/` | JSON Schema of the three contracts (version 0.1). |
 | `tests/resources/contracts/` | A minimal, consistent example of each contract. |

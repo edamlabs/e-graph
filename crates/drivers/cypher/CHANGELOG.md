@@ -8,11 +8,11 @@ Tags: `cypher-vX.Y.Z`.
 - A `graph/0.1` document loaded into Neo4j Community (GDS 2026.11.0, `neo4j:2026.11.0-community`), Memgraph + MAGE
   (`3.15.0`) and Ladybug (`lbug` 0.23.1, embedded), read back unchanged, flat (the bench's form) or typed (real labels
   and relationship types through `port`, scoped per ingest).
-- Native algorithms returning `vertex -> value`: bfs, sssp, wcc, scc, pagerank, cdlp, louvain, layers, lcc, per engine
-  (see `compat.toml`); an absent one is `unsupported`, never emulated.
+- No algorithm: the drivers ingest and retrieve; each engine's native algorithms (bfs, sssp, wcc, scc, pagerank, cdlp,
+  louvain, layers, lcc) are statements of `tests/bench/arms`, which reads them through the `raw` door (`Provider::rows`).
 - Dialects: openCypher 9 and Neo4j Cypher 5 by default; GQL (ISO/IEC 39075:2024 subset: `FOR`, `INSERT`) on Neo4j
   through `CYPHER 25`.
-- `cypher-arm`, the `bench/1` arm; the server version probe refuses an unpinned prefix.
+- The server version probe refuses an unpinned prefix. `cypher-arm`, the `bench/1` arm, is `tests/bench/arms`'.
 - `compat.toml` and its gate (`tests/compat.rs`): pins, client versions, images and live tests held equal to the code.
 - Own version, apart from the core's.
 - The engine's own bulk path beside the load (`cypher-import`): Neo4j `neo4j-admin database import full` (offline,

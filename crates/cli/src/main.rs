@@ -1,6 +1,5 @@
 //! `egraph` binary: the only place that reads and writes files around the core.
 
-mod bench;
 mod jobs;
 mod serve;
 
@@ -131,8 +130,6 @@ enum Command {
     /// Submit, poll, fetch and cancel annotator jobs.
     #[command(subcommand)]
     Jobs(jobs::Jobs),
-    /// One arm of the benchmark harness (`bench/1`): a core algorithm over a Graphalytics dataset.
-    BenchArm(bench::Arm),
 }
 
 /// Where `egraph serve` listens unless told otherwise: the 45xxx family, beside the viewer's 45175.
@@ -356,7 +353,6 @@ fn run(command: Command) -> Result<(), Failure> {
             config: config.as_deref(),
         }),
         Command::Jobs(command) => command.run(),
-        Command::BenchArm(arm) => arm.run(),
         Command::Serve {
             graph,
             view,

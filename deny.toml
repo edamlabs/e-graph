@@ -40,7 +40,7 @@ deny = [
     { crate = "neo4rs", wrappers = ["cypher"] },
     { crate = "lbug", wrappers = ["cypher"] },
     # The naming rule belongs to the drivers: nothing else may link it, the core never knows a database identifier.
-    { crate = "port", wrappers = ["cypher", "sparql"] },
+    { crate = "port", wrappers = ["arms", "cypher", "sparql"] },
 ]
 
 ##### SOURCES #####

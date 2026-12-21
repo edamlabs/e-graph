@@ -12,8 +12,8 @@ use port::Scope;
 use port::retrieve::{Reference, Shape};
 use serde::Serialize;
 
-use cypher::error::Result;
-use cypher::graphalytics::Dataset;
+use arms::error::Result;
+use arms::graphalytics::Dataset;
 use cypher::mapping::Mapping;
 use cypher::model::{Dialect, Engine};
 use cypher::provider::Provider;

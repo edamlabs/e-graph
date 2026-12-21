@@ -1,8 +1,7 @@
-//! Memgraph with MAGE: Bolt for the data, query modules for the algorithms, run on the store itself.
+//! Memgraph: Bolt for the data.
 
 use std::collections::BTreeSet;
 use std::path::Path;
-use std::time::{Duration, Instant};
 
 use kernel::model::graph::Graph;
 use neo4rs::BoltType;
@@ -14,11 +13,13 @@ use crate::bank::server::{self, BATCH};
 use crate::bank::typed::{Slot, TypedStatement};
 use crate::bolt::{self, Bolt, Endpoint};
 use crate::counts::Counts;
-use crate::error::{Error, Result};
+use crate::error::Result;
 use crate::flat;
 use crate::mapping::Mapping;
-use crate::model::{Algorithm, Engine, Output, Params, Run, Value};
+use crate::model::Engine;
 use crate::native;
+#[cfg(feature = "raw")]
+use crate::raw::{Cell, Row};
 use port::Scope;
 
 const fn endpoint(uri: &str) -> Endpoint<'_> {
@@ -85,14 +86,17 @@ impl MemgraphDriver {
         bolt::values(&self.bolt.rows(text, Vec::new()).await?)
     }
 
-    fn scope_param(&self) -> Result<Vec<(&'static str, BoltType)>> {
-        Ok(vec![(param::SCOPE, BoltType::from(self.mapping.scope()?.as_str()))])
+    /// A statement of the user's own after the ones it needs first, its rows typed by column name.
+    ///
+    /// # Errors
+    /// The server refuses a statement, or a cell is not null, an integer, a float or text.
+    #[cfg(feature = "raw")]
+    pub async fn raw(&self, before: &[&str], text: &str, params: &[(&str, Cell)]) -> Result<Vec<Row>> {
+        self.bolt.raw(before, text, params).await
     }
 
-    /// Whether MAGE has the algorithm.
-    #[must_use]
-    pub const fn supports(algorithm: Algorithm) -> bool {
-        !matches!(algorithm, Algorithm::Cdlp | Algorithm::Layers)
+    fn scope_param(&self) -> Result<Vec<(&'static str, BoltType)>> {
+        Ok(vec![(param::SCOPE, BoltType::from(self.mapping.scope()?.as_str()))])
     }
 
     /// Replaces what the server holds with the graph: nodes, an index on their id, then edges, in batches.
@@ -267,78 +271,5 @@ impl MemgraphDriver {
     pub async fn linked(&self, from: &str, kind: &str, to: &str) -> Result<BTreeSet<(String, String)>> {
         let text = self.mapping.linked(TypedStatement::Linked.text(), from, kind, to)?;
         bolt::pairs(&self.bolt.rows(&text, self.scope_param()?).await?)
-    }
-
-    fn statement(algorithm: Algorithm, mode: Mode) -> Option<MemgraphStatement> {
-        match (algorithm, mode) {
-            (Algorithm::Bfs, Mode::Typed) => Some(MemgraphStatement::BfsTyped),
-            (Algorithm::Sssp, Mode::Typed) => Some(MemgraphStatement::SsspTyped),
-            _ => Self::flat_statement(algorithm),
-        }
-    }
-
-    fn flat_statement(algorithm: Algorithm) -> Option<MemgraphStatement> {
-        match algorithm {
-            Algorithm::Bfs => Some(MemgraphStatement::Bfs),
-            Algorithm::Scc => Some(MemgraphStatement::Scc),
-            Algorithm::Wcc => Some(MemgraphStatement::Wcc),
-            Algorithm::Pagerank => Some(MemgraphStatement::Pagerank),
-            Algorithm::Louvain => Some(MemgraphStatement::Louvain),
-            Algorithm::Sssp => Some(MemgraphStatement::Sssp),
-            Algorithm::Lcc => Some(MemgraphStatement::Lcc),
-            Algorithm::Cdlp | Algorithm::Layers => None,
-        }
-    }
-
-    /// Runs the algorithm on the store.
-    ///
-    /// # Errors
-    /// The engine has no such algorithm, the server refuses the statement, or a source is missing.
-    pub async fn run(&self, algorithm: Algorithm, params: &Params) -> Result<Run> {
-        let statement = Self::statement(algorithm, self.mapping.mode).ok_or(Error::Unsupported {
-            engine: Engine::Memgraph,
-            algorithm,
-            reason: "MAGE ships no such module",
-        })?;
-        let source = match (&params.source, algorithm.rooted()) {
-            (Some(id), true) => vec![(param::SOURCE, BoltType::from(id.as_str()))],
-            (None, true) => return Err(Error::Source { algorithm }),
-            (_, false) => Vec::new(),
-        };
-        let threads = i64::try_from(params.threads.max(1)).unwrap_or(1);
-        let scope = match self.mapping.mode {
-            Mode::Flat => Vec::new(),
-            Mode::Typed => self.scope_param()?,
-        };
-        let arguments = [
-            scope,
-            vec![
-                (param::DAMPING, BoltType::from(params.damping)),
-                (param::ITERATIONS, BoltType::from(i64::from(params.iterations))),
-                (param::THREADS, BoltType::from(threads)),
-            ],
-            source,
-        ]
-        .concat();
-        let started = Instant::now();
-        let rows = self.bolt.rows(statement.text(), arguments).await?;
-        let elapsed = started.elapsed();
-        let mut output: Output = bolt::output(&rows, algorithm.real())?;
-        // ### The traversals leave their source out; it is at distance zero.
-        if let (true, Some(id)) = (algorithm.rooted(), &params.source) {
-            output.insert(
-                id.clone(),
-                if algorithm.real() {
-                    Value::Real(0.0)
-                } else {
-                    Value::Int(0)
-                },
-            );
-        }
-        Ok(Run {
-            output,
-            project: Duration::ZERO,
-            algorithm: elapsed,
-        })
     }
 }

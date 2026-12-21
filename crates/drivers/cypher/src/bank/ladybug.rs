@@ -1,4 +1,4 @@
-//! Ladybug statements: schema-first DDL, bulk `COPY`, read back and the recursive-relationship traversals.
+//! Ladybug statements: schema-first DDL, bulk `COPY`, read back and retrieval.
 
 use port::{Ident, Scope};
 
@@ -8,7 +8,6 @@ use crate::bank::typed::{Slot, bind};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LadybugStatement {
     Version,
-    Count,
     MaxDepth,
     NodeTable,
     EdgeTable,
@@ -30,8 +29,6 @@ pub enum LadybugStatement {
     CountType,
     CopyNodesTyped,
     CopyEdgesTyped,
-    BfsTyped,
-    SsspTyped,
     Tables,
     NodesOfScoped,
     EdgesAmongScoped,
@@ -42,8 +39,6 @@ pub enum LadybugStatement {
     PathTyped,
     ReadNodes,
     ReadEdges,
-    Bfs,
-    Sssp,
 }
 
 /// The `COPY` options: no header, a doubled quote escapes a quote.
@@ -56,7 +51,6 @@ impl LadybugStatement {
         match self {
             Self::Version => "CALL db_version() RETURN *",
             Self::MaxDepth => "CALL var_length_extend_max_depth = {depth}",
-            Self::Count => "MATCH (n:Node) RETURN count(n)",
             Self::NodeTable => {
                 "CREATE NODE TABLE Node(id STRING, label STRING, name STRING, parent STRING, metrics STRING, \
                  props STRING, source STRING, traits STRING, PRIMARY KEY (id))"
@@ -99,12 +93,6 @@ impl LadybugStatement {
             }
             Self::CopyNodesTyped => "COPY {label} FROM '{path}'",
             Self::CopyEdgesTyped => "COPY {type} FROM '{path}'",
-            Self::BfsTyped => {
-                "MATCH (s {scope: $scope, id: $source})-[e* SHORTEST 1..{depth}]->(t) RETURN t.id AS id, length(e) AS value"
-            }
-            Self::SsspTyped => {
-                "MATCH (s {scope: $scope, id: $source})-[e* WSHORTEST(weight) 1..{depth}]->(t) RETURN t.id AS id, cost(e) AS value"
-            }
             Self::Tables => "CALL show_tables() RETURN name",
             // ### The key is `scope:id`, the primary key: a lookup by key, never a scan for the id.
             Self::NodesOfScoped => {
@@ -140,14 +128,6 @@ impl LadybugStatement {
             Self::ReadEdges => {
                 "MATCH (a:Node)-[e:EDGE]->(b:Node) \
                  RETURN a.id AS from, b.id AS to, e.label AS label, e.weight AS weight, e.props AS props"
-            }
-            Self::Bfs => {
-                "MATCH (s:Node {id: $source})-[e:EDGE* SHORTEST 1..{depth}]->(t:Node) \
-                 RETURN t.id AS id, length(e) AS value"
-            }
-            Self::Sssp => {
-                "MATCH (s:Node {id: $source})-[e:EDGE* WSHORTEST(weight) 1..{depth}]->(t:Node) \
-                 RETURN t.id AS id, cost(e) AS value"
             }
         }
     }

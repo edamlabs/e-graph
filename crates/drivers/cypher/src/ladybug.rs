@@ -1,4 +1,4 @@
-//! Ladybug, embedded: schema first, bulk `COPY` from CSV, the recursive-relationship traversals.
+//! Ladybug, embedded: schema first, bulk `COPY` from CSV.
 //!
 //! The calls block the thread they run on: the engine lives in the process.
 
@@ -8,7 +8,6 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::{Duration, Instant};
 
 use kernel::model::graph::Graph;
 use lbug::{Connection, Database, SystemConfig, Value as Cell};
@@ -23,7 +22,9 @@ use crate::counts::Counts;
 use crate::error::{Error, Result};
 use crate::flat::{self, EdgeRow, NodeRow};
 use crate::mapping::Mapping;
-use crate::model::{Algorithm, Engine, Output, Params, Run, Value};
+use crate::model::Engine;
+#[cfg(feature = "raw")]
+use crate::raw::{self, Cell as Raw, Row as RawRow};
 
 /// The Ladybug provider.
 #[derive(Clone)]
@@ -55,16 +56,6 @@ fn cell_real(cell: &Cell) -> Result<f64> {
     match cell {
         Cell::Double(value) => Ok(*value),
         other => Err(Error::Shape(format!("expected a double, got {other:?}"))),
-    }
-}
-
-#[allow(clippy::cast_precision_loss, reason = "a distance is far under 2^53")]
-fn cell_value(cell: &Cell, real: bool) -> Result<Value> {
-    match (cell, real) {
-        (Cell::Int64(value), false) => Ok(Value::Int(*value)),
-        (Cell::Int64(value), true) => Ok(Value::Real(*value as f64)),
-        (Cell::Double(value), true) => Ok(Value::Real(*value)),
-        (other, _) => Err(Error::Shape(format!("expected a number, got {other:?}"))),
     }
 }
 
@@ -174,12 +165,6 @@ impl LadybugDriver {
     #[must_use]
     pub fn version(&self) -> &str {
         &self.version
-    }
-
-    /// Whether the engine runs the algorithm without its `algo` extension, which this build cannot load.
-    #[must_use]
-    pub const fn supports(algorithm: Algorithm) -> bool {
-        matches!(algorithm, Algorithm::Bfs | Algorithm::Sssp)
     }
 
     fn first_text(conn: &Connection<'_>, text: &str) -> Result<String> {
@@ -326,6 +311,24 @@ impl LadybugDriver {
             .collect()
     }
 
+    /// A statement of the user's own after the ones it needs first, on one connection, its rows typed by column name:
+    /// a setting such as the depth of a traversal belongs to the connection that asks for it.
+    ///
+    /// # Errors
+    /// The engine refuses a statement, or a cell is not null, an integer, a double or text.
+    #[cfg(feature = "raw")]
+    pub fn raw(&self, before: &[&str], text: &str, params: &[(&str, Raw)]) -> Result<Vec<RawRow>> {
+        let conn = Connection::new(&self.db)?;
+        for statement in before {
+            conn.query(statement)?;
+        }
+        let mut prepared = conn.prepare(text)?;
+        raw::lbug_rows(conn.execute(
+            &mut prepared,
+            params.iter().map(|(key, cell)| (*key, raw::lbug_param(cell))).collect(),
+        )?)
+    }
+
     /// The graph the database holds.
     ///
     /// # Errors
@@ -402,79 +405,5 @@ impl LadybugDriver {
             .iter()
             .map(|row| Ok((cell_text(&row[0])?, cell_text(&row[1])?)))
             .collect()
-    }
-
-    /// Runs a traversal from the source on the store itself.
-    ///
-    /// # Errors
-    /// The algorithm is one only the `algo` extension has, the source is missing, or the engine refuses the statement.
-    pub fn run(&self, algorithm: Algorithm, params: &Params) -> Result<Run> {
-        let typed = self.mapping.mode == Mode::Typed;
-        let statement = match (algorithm, typed) {
-            (Algorithm::Bfs, false) => LadybugStatement::Bfs,
-            (Algorithm::Bfs, true) => LadybugStatement::BfsTyped,
-            (Algorithm::Sssp, false) => LadybugStatement::Sssp,
-            (Algorithm::Sssp, true) => LadybugStatement::SsspTyped,
-            _ => {
-                return Err(Error::Unsupported {
-                    engine: Engine::Ladybug,
-                    algorithm,
-                    reason: "its `algo` extension needs libnetworkit and libarrow beside it and does not load into the embedded crate",
-                });
-            }
-        };
-        let source = params.source.clone().ok_or(Error::Source { algorithm })?;
-        let conn = Connection::new(&self.db)?;
-        let counted = if typed {
-            Self::scoped_rows(
-                &conn,
-                &LadybugStatement::CountScoped.text("", 0, false),
-                self.mapping.scope()?,
-            )?
-        } else {
-            collect(conn.query(&LadybugStatement::Count.text("", 0, false))?)?
-        };
-        let nodes = match counted.first().map(Vec::as_slice) {
-            Some([Cell::Int64(count)]) => usize::try_from(*count).unwrap_or(1),
-            other => return Err(Error::Shape(format!("node count: {other:?}"))),
-        };
-        let depth = nodes.max(1);
-        conn.query(&LadybugStatement::MaxDepth.text("", depth, false))?;
-        let mut prepared = conn.prepare(&statement.text("", depth, false))?;
-        let started = Instant::now();
-        let scope = typed
-            .then(|| {
-                self.mapping
-                    .scope()
-                    .map(|scope| (param::SCOPE, Cell::String(scope.to_string())))
-            })
-            .transpose()?;
-        let rows = collect(
-            conn.execute(
-                &mut prepared,
-                [Some((param::SOURCE, Cell::String(source.clone()))), scope]
-                    .into_iter()
-                    .flatten()
-                    .collect(),
-            )?,
-        )?;
-        let mut output: Output = rows
-            .iter()
-            .map(|row| Ok((cell_text(&row[0])?, cell_value(&row[1], algorithm.real())?)))
-            .collect::<Result<_>>()?;
-        let elapsed = started.elapsed();
-        output.insert(
-            source,
-            if algorithm.real() {
-                Value::Real(0.0)
-            } else {
-                Value::Int(0)
-            },
-        );
-        Ok(Run {
-            output,
-            project: Duration::ZERO,
-            algorithm: elapsed,
-        })
     }
 }

@@ -1,4 +1,4 @@
-//! The three engines behind one door: open one, load a graph, read it back, run an algorithm.
+//! The three engines behind one door: open one, load a graph, read it back, retrieve from it.
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -12,8 +12,10 @@ use crate::error::{Error, Result};
 use crate::ladybug::LadybugDriver;
 use crate::mapping::Mapping;
 use crate::memgraph::MemgraphDriver;
-use crate::model::{Algorithm, Dialect, Engine, Params, Run};
+use crate::model::{Dialect, Engine};
 use crate::neo4j::Neo4jDriver;
+#[cfg(feature = "raw")]
+use crate::raw::{Cell, Row};
 
 /// An open engine.
 pub enum Provider {
@@ -96,13 +98,17 @@ impl Provider {
         }
     }
 
-    /// Whether the engine runs the algorithm natively.
-    #[must_use]
-    pub const fn supports(engine: Engine, algorithm: Algorithm) -> bool {
-        match engine {
-            Engine::Neo4j => true,
-            Engine::Memgraph => MemgraphDriver::supports(algorithm),
-            Engine::Ladybug => LadybugDriver::supports(algorithm),
+    /// A statement of the user's own after the ones it needs first, its rows typed by column name: how the bench
+    /// runs on a store what no driver does.
+    ///
+    /// # Errors
+    /// The engine refuses a statement, or a cell is not null, an integer, a float or text.
+    #[cfg(feature = "raw")]
+    pub async fn rows(&self, before: &[&str], text: &str, params: &[(&str, Cell)]) -> Result<Vec<Row>> {
+        match self {
+            Self::Neo4j(driver) => driver.raw(before, text, params).await,
+            Self::Memgraph(driver) => driver.raw(before, text, params).await,
+            Self::Ladybug(driver) => driver.raw(before, text, params),
         }
     }
 
@@ -183,18 +189,6 @@ impl Provider {
             Self::Neo4j(driver) => driver.retrieve(request).await,
             Self::Memgraph(driver) => driver.retrieve(request).await,
             Self::Ladybug(driver) => driver.retrieve(request).await,
-        }
-    }
-
-    /// Runs the algorithm, returning vertex to value.
-    ///
-    /// # Errors
-    /// The engine has no such algorithm, or refuses a statement.
-    pub async fn run(&self, algorithm: Algorithm, params: &Params) -> Result<Run> {
-        match self {
-            Self::Neo4j(driver) => driver.run(algorithm, params).await,
-            Self::Memgraph(driver) => driver.run(algorithm, params).await,
-            Self::Ladybug(driver) => driver.run(algorithm, params),
         }
     }
 }

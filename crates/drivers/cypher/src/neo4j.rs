@@ -1,6 +1,4 @@
-//! Neo4j Community with GDS Community: Bolt for the data, `gds.*` for the algorithms.
-
-use std::time::Instant;
+//! Neo4j Community: Bolt for the data.
 
 use std::collections::BTreeSet;
 
@@ -8,15 +6,17 @@ use kernel::model::graph::Graph;
 use neo4rs::BoltType;
 use port::Mode;
 
-use crate::bank::neo4j::{NATURAL, Neo4jStatement, UNDIRECTED};
+use crate::bank::neo4j::Neo4jStatement;
 use crate::bank::row::param;
-use crate::bank::server::{self, BATCH, PROJECTION};
+use crate::bank::server::{self, BATCH};
 use crate::bank::typed::{Slot, TypedStatement};
 use crate::bolt::{self, Bolt, Endpoint};
-use crate::error::{Error, Result};
+use crate::error::Result;
 use crate::flat;
 use crate::mapping::Mapping;
-use crate::model::{Algorithm, Dialect, Engine, Params, Run};
+use crate::model::{Dialect, Engine};
+#[cfg(feature = "raw")]
+use crate::raw::{Cell, Row};
 use port::Scope;
 
 use crate::counts::Counts;
@@ -91,21 +91,21 @@ impl Neo4jDriver {
         bolt::values(&self.bolt.rows(text, Vec::new()).await?)
     }
 
+    /// A statement of the user's own after the ones it needs first, its rows typed by column name.
+    ///
+    /// # Errors
+    /// The server refuses a statement, or a cell is not null, an integer, a float or text.
+    #[cfg(feature = "raw")]
+    pub async fn raw(&self, before: &[&str], text: &str, params: &[(&str, Cell)]) -> Result<Vec<Row>> {
+        self.bolt.raw(before, text, params).await
+    }
+
     fn scope_param(&self) -> Result<Vec<(&'static str, BoltType)>> {
         Ok(vec![(param::SCOPE, BoltType::from(self.mapping.scope()?.as_str()))])
     }
 
     async fn load_run(&self, statement: Neo4jStatement, params: Vec<(&str, BoltType)>) -> Result<()> {
         self.bolt.run(&statement.text(self.dialect), params).await
-    }
-
-    /// Procedures stream lazily: the rows are pulled, or a discarded call never runs.
-    async fn drop_projection(&self) -> Result<()> {
-        let text = Neo4jStatement::Drop.text(self.dialect);
-        self.bolt
-            .rows(&text, vec![(param::GRAPH, BoltType::from(PROJECTION))])
-            .await
-            .map(drop)
     }
 
     /// Replaces what the server holds with the graph: constraint first, then nodes, then edges, in batches.
@@ -227,97 +227,5 @@ impl Neo4jDriver {
     pub async fn linked(&self, from: &str, kind: &str, to: &str) -> Result<BTreeSet<(String, String)>> {
         let text = self.mapping.linked(TypedStatement::Linked.text(), from, kind, to)?;
         bolt::pairs(&self.bolt.rows(&text, self.scope_param()?).await?)
-    }
-
-    fn projection(mode: Mode) -> Neo4jStatement {
-        match mode {
-            Mode::Flat => Neo4jStatement::Project,
-            Mode::Typed => Neo4jStatement::ProjectAll,
-        }
-    }
-
-    fn statement(algorithm: Algorithm, mode: Mode) -> Neo4jStatement {
-        match (algorithm, mode) {
-            (Algorithm::Bfs, Mode::Typed) => Neo4jStatement::BfsTyped,
-            (Algorithm::Sssp, Mode::Typed) => Neo4jStatement::SsspTyped,
-            _ => Self::flat_statement(algorithm),
-        }
-    }
-
-    fn flat_statement(algorithm: Algorithm) -> Neo4jStatement {
-        match algorithm {
-            Algorithm::Bfs => Neo4jStatement::Bfs,
-            Algorithm::Scc => Neo4jStatement::Scc,
-            Algorithm::Wcc => Neo4jStatement::Wcc,
-            Algorithm::Pagerank => Neo4jStatement::Pagerank,
-            Algorithm::Cdlp => Neo4jStatement::Cdlp,
-            Algorithm::Louvain => Neo4jStatement::Louvain,
-            Algorithm::Layers => Neo4jStatement::Layers,
-            Algorithm::Sssp => Neo4jStatement::Sssp,
-            Algorithm::Lcc => Neo4jStatement::Lcc,
-        }
-    }
-
-    fn arguments(algorithm: Algorithm, params: &Params) -> Result<Vec<(&'static str, BoltType)>> {
-        let source = match (&params.source, algorithm.rooted()) {
-            (Some(id), true) => vec![(param::SOURCE, BoltType::from(id.as_str()))],
-            (None, true) => return Err(Error::Source { algorithm }),
-            (_, false) => Vec::new(),
-        };
-        let threads = i64::try_from(params.threads.clamp(1, server::neo4j::MAX_THREADS)).unwrap_or(1);
-        Ok([
-            vec![
-                (param::GRAPH, BoltType::from(PROJECTION)),
-                (param::DAMPING, BoltType::from(params.damping)),
-                (param::ITERATIONS, BoltType::from(i64::from(params.iterations))),
-                (param::THREADS, BoltType::from(threads)),
-            ],
-            source,
-        ]
-        .concat())
-    }
-
-    /// Projects the graph into GDS, streams the algorithm and drops the projection.
-    ///
-    /// # Errors
-    /// The server refuses a statement, or the algorithm needs a source it was not given.
-    pub async fn run(&self, algorithm: Algorithm, params: &Params) -> Result<Run> {
-        let scope = match self.mapping.mode {
-            Mode::Flat => Vec::new(),
-            Mode::Typed => self.scope_param()?,
-        };
-        let arguments = [Self::arguments(algorithm, params)?, scope].concat();
-        let orientation = if params.undirected || algorithm.undirected() {
-            UNDIRECTED
-        } else {
-            NATURAL
-        };
-        self.drop_projection().await?;
-        let started = Instant::now();
-        self.bolt
-            .rows(
-                &Self::projection(self.mapping.mode).text(self.dialect),
-                vec![
-                    (param::GRAPH, BoltType::from(PROJECTION)),
-                    (param::ORIENTATION, BoltType::from(orientation)),
-                ],
-            )
-            .await?;
-        let project = started.elapsed();
-        let started = Instant::now();
-        let rows = self
-            .bolt
-            .rows(
-                &Self::statement(algorithm, self.mapping.mode).text(self.dialect),
-                arguments,
-            )
-            .await;
-        let elapsed = started.elapsed();
-        self.drop_projection().await?;
-        Ok(Run {
-            output: bolt::output(&rows?, algorithm.real())?,
-            project,
-            algorithm: elapsed,
-        })
     }
 }

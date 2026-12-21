@@ -1,17 +1,18 @@
-# Drivers: a graph document in a graph database, and the database's own algorithms
+# Drivers: a graph document in a graph database
 
-A **driver** takes a `graph/0.1` document to an engine outside (or inside) the process, reads it back, and runs the
-engine's **native** algorithm on it, returning `vertex → value`. The crate is `cypher` (`crates/drivers/cypher`),
+A **driver** takes a `graph/0.1` document to an engine outside (or inside) the process, reads it back and retrieves from
+it. It runs no algorithm: what each engine computes natively is measured by the bench crate `arms`
+(`tests/bench/arms`, see "Algorithms" below). The crate is `cypher` (`crates/drivers/cypher`),
 layer `drivers`: it depends on `kernel` and `port`, and the engine clients are reachable only through it
 (`[bans]` in `deny.toml`). The identifier rule and the scope live in `port` (`crates/drivers/port`), not in the core: a driver is an
 external element, and having none must change nothing the core does; `[bans]` lets only the drivers link it. One provider per engine, each with its **statement bank** (`src/bank/<engine>.rs`, a typed enum:
-schema, load, read back, projection, algorithm calls): no Cypher text lives in logic.
+schema, load, read back, retrieval): no Cypher text lives in logic.
 
-| Engine | Algorithms | Run by |
-| --- | --- | --- |
-| Neo4j Community + GDS Community | every one of the contract | container `egraph-bench-neo4j`, port 45790 |
-| Memgraph + MAGE | bfs, scc, wcc, pagerank, louvain, sssp, lcc | container `egraph-bench-memgraph`, port 45792 |
-| Ladybug (Kùzu's successor) | bfs, sssp | in process |
+| Engine | Run by |
+| --- | --- |
+| Neo4j Community (+ GDS Community, for the arms) | container `egraph-bench-neo4j`, port 45790 |
+| Memgraph (+ MAGE, for the arms) | container `egraph-bench-memgraph`, port 45792 |
+| Ladybug (Kùzu's successor) | in process |
 
 A startup probe reads the server version and refuses one that is not the pinned prefix (`Error::Version`).
 
@@ -47,7 +48,8 @@ e-graph parses a domain (code, an ontology) into a graph and **imports** it into
 ingest. What a system then does on the database is its own business: e-graph is not an SDK over Neo4j or FalkorDB. A
 driver therefore owns two things: **ingest** — the load, bulk and exact, measured against the engine's native importer —
 and a **basic retrieval** in its dialect (point lookup, neighbours, a filtered pattern, a path, a subgraph), there for
-testing and verifying what was imported, not to rival the engine's own clients. The native algorithms serve the bench.
+testing and verifying what was imported, not to rival the engine's own clients. The native algorithms are the bench's,
+not the driver's: they live in `tests/bench/arms`.
 
 ## Typed and flat
 
@@ -78,8 +80,8 @@ A label or a type cannot be a Cypher parameter, so a typed load groups the rows 
 statement per node label and per (type, from-label, to-label), from a template of `bank::typed` whose slots are filled
 only with the names the mapping made. Neo4j and Memgraph run those statements; Ladybug creates a node table per label
 and one `REL TABLE GROUP` per type (a table per pair of end labels, all answering to `-[:IMPORTS]->`) and `COPY`s each
-from its own CSV. Algorithms keep working: GDS projects the `EGraph` nodes and `'*'` types with the weights, MAGE runs on
-the store as is (both see every scope the store holds: the algorithms serve the bench, which loads one graph into an
+from its own CSV. The bench's algorithms keep working on it (`arms`, typed mode): GDS projects the `EGraph` nodes and `'*'` types with
+the weights, MAGE runs on the store as is (both see every scope the store holds: the bench loads one graph into an
 empty store), the BFS and SSSP sources are matched by scope and `id`.
 
 ### Scope: an ingest owns what it wrote
@@ -195,7 +197,14 @@ Neo4j Community has no online bulk path, and `neo4j-admin` needs the database st
 store, never an addition to one. The Bolt path materialises every parameter row in the client (the arm held about 15 GB
 at SF1): that is today's driver, measured as it is.
 
-## Algorithms
+## Algorithms: the bench's, not the driver's
+
+The drivers ingest and retrieve; they hold no algorithm. Every native algorithm runs from `tests/bench/arms`, which
+depends on `cypher` (feature `raw`: `Provider::rows`, a statement of the caller's own and its typed rows) and holds the
+statements. The tree is the map of the mathematical engine behind each system the bench measures:
+`tests/bench/arms/src/algo/<category>/<engine>.rs`, a typed statement bank per engine and category (traversal, paths,
+components, layers, centrality, community, clustering) and, in its header, the definition the engine really computes.
+The table below is the index of that tree for the Cypher family.
 
 `vertex → value` from the engine's own call; where an engine needs the graph in memory first, the projection is timed
 apart (`project_ms`).
@@ -219,8 +228,8 @@ What an engine lacks is `unsupported`, not emulated: the arm writes `{"unsupport
 supplying both from the `networkit` and `pyarrow==26.0.0` wheels, it fails again with
 `undefined symbol: _ZTIN4lbug8function17TableFuncBindDataE`: the extension expects the host to export Ladybug's symbols and
 the statically linked crate does not. Stopped there (two failures of the same kind). Ladybug runs what Cypher itself
-gives it: the recursive-relationship traversals. `var_length_extend_max_depth` defaults to 30; the driver raises it to
-the node count before a traversal.
+gives it: the recursive-relationship traversals. `var_length_extend_max_depth` defaults to 30; the arm raises it to
+the node count before a traversal (the retrieval path does the same on its connection).
 
 ### Differences measured, not guessed
 
@@ -228,11 +237,11 @@ the node count before a traversal.
   Against Memgraph it must name the database (`memgraph`): its default, `neo4j`, is refused.
 - **Procedures stream lazily**: over `RUN` without a pull, `CALL gds.graph.drop(...)` never ran and the projection stayed.
   Statements with procedure side effects are pulled to the end.
-- **GDS Community caps every algorithm at 4 cores**; the driver clamps `concurrency` to 4.
+- **GDS Community caps every algorithm at 4 cores**; the arm clamps `concurrency` to 4.
 - **PageRank is not normalised in GDS** (the six-vertex fixture sums to about 5) and sums to 1 in Memgraph:
   compare ranks, not values, across engines. Memgraph's Louvain labels an isolated vertex `-1`.
 - **A traversal's source**: Memgraph's `*BFS`/`*WSHORTEST` and Ladybug's recursive match leave the source out; the
-  driver adds it at 0. GDS's Dijkstra includes it. BFS and SSSP from the same source agree on the three engines to the
+  arm adds it at 0. GDS's Dijkstra includes it. BFS and SSSP from the same source agree on the three engines to the
   last digit on the 100k/600k dataset.
 - **Undirected datasets**: GDS projects `UNDIRECTED`; Memgraph and Ladybug have no such mode, so the arm loads both
   directions (`Dataset::mirrored`).
@@ -248,6 +257,10 @@ the node count before a traversal.
 
 ## The arm
 
+The binary is `cypher-arm` of the `arms` crate (`tests/bench/arms/src/bin/cypher-arm.rs`, `cargo build --release -p arms`),
+beside `cypher-import` (the ingest race) and `cypher-retrieve` (the retrieval smoke), all built on the drivers; the
+core's own arm, `kernel-arm`, is there too.
+
 `cypher-arm --engine neo4j|memgraph|ladybug --dataset <dir> --algorithm <name> --out <dir> [--threads N] [--dialect cypher|gql] [--mode flat|typed] [--scope <name>]`
 reads `<dir>/<name>.v`, `.e` and `.properties` (Graphalytics: source vertices, PageRank and CDLP iterations, damping,
 directedness), loads, runs, and writes `bench/1`: `result.json` (`load_ms`, `project_ms`, `algorithm_ms`, `rss_kb`,
@@ -260,9 +273,9 @@ is not readable; `notes` says which.
 
 ```
 make drivers-up        # downloads the GDS jar once into target/drivers/plugins; containers on 45790, 45791, 45792; ids in target/drivers
-make drivers-test      # every ignored test of the crate (engines, typed) against them, one thread (the servers hold one graph)
+make drivers-test      # every ignored test of the crate and of `arms` (engines, typed, ingest) against them, one thread (the servers hold one graph)
 make drivers-down      # kills by the kept ids
-cargo test -p cypher    # Ladybug, no server needed
+cargo test -p cypher -p arms    # Ladybug, no server needed
 ```
 
 Ports 45790-45792 sit in the 45xxx family; the host's ephemeral range overlaps it (`32768-60999`), so a start can find

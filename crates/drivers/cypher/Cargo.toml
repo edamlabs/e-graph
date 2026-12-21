@@ -1,24 +1,12 @@
 [package]
 name = "cypher"
-description = "egraph Cypher drivers: a graph/0.1 document loaded into Neo4j, Memgraph or Ladybug, read back, and run through their native algorithms"
+description = "egraph Cypher drivers: a graph/0.1 document loaded into Neo4j, Memgraph or Ladybug, read back and retrieved from"
 version = "0.1.0"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 publish.workspace = true
-
-[[bin]]
-name = "cypher-arm"
-path = "src/main.rs"
-
-[[bin]]
-name = "cypher-import"
-path = "src/import.rs"
-
-[[bin]]
-name = "cypher-retrieve"
-path = "src/verify.rs"
 
 [features]
 ### A statement of the user's own on the store: how a test stands where the user stands. Never in the public API by default.

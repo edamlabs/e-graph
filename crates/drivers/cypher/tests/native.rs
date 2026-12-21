@@ -1,6 +1,6 @@
-//! The engines' own importers: the files a driver stages for them, the dataset reader that feeds them, and the counts
-//! that say what an import wrote. Ladybug's `COPY` is its native path and runs by default; the servers' importers
-//! are the ignored tests of `tests/typed.rs`' kind, behind `make drivers-test`.
+//! The engines' own importers: the files a driver stages for them and the counts that say what an import wrote.
+//! Ladybug's `COPY` is its native path and runs by default; the servers' importers are the ignored tests of
+//! `tests/typed.rs`' kind, behind `make drivers-test`. The race that times them is `tests/bench/arms`'.
 
 #![allow(clippy::unwrap_used, reason = "a failed write or lookup is the test failing")]
 
@@ -12,8 +12,6 @@ use cypher::bank::docker;
 use cypher::counts::Counts;
 use cypher::docker::Container;
 use cypher::error::Error;
-use cypher::graphalytics::Dataset;
-use cypher::ingest::{Load, Race, Verified};
 use cypher::mapping::Mapping;
 use cypher::model::{Dialect, Engine};
 use cypher::native::{memgraph, neo4j};
@@ -48,47 +46,8 @@ fn alpha() -> Mapping {
     }
 }
 
-fn scope(name: &str) -> Scope {
-    name.parse().unwrap()
-}
-
 fn lines(path: &Path) -> Vec<String> {
     fs::read_to_string(path).unwrap().lines().map(str::to_owned).collect()
-}
-
-#[test]
-fn dataset_reads_the_label_and_type_sidecars() {
-    let dataset = Dataset::read(&resource("tests/resources/tiny-typed")).unwrap();
-    let nodes: Vec<_> = dataset
-        .graph
-        .nodes
-        .iter()
-        .map(|node| (node.id.as_str(), node.label.as_str(), node.name.as_str()))
-        .collect();
-    assert_eq!(
-        nodes,
-        [
-            ("1", "Person", "person:10"),
-            ("2", "Person", "person:11"),
-            ("3", "Tag", "tag:7"),
-            ("4", "Post", "post:9"),
-        ]
-    );
-    let edges: Vec<_> = dataset.graph.edges.iter().map(|edge| edge.label.as_str()).collect();
-    assert_eq!(edges, ["knows", "knows", "hasInterest", "hasCreator"]);
-}
-
-#[test]
-fn dataset_without_sidecars_stays_one_label_and_one_type() {
-    let dataset = Dataset::read(&resource("tests/resources/tiny")).unwrap();
-    assert!(
-        dataset
-            .graph
-            .nodes
-            .iter()
-            .all(|node| node.label == "Vertex" && node.name == node.id)
-    );
-    assert!(dataset.graph.edges.iter().all(|edge| edge.label == "EDGE"));
 }
 
 #[test]
@@ -262,26 +221,6 @@ async fn memgraph_load_csv_reads_back_the_document() {
     let expected = Counts::of(&alpha(), &graph).unwrap();
     assert_eq!(provider.counts(&expected).await.unwrap(), expected);
     fs::remove_dir_all(dir).unwrap();
-}
-
-#[tokio::test]
-#[ignore = "needs docker and the pinned Neo4j image; make drivers-test"]
-async fn neo4j_offline_import_reads_back_the_document() {
-    let work = tempfile_dir("neo4j-live");
-    let mut graph = typed();
-    "back\\slash\ttab".clone_into(&mut graph.nodes[3].name);
-    let race = Race {
-        graph: &graph,
-        scope: scope("alpha"),
-        work: &work,
-        threads: 2,
-        full: true,
-    };
-    assert_eq!(
-        race.run(Engine::Neo4j, Load::Native).await.unwrap().verified,
-        Verified::Equal
-    );
-    fs::remove_dir_all(work).unwrap();
 }
 
 /// A directory of the test's own under the system's, emptied first.

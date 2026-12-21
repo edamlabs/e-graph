@@ -30,7 +30,7 @@ async def test_harness_run_writes_a_report_where_every_arm_agrees(datasets: dict
 
 
 FLAKY = (
-    'case "$1" in */w0) exec target/release/egraph bench-arm --out "$1" --dataset "$2" --algorithm "$3" --threads 4;; '
+    'case "$1" in */w0) exec target/release/kernel-arm --out "$1" --dataset "$2" --algorithm "$3" --threads 4;; '
     "*) echo boom >&2; exit 1;; esac"
 )
 

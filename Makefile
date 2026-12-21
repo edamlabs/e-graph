@@ -73,11 +73,11 @@ endif
 
 bench: ## arms interleaved over datasets and algorithms, outputs validated, report in .ergon/reports/bench: make bench ARMS=egraph,rustworkx DATASETS=wiki-Talk ALGORITHMS=scc,bfs [THREADS=4] [ROUNDS=n]
 	@cd tests/bench && uv sync -q
-	@cargo build -q --release --locked -p cli
+	@cargo build -q --release --locked -p arms
 	@PYTHONPATH=tests/bench/src $(BENCH_PY) -m ebench.harness --arms "$(ARMS)" --datasets "$(or $(DATASETS),example-directed)" --algorithms "$(ALGORITHMS)" --threads $(or $(THREADS),4) --data $(BENCH_DATA) $(if $(ROUNDS),--rounds $(ROUNDS))
 
-bench-test: ## the bench harness: ruff, ty, then its unit and integration tests (builds the release CLI)
-	@cargo build -q --release --locked -p cli
+bench-test: ## the bench harness: ruff, ty, then its unit and integration tests (builds the release arms)
+	@cargo build -q --release --locked -p arms
 	@cd tests/bench && uv run ruff check src tests && uv run ty check src tests && uv run pytest tests/unit tests/integration $(ARGS)
 
 sdk: ## the Python SDK: ruff, ty, then its unit and integration tests (builds the release CLI)
@@ -89,8 +89,9 @@ drivers-up: ## Neo4j (+GDS) and Memgraph (+MAGE) as containers on 45790-45792, s
 drivers-down: ## stop and remove the containers `drivers-up` started, by the ids it kept
 	@bash tests/integration/drivers/down.sh
 
-drivers-test: ## every live test of the Cypher drivers against the servers (make drivers-up first); one thread, the servers hold one graph
+drivers-test: ## every live test of the Cypher drivers and of their arms against the servers (make drivers-up first); one thread, the servers hold one graph
 	@cargo test -q --locked -p cypher -- --ignored --test-threads=1 $(ARGS)
+	@cargo test -q --locked -p arms -- --ignored --test-threads=1 $(ARGS)
 
 sparql-up: ## pull the QLever and Jena Fuseki images the SPARQL driver starts by digest (the driver itself starts and removes its containers)
 	@docker pull adfreiburg/qlever@sha256:0feb9ac22d7b8651e98ef3323fcae7db64a35fd13669124352d4374a8d944991

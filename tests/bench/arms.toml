@@ -1,9 +1,10 @@
 # Every arm of the harness is a command of contract bench/1, run from the repository root. `{dataset}` is the
 # dataset directory, `{algorithm}` the algorithm, `{out}` the directory the arm writes, `{threads}` the thread budget.
-# A driver (Cypher, SPARQL) joins by adding a table here; the harness links none.
+# Every native arm is a binary of the `arms` crate (tests/bench/arms, `cargo build --release -p arms`): the drivers
+# (Cypher, SPARQL) ingest and retrieve only. A new system joins by adding a table here; the harness links none.
 
 [arm.egraph]
-command = ["target/release/egraph", "bench-arm", "--dataset", "{dataset}", "--algorithm", "{algorithm}", "--out", "{out}", "--threads", "{threads}"]
+command = ["target/release/kernel-arm", "--dataset", "{dataset}", "--algorithm", "{algorithm}", "--out", "{out}", "--threads", "{threads}"]
 
 [arm.rustworkx]
 command = ["tests/bench/.venv/bin/python", "-m", "ebench.inproc", "--engine", "rustworkx", "--dataset", "{dataset}", "--algorithm", "{algorithm}", "--out", "{out}", "--threads", "{threads}"]

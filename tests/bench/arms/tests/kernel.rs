@@ -1,4 +1,4 @@
-//! `egraph bench-arm` against a hand-made Graphalytics dataset: the output the contract asks for, and `unsupported`.
+//! `kernel-arm` against a hand-made Graphalytics dataset: the output the contract asks for, and `unsupported`.
 
 #![allow(
     clippy::unwrap_used,
@@ -25,8 +25,8 @@ fn dataset(name: &str) -> PathBuf {
 
 fn arm(name: &str, algorithm: &str) -> (String, serde_json::Value) {
     let out = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}-{algorithm}-out"));
-    let status = Command::new(env!("CARGO_BIN_EXE_egraph"))
-        .args(["bench-arm", "--dataset"])
+    let status = Command::new(env!("CARGO_BIN_EXE_kernel-arm"))
+        .arg("--dataset")
         .arg(dataset(name))
         .args(["--algorithm", algorithm, "--out"])
         .arg(&out)

@@ -7,12 +7,16 @@ use neo4rs::{BoltList, BoltMap, BoltString, BoltType, ConfigBuilder, Graph, Row,
 use kernel::model::graph::{Edge, Node};
 use port::Scope;
 
-use crate::bank::row::{COUNT, ID, VALUE, edge, node, param};
+#[cfg(feature = "raw")]
+use crate::bank::row::VALUE;
+use crate::bank::row::{COUNT, edge, node, param};
 use crate::bank::typed::{Slot, TypedStatement, bind};
 use crate::counts::Counts;
 use crate::error::{Error, Result};
 use crate::flat::{EdgeRow, NodeRow};
-use crate::model::{Engine, Output, Value};
+use crate::model::Engine;
+#[cfg(feature = "raw")]
+use crate::raw::{self, Cell, Row as RawRow};
 
 /// Where a Bolt server answers.
 #[derive(Debug, Clone, Copy)]
@@ -128,25 +132,6 @@ pub fn edge_row(row: &Row) -> Result<EdgeRow> {
     })
 }
 
-/// The `id` and `value` columns of an algorithm row; `real` reads the value as a number with a fraction.
-///
-/// # Errors
-/// A value that is neither an integer nor a float.
-pub fn output_entry(row: &Row, real: bool) -> Result<(String, Value)> {
-    let id: String = row.get(ID)?;
-    let value = match (row.get::<i64>(VALUE), real) {
-        (Ok(int), false) => Value::Int(int),
-        (Ok(int), true) => Value::Real(real_of(int)),
-        (Err(_), _) => Value::Real(row.get::<f64>(VALUE)?),
-    };
-    Ok((id, value))
-}
-
-#[allow(clippy::cast_precision_loss, reason = "a distance or a score is far under 2^53")]
-const fn real_of(int: i64) -> f64 {
-    int as f64
-}
-
 impl Bolt {
     /// Connects and authenticates.
     ///
@@ -197,6 +182,19 @@ impl Bolt {
             rows.push(row);
         }
         Ok(rows)
+    }
+
+    /// A statement of the caller's own after the statements it needs first, its rows typed by column name.
+    ///
+    /// # Errors
+    /// The server refuses a statement, or a cell is not null, an integer, a float or text.
+    #[cfg(feature = "raw")]
+    pub async fn raw(&self, before: &[&str], text: &str, params: &[(&str, Cell)]) -> Result<Vec<RawRow>> {
+        for statement in before {
+            self.rows(statement, Vec::new()).await?;
+        }
+        let params = params.iter().map(|(key, cell)| (*key, raw::bolt_param(cell))).collect();
+        self.rows(text, params).await?.iter().map(raw::bolt_row).collect()
     }
 
     /// The first column named `version` of a statement's only row.
@@ -287,14 +285,6 @@ pub fn pairs(rows: &[Row]) -> Result<BTreeSet<(String, String)>> {
 #[cfg(feature = "raw")]
 pub fn values(rows: &[Row]) -> Result<BTreeSet<String>> {
     rows.iter().map(|row| row.get(VALUE).map_err(Error::from)).collect()
-}
-
-/// The sorted output of algorithm rows.
-///
-/// # Errors
-/// A row without its `id` or `value`.
-pub fn output(rows: &[Row], real: bool) -> Result<Output> {
-    rows.iter().map(|row| output_entry(row, real)).collect()
 }
 
 /// Whether a server's version starts with the one the statements were measured against.

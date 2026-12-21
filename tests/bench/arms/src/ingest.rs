@@ -13,20 +13,20 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use clap::ValueEnum;
+use cypher::bank::docker::{self, PORTS};
+use cypher::counts::Counts;
+use cypher::docker::Container;
+use cypher::flat;
+use cypher::mapping::Mapping;
+use cypher::memory;
+use cypher::model::{Dialect, Engine};
+use cypher::native;
+use cypher::provider::Provider;
 use kernel::model::graph::Graph;
 use port::Scope;
 use serde::Serialize;
 
-use crate::bank::docker::{self, PORTS};
-use crate::counts::Counts;
-use crate::docker::Container;
 use crate::error::{Error, Result};
-use crate::flat;
-use crate::mapping::Mapping;
-use crate::memory;
-use crate::model::{Dialect, Engine};
-use crate::native;
-use crate::provider::Provider;
 
 const READY_ATTEMPTS: u32 = 240;
 const READY_EVERY: Duration = Duration::from_secs(1);
@@ -118,9 +118,13 @@ impl Client {
 struct Clock(Vec<Step>);
 
 impl Clock {
-    async fn step<T>(&mut self, name: &'static str, work: impl Future<Output = Result<T>>) -> Result<T> {
+    async fn step<T, E: Into<Error>>(
+        &mut self,
+        name: &'static str,
+        work: impl Future<Output = std::result::Result<T, E>>,
+    ) -> Result<T> {
         let started = Instant::now();
-        let done = work.await?;
+        let done = work.await.map_err(Into::into)?;
         self.0.push(Step {
             name,
             ms: started.elapsed().as_secs_f64() * 1000.0,
@@ -191,7 +195,7 @@ impl Race<'_> {
         for _ in 0..READY_ATTEMPTS {
             match Provider::open_at(engine, Some(&uri), Dialect::Cypher, self.threads, self.mapping()).await {
                 Ok(provider) => return Ok(provider),
-                Err(error) => failure = error,
+                Err(error) => failure = error.into(),
             }
             tokio::time::sleep(READY_EVERY).await;
         }

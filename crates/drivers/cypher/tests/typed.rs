@@ -1,17 +1,18 @@
-//! The engines loaded with real labels and types: `(:Module)-[:IMPORTS]->(:Module)`, read back unchanged, algorithms
-//! on top. Ladybug runs by default; the servers behind `make drivers-test`.
+//! The engines loaded with real labels and types: `(:Module)-[:IMPORTS]->(:Module)`, read back unchanged, retrieved
+//! from. Ladybug runs by default; the servers behind `make drivers-test`.
 
 #![allow(clippy::unwrap_used, reason = "a failed write or lookup is the test failing")]
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use cypher::error::Error;
 use cypher::flat;
 use cypher::mapping::Mapping;
-use cypher::model::{Algorithm, Dialect, Engine, Output, Params, Value};
+use cypher::model::{Dialect, Engine};
 use cypher::provider::Provider;
 use kernel::model::graph::Graph;
+use port::retrieve::{Answer, Reference, Retrieve};
 use port::{Mode, NamingError, Scope};
 use serde_json::json;
 
@@ -214,53 +215,36 @@ async fn flat_has_no_labels(engine: Engine) {
     ));
 }
 
-fn partition(members: &[&[&str]]) -> BTreeSet<BTreeSet<String>> {
-    members
-        .iter()
-        .map(|group| group.iter().map(|id| (*id).to_owned()).collect())
-        .collect()
-}
-
-fn groups(output: &Output) -> BTreeSet<BTreeSet<String>> {
-    let mut by_value: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-    for (id, value) in output {
-        by_value.entry(value.to_string()).or_default().insert(id.clone());
+/// What the fixture's ingest holds, asked as retrieval where it was once asked as a traversal: the shortest path by
+/// hops from `f1` to each function, and what one edge out of `f1` reaches, each equal to the oracle's.
+async fn paths_agree(engine: Engine) {
+    let graph = fixture();
+    let provider = loaded(engine, Dialect::Cypher, scoped("alpha"), &graph).await;
+    let oracle = Reference::of(&graph);
+    let path = |to: &str| Retrieve::Path {
+        from: "f1".to_owned(),
+        to: to.to_owned(),
+    };
+    let mut hops = Vec::new();
+    for to in ["f1", "f2", "f3", "f4", "f5", "f6"] {
+        let request = path(to);
+        let answer = provider.retrieve(&request).await.unwrap();
+        assert!(oracle.agrees(&request, &answer), "{request:?}\n  engine: {answer:?}");
+        // ### The oracle agreed above, so a path answer is the only variant left.
+        hops.push(match answer {
+            Answer::Path(path) => path.map(|path| path.length()),
+            _ => None,
+        });
     }
-    by_value.into_values().collect()
-}
-
-async fn components_agree(engine: Engine, dialect: Dialect) {
-    let provider = loaded(engine, dialect, scoped("alpha"), &fixture()).await;
-    let params = Params {
-        threads: 2,
-        ..Params::default()
+    assert_eq!(hops, [Some(0), Some(1), Some(2), Some(3), Some(4), None]);
+    let out = Retrieve::Neighbours {
+        id: "f1".to_owned(),
+        direction: port::retrieve::Direction::Out,
+        kind: None,
     };
-    let scc = provider.run(Algorithm::Scc, &params).await.unwrap();
-    let wcc = provider.run(Algorithm::Wcc, &params).await.unwrap();
-    assert_eq!(
-        groups(&scc.output),
-        partition(&[&["f1", "f2", "f3"], &["f4", "f5"], &["f6"], &["m"], &["x"]])
-    );
-    assert_eq!(
-        groups(&wcc.output),
-        partition(&[&["f1", "f2", "f3", "f4", "f5"], &["f6"], &["m"], &["x"]])
-    );
-}
-
-async fn traversals_agree(engine: Engine) {
-    let provider = loaded(engine, Dialect::Cypher, scoped("alpha"), &fixture()).await;
-    let from = Params {
-        source: Some("f1".to_owned()),
-        threads: 2,
-        ..Params::default()
-    };
-    let bfs = provider.run(Algorithm::Bfs, &from).await.unwrap().output;
-    let depths: Vec<_> = ["f1", "f2", "f3", "f4", "f5"].iter().map(|id| bfs[*id]).collect();
-    assert_eq!(depths, [0, 1, 2, 3, 4].map(Value::Int));
-    assert!(!bfs.contains_key("f6"));
-    let sssp = provider.run(Algorithm::Sssp, &from).await.unwrap().output;
-    let costs: Vec<_> = ["f1", "f2", "f3", "f4", "f5"].iter().map(|id| sssp[*id]).collect();
-    assert_eq!(costs, [0.0, 2.0, 2.5, 5.5, 6.5].map(Value::Real));
+    let answer = provider.retrieve(&out).await.unwrap();
+    assert!(oracle.agrees(&out, &answer), "{out:?}\n  engine: {answer:?}");
+    assert_eq!(answer, Answer::Ids(["f2".to_owned()].into()));
 }
 
 #[tokio::test]
@@ -312,8 +296,8 @@ async fn ladybug_typed_refuses_two_labels_with_one_name() {
 }
 
 #[tokio::test]
-async fn ladybug_typed_traversals_agree_with_the_fixture() {
-    traversals_agree(Engine::Ladybug).await;
+async fn ladybug_typed_paths_agree_with_the_fixture() {
+    paths_agree(Engine::Ladybug).await;
 }
 
 #[tokio::test]
@@ -415,35 +399,6 @@ async fn neo4j_typed_load_replaces_a_flat_one() {
 
 #[tokio::test]
 #[ignore = "needs `make drivers-up`"]
-async fn neo4j_typed_components_agree_with_the_fixture() {
-    components_agree(Engine::Neo4j, Dialect::Cypher).await;
-}
-
-#[tokio::test]
-#[ignore = "needs `make drivers-up`"]
-async fn neo4j_typed_traversals_agree_with_the_fixture() {
-    traversals_agree(Engine::Neo4j).await;
-}
-
-#[tokio::test]
-#[ignore = "needs `make drivers-up`"]
-async fn neo4j_typed_algorithms_cover_every_label() {
-    let provider = loaded(Engine::Neo4j, Dialect::Cypher, scoped("alpha"), &fixture()).await;
-    let params = Params {
-        threads: 2,
-        ..Params::default()
-    };
-    for algorithm in [Algorithm::Pagerank, Algorithm::Louvain] {
-        assert_eq!(
-            provider.run(algorithm, &params).await.unwrap().output.len(),
-            8,
-            "{algorithm}"
-        );
-    }
-}
-
-#[tokio::test]
-#[ignore = "needs `make drivers-up`"]
 async fn neo4j_flat_has_no_labels_to_ask_for() {
     flat_has_no_labels(Engine::Neo4j).await;
 }
@@ -480,29 +435,12 @@ async fn memgraph_typed_holds_prefixed_labels_and_types() {
 
 #[tokio::test]
 #[ignore = "needs `make drivers-up`"]
-async fn memgraph_typed_components_agree_with_the_fixture() {
-    components_agree(Engine::Memgraph, Dialect::Cypher).await;
+async fn neo4j_typed_paths_agree_with_the_fixture() {
+    paths_agree(Engine::Neo4j).await;
 }
 
 #[tokio::test]
 #[ignore = "needs `make drivers-up`"]
-async fn memgraph_typed_traversals_agree_with_the_fixture() {
-    traversals_agree(Engine::Memgraph).await;
-}
-
-#[tokio::test]
-#[ignore = "needs `make drivers-up`"]
-async fn memgraph_typed_algorithms_cover_every_label() {
-    let provider = loaded(Engine::Memgraph, Dialect::Cypher, scoped("alpha"), &fixture()).await;
-    let params = Params {
-        threads: 2,
-        ..Params::default()
-    };
-    for algorithm in [Algorithm::Pagerank, Algorithm::Louvain] {
-        assert_eq!(
-            provider.run(algorithm, &params).await.unwrap().output.len(),
-            8,
-            "{algorithm}"
-        );
-    }
+async fn memgraph_typed_paths_agree_with_the_fixture() {
+    paths_agree(Engine::Memgraph).await;
 }

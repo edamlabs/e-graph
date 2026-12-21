@@ -1,47 +1,33 @@
-//! `egraph bench-arm`: the core's own algorithms as an arm of the benchmark harness (contract `bench/1`, see
-//! `tests/bench`). It reads a Graphalytics dataset, runs one algorithm and writes `result.json` and `output.tsv`.
-//! A subcommand rather than a second binary: one release build serves every other `make` target, and the arm reads
-//! the same crates the product runs.
+//! `kernel-arm`: the core's own algorithms as an arm of the benchmark harness (contract `bench/1`, see `tests/bench`).
+//! It reads a Graphalytics dataset, runs one algorithm and writes `result.json` and `output.tsv`. A binary of the
+//! bench crate rather than a subcommand of the product: the arm reads the same `kernel::algo` the product runs, and the
+//! product's command line carries no bench.
 
 use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
+use std::process::ExitCode;
 use std::time::Instant;
 
-use clap::{Args, ValueEnum};
+use arms::arm::{OUTPUT, Report, SCHEMA};
+use arms::model::Algorithm;
+use clap::Parser;
 use kernel::algo::Digraph;
-use serde::Serialize;
-
-use crate::Failure;
 
 /// What Graphalytics prints for a vertex a BFS never reaches.
 const UNREACHED: &str = "9223372036854775807";
 
-/// The algorithms of the contract; the core runs a few of them.
-#[derive(Debug, Clone, Copy, ValueEnum)]
-#[value(rename_all = "lower")]
-pub enum Algorithm {
-    Bfs,
-    Scc,
-    Wcc,
-    Pagerank,
-    Cdlp,
-    Louvain,
-    Layers,
-    Sssp,
-    Lcc,
-}
-
-impl Algorithm {
-    fn name(self) -> String {
-        self.to_possible_value().map_or_default(|v| v.get_name().to_owned())
-    }
-}
+/// A failure as printed: stable code, then message.
+struct Failure(&'static str, String);
 
 /// The arguments of the contract.
-#[derive(Debug, Args)]
-pub struct Arm {
+#[derive(Debug, Parser)]
+#[command(
+    name = "kernel-arm",
+    about = "Run one algorithm of the bench contract on the core's own implementation"
+)]
+struct Arm {
     /// A Graphalytics dataset directory: `<name>.v`, `<name>.e`, `<name>.properties`.
     #[arg(long)]
     dataset: PathBuf,
@@ -53,27 +39,6 @@ pub struct Arm {
     /// Accepted for the contract; the core's algorithms are single-threaded and the result says so.
     #[arg(long, default_value_t = 4)]
     threads: usize,
-}
-
-/// `result.json` of `bench/1`.
-#[derive(Debug, Serialize)]
-struct Report {
-    schema: &'static str,
-    arm: &'static str,
-    engine: &'static str,
-    version: &'static str,
-    algorithm: String,
-    dataset: String,
-    threads: usize,
-    load_ms: f64,
-    project_ms: f64,
-    algorithm_ms: f64,
-    rss_kb: u64,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    output: Option<&'static str>,
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    unsupported: bool,
-    notes: String,
 }
 
 /// The dataset as read: vertex ids in file order, edges as positions into them, the source vertex's position.
@@ -190,7 +155,7 @@ fn run(algorithm: Algorithm, graph: &Digraph, source: Option<usize>) -> Result<V
 
 impl Arm {
     /// Run the arm: load, project, algorithm, each timed apart, then the two files.
-    pub fn run(&self) -> Result<(), Failure> {
+    fn run(&self) -> Result<(), Failure> {
         let name = self
             .dataset
             .file_name()
@@ -207,7 +172,7 @@ impl Arm {
         let values = run(self.algorithm, &graph, loaded.source);
         let algorithm_ms = ms(started);
         fs::create_dir_all(&self.out).map_err(|e| io(&self.out, &e))?;
-        let path = self.out.join("output.tsv");
+        let path = self.out.join(OUTPUT);
         let written = values.as_ref().ok().map(|values| {
             let mut order: Vec<usize> = (0..loaded.ids.len()).collect();
             order.sort_unstable_by_key(|&i| loaded.ids[i]);
@@ -220,25 +185,37 @@ impl Arm {
         });
         written.transpose().map_err(|e| io(&path, &e))?;
         let result = Report {
-            schema: "bench/1",
-            arm: "egraph",
+            schema: SCHEMA,
+            arm: "egraph".to_owned(),
             engine: "kernel",
-            version: env!("CARGO_PKG_VERSION"),
+            version: env!("CARGO_PKG_VERSION").to_owned(),
             algorithm: self.algorithm.name(),
             dataset: name,
             threads: 1,
             load_ms,
             project_ms,
             algorithm_ms,
-            rss_kb: peak_rss_kb(),
-            output: values.is_ok().then_some("output.tsv"),
-            unsupported: values.is_err(),
-            notes: values
-                .err()
-                .unwrap_or_else(|| format!("single-threaded; asked {} threads", self.threads)),
+            rss_kb: Some(peak_rss_kb()),
+            output: values.is_ok().then_some(OUTPUT),
+            unsupported: values.is_err().then_some(true),
+            notes: Some(
+                values
+                    .err()
+                    .unwrap_or_else(|| format!("single-threaded; asked {} threads", self.threads)),
+            ),
         };
         let json = serde_json::to_string_pretty(&result).map_err(|e| Failure("serialize", e.to_string()))?;
         let path = self.out.join("result.json");
         fs::write(&path, json).map_err(|e| io(&path, &e))
+    }
+}
+
+fn main() -> ExitCode {
+    match Arm::parse().run() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(Failure(code, message)) => {
+            writeln!(std::io::stderr(), "{code}: {message}").ok();
+            ExitCode::FAILURE
+        }
     }
 }
