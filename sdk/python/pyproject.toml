@@ -13,6 +13,10 @@ dependencies = [
 rustworkx = [
     "rustworkx>=0.16",
 ]
+### The native binding (`crates/bindings/python`): the drivers and the retrieval oracle, built by maturin.
+drivers = [
+    "egraph>=0.1",
+]
 
 [dependency-groups]
 dev = [
@@ -20,8 +24,12 @@ dev = [
     "pytest-asyncio>=1.0",
     "ruff>=0.12",
     "rustworkx>=0.16",
+    "egraph>=0.1",
     "ty>=0.0.1a1",
 ]
+
+[tool.uv.sources]
+egraph = { path = "../../crates/bindings/python" }
 
 [build-system]
 requires = ["hatchling"]

@@ -68,6 +68,20 @@ layers = await door.annotations("node-id", depth=Depth.SUBTREE, ns=["acme.chars"
 text = await door.content("node-id")                  # needs a door that serves /content
 ```
 
+### A store, through the native binding
+
+```python
+import egraph                                                    # the "drivers" extra, built from crates/bindings/python
+from egraph_sdk.clients.store import StoreClient
+
+store = StoreClient(await egraph.cypher("ladybug", scope="code"))   # any egraph.Driver: Neo4j, Memgraph, Oxigraph...
+await store.ingest(graph)                                        # an egraph_sdk.models.graph.Graph
+node = await store.lookup("m1")                                  # Node | None
+sub = await store.subgraph("m1", hops=2)                         # Graph
+```
+
+`StoreClient` takes anything that meets `egraph_sdk.clients.ports.DriverPort`; it never imports the binding itself.
+
 ### Work on demand
 
 A door started with `--annotators` and `--jobs` runs annotators and reads content for you. The size of the work is
