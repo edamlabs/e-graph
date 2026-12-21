@@ -90,7 +90,7 @@ drivers-down: ## stop and remove the containers `drivers-up` started, by the ids
 	@bash tests/integration/drivers/down.sh
 
 drivers-test: ## every live test of the Cypher drivers and of their arms against the servers (make drivers-up first); one thread, the servers hold one graph
-	@cargo test -q --locked -p cypher -- --ignored --test-threads=1 $(ARGS)
+	@cargo test -q --locked -p integration -- --ignored --test-threads=1 $(or $(ARGS),drivers::cypher::)
 	@cargo test -q --locked -p arms --test engines --test ingest --test typed -- --ignored --test-threads=1 $(ARGS)
 
 sparql-up: ## pull the QLever and Jena Fuseki images the SPARQL driver starts by digest (the driver itself starts and removes its containers)
@@ -101,7 +101,7 @@ sparql-down: ## remove, by the container id recorded at start, every container t
 	@for f in target/sparql/records/*.cid target/tmp/sparql/records/*.cid; do [ -f "$$f" ] || continue; docker rm -f "$$(cat $$f)" >/dev/null 2>&1 || true; done
 
 sparql-test: ## every live test of the SPARQL driver and of its arms against Fuseki and QLever in Docker (ignored by default; one at a time, then cleaned up)
-	@status=0; cargo test -q --locked -p sparql -- --ignored --test-threads=1 $(ARGS) || status=$$?; \
+	@status=0; cargo test -q --locked -p integration -- --ignored --test-threads=1 $(or $(ARGS),drivers::sparql::) || status=$$?; \
 		cargo test -q --locked -p arms --test sparql -- --ignored --test-threads=1 $(ARGS) || status=$$?; \
 		$(MAKE) sparql-down; exit $$status
 
@@ -123,7 +123,7 @@ fetch: ## download the pinned repositories of the registry into tests/resources/
 	@node tests/resources/fetch.mjs $(ARGS)
 
 parity: ## each language adapter against its downloaded repository and Archify's graph of it (make fetch first)
-	@cargo test -q --release --locked -p code --test repos -- --ignored $(ARGS)
+	@cargo test -q --release --locked -p integration -- --ignored $(or $(ARGS),code::repos::)
 
 repos: ## regression over the real repositories of tests/resources/repos.json: reanalyse, compare, time (report in .ergon/reports/repos)
 	@cargo build -q --release --locked -p cli
@@ -143,12 +143,12 @@ acceptance: fetch ## end to end on every registry repository: adapters at parity
 	@$(MAKE) --no-print-directory boundaries
 	@$(MAKE) --no-print-directory duplicates
 	@$(MAKE) --no-print-directory integration ARGS="engine.spec.mjs annotators.spec.mjs lazy.spec.mjs"
-	@cargo test -q --release --locked -p code --test annotators -- --ignored --nocapture --test-threads=1
+	@cargo test -q --release --locked -p integration code::annotators:: -- --ignored --nocapture --test-threads=1
 	@$(MAKE) --no-print-directory cascade
 
 cascade: ## the async work on django: inline = async bytes under every tuning, cancel leaves no process, over the limit is refused, cost per tuning (report in .ergon/reports/cascade)
 	@node tests/resources/fetch.mjs django
-	@cargo test -q --release --locked -p cli --test work django_ -- --ignored --nocapture --test-threads=1 $(ARGS)
+	@cargo test -q --release --locked -p integration cli::work::django::django_ -- --ignored --nocapture --test-threads=1 $(ARGS)
 
 integration: wasm synth fetch ## the renderer driven by Playwright: every case, judged by indicator (report in .ergon/reports/acceptance)
 	@cargo build -q --release --locked -p cli

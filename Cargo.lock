@@ -1298,6 +1298,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "integration"
+version = "0.1.0"
+dependencies = [
+ "code",
+ "content",
+ "cypher",
+ "engine",
+ "jobs",
+ "kernel",
+ "oxigraph",
+ "port",
+ "rayon",
+ "sdk",
+ "serde_json",
+ "sparql",
+ "tokio",
+ "toml",
+]
+
+[[package]]
 name = "is-macro"
 version = "0.3.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"

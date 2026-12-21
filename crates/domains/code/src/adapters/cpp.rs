@@ -432,3 +432,6 @@ impl Language for Cpp {
         Box::new(Includes::of(tree))
     }
 }
+
+#[cfg(test)]
+mod tests;

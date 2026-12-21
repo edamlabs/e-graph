@@ -36,3 +36,6 @@ impl Language for C {
         Box::new(Includes::of(tree))
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -86,3 +86,6 @@ impl Language for Java {
         Box::new(Project::of(tree, files))
     }
 }
+
+#[cfg(test)]
+mod tests;

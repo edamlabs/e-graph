@@ -59,3 +59,6 @@ impl Schedule<'_> {
         gather
     }
 }
+
+#[cfg(test)]
+mod tests;

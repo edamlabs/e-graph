@@ -229,3 +229,6 @@ impl Scope for Project<'_> {
             .collect()
     }
 }
+
+#[cfg(test)]
+mod tests;

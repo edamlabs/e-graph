@@ -42,7 +42,7 @@ Resolver::new().with("file", FilePort::rooted(dir)?).resolve(&lookup, &[ids], De
   The text of a stale node is never returned. `missing`: no port serves the scheme, or the file cannot be read or lies
   outside the root.
 - A node without a locator is absent from the answer. A file node answers the whole text (lossy where not UTF-8).
-- Gate: `crates/content/tests/resolve.rs`.
+- Gate: `tests/integration/tests/content/resolver.rs`.
 
 ## The door
 
@@ -57,7 +57,7 @@ GET /content?node=<id>&depth=node|subtree
   query is a 400. Reads run in `spawn_blocking`. Answers are open to any origin.
 - `depth=subtree` of a container answers every file and function below it: a file's text and its functions' repeat
   each other, so ask a subtree where it is small.
-- Gate: `crates/cli/tests/serve.rs` (a live process over HTTP: text equals the file's bytes at the range; an edited
+- Gate: `tests/integration/tests/cli/serve.rs` (a live process over HTTP: text equals the file's bytes at the range; an edited
   file answers `stale`, a removed one `missing`).
 
 ## The viewer
@@ -87,5 +87,5 @@ file gives its nodes none and a `refused` record in the job's document (`10-ENGI
 Both SDKs carry it: `Declare::content` and `NodeView.content` in Rust, `content = Content.NODE` and `NodeInput.content`
 in Python.
 
-Gate: `crates/engine/tests/annotate.rs`, `crates/domains/code/tests/locator.rs` (every language),
-`crates/sdk/tests/sdk.rs`, `sdk/python/tests/integration/sdk/test_stdio.py`.
+Gate: `tests/integration/tests/engine/annotate.rs`, `tests/integration/tests/code/locator.rs` (every language),
+`tests/integration/tests/sdk/typed.rs`, `sdk/python/tests/integration/sdk/test_stdio.py`.

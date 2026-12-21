@@ -200,3 +200,6 @@ pub fn convert(reader: impl Read, format: RdfFormat) -> Result<Converted> {
         dropped,
     })
 }
+
+#[cfg(test)]
+mod tests;

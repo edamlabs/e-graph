@@ -50,3 +50,6 @@ impl Language for Script {
         Box::new(Project::of(tree))
     }
 }
+
+#[cfg(test)]
+mod tests;

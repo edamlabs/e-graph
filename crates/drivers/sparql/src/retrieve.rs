@@ -212,3 +212,6 @@ pub fn retrieve(store: &dyn Triplestore, mapping: &Mapping, request: &Retrieve) 
         Retrieve::Subgraph { id, hops, direction } => reader.subgraph(id, hops.get(), *direction),
     }
 }
+
+#[cfg(test)]
+mod tests;

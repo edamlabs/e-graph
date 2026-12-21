@@ -21,8 +21,7 @@ fn resources() -> PathBuf {
 }
 
 fn fixture() -> Graph {
-    let driver =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../crates/drivers/cypher/tests/resources/graph.json");
+    let driver = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tests/resources/drivers/flat.json");
     serde_json::from_str(&std::fs::read_to_string(driver).unwrap()).unwrap()
 }
 

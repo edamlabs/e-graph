@@ -97,7 +97,7 @@ egraph/
       i18n/                  interface string dictionaries
     demo/                    demo page that loads a projection
     tests/                   renderer tests (vitest)
-  tests/
+  tests/                     unit tests live inside their module (src/<path>/tests.rs); integration and bench tests live here
     resources/
       contracts/             minimal example of each contract
       archify/<dataset>/     Archify sample data converted to graph.json
@@ -110,7 +110,8 @@ egraph/
       support/               indicators, bars and the Playwright reporter
       oracle/                Archify's original computation, for comparison
       repos/                 regression, parity and the Archify rules against the registry's checkouts
-    integration/
+    integration/             the workspace's integration tests: one test binary (tests/main.rs) mirroring crates/
+      tests/                 kernel · content · engine · jobs · sdk · cli · code · drivers/{port,cypher,sparql}; support/ holds the toy domain and the egraph binary builder
       drivers/               up.sh and down.sh: the Cypher servers as containers
     bench/                   the Python bench harness (ebench)
   docs/

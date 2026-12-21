@@ -205,3 +205,6 @@ impl Driver for Provider {
         Self::retrieve(self, request).await
     }
 }
+
+#[cfg(test)]
+mod tests;

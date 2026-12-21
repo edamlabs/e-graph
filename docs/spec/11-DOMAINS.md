@@ -83,8 +83,9 @@ Gate: e-law `natures.crate-imports`.
 
 ## Tests
 
-`crates/domains/<name>/tests/`: one file per entity kind (its parser on fixtures), `engine.rs` (the model and the
-emitted documents), `repos.rs` (`#[ignore]`d rows against the downloaded repositories, run by `make parity`). The
+Unit tests sit inside their module (`src/<path>/tests.rs`, declared by `#[cfg(test)] mod tests;`): the adapters' parsers
+on inline sources. Integration tests sit in `tests/integration/tests/code/`: `engine.rs` (the model and the emitted
+documents), `repos.rs` (`#[ignore]`d rows against the downloaded repositories, run by `make parity`). The
 registry of repositories is `tests/resources/repos.json`; checkouts live under `tests/resources/repos/`
 (git-ignored, `make fetch`).
 

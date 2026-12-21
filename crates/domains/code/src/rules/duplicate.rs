@@ -268,3 +268,6 @@ impl Duplicate<'_> {
             .collect()
     }
 }
+
+#[cfg(test)]
+mod tests;

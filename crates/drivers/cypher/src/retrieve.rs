@@ -105,3 +105,6 @@ async fn answer_path<R: Reader>(reader: &R, from: &str, to: &str) -> Result<Answ
     }
     Ok(Answer::Path(reader.path(from, to).await?))
 }
+
+#[cfg(test)]
+mod tests;

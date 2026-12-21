@@ -1,0 +1,176 @@
+//! `compat.toml` is the one statement of what this driver targets; this gate keeps it equal to the code, the lockfile
+//! and the live tests, with no Docker.
+
+#![allow(clippy::unwrap_used, reason = "a missing key or file is the gate failing")]
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use kernel::model::graph;
+use port::retrieve::Shape;
+use sparql::bank::{FUSEKI_IMAGE, QLEVER_IMAGE};
+use toml::{Table, Value};
+
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../crates/drivers/sparql")
+}
+
+fn manifest() -> Table {
+    fs::read_to_string(root().join("compat.toml")).unwrap().parse().unwrap()
+}
+
+fn text<'a>(table: &'a Table, key: &str) -> &'a str {
+    table.get(key).and_then(Value::as_str).unwrap()
+}
+
+fn engines(manifest: &Table) -> Vec<&Table> {
+    manifest["engine"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e.as_table().unwrap())
+        .collect()
+}
+
+fn engine<'a>(manifest: &'a Table, name: &str) -> &'a Table {
+    engines(manifest).into_iter().find(|e| text(e, "name") == name).unwrap()
+}
+
+fn locked(package: &str) -> String {
+    let lock: Table = fs::read_to_string(root().join("../../../Cargo.lock"))
+        .unwrap()
+        .parse()
+        .unwrap();
+    lock["package"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["name"].as_str() == Some(package))
+        .map(|p| text(p.as_table().unwrap(), "version").to_owned())
+        .unwrap()
+}
+
+/// Every Rust file below `dir`.
+fn rust_files(dir: &Path) -> Vec<PathBuf> {
+    fs::read_dir(dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .flat_map(|path| if path.is_dir() { rust_files(&path) } else { vec![path] })
+        .filter(|path| path.extension().is_some_and(|ext| ext == "rs"))
+        .collect()
+}
+
+/// The tests that name the engines: the unit tests inside the crate's modules and the integration tests of its door.
+fn tests_source() -> String {
+    let door = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/drivers/sparql");
+    rust_files(&root().join("src"))
+        .into_iter()
+        .filter(|path| path.ends_with("tests.rs"))
+        .chain(
+            rust_files(&door)
+                .into_iter()
+                .filter(|path| !path.ends_with("compat.rs")),
+        )
+        .map(|path| fs::read_to_string(path).unwrap())
+        .collect()
+}
+
+#[test]
+fn compat_version_is_the_crates() {
+    assert_eq!(text(&manifest(), "version"), env!("CARGO_PKG_VERSION"));
+}
+
+#[test]
+fn compat_states_no_algorithm() {
+    assert!(
+        engines(&manifest()).iter().all(|e| !e.contains_key("algorithms")),
+        "the driver runs no algorithm: tests/bench/arms owns them"
+    );
+}
+
+#[test]
+fn compat_contract_is_what_the_core_emits() {
+    assert_eq!(
+        text(manifest()["contract"].as_table().unwrap(), "consumes"),
+        graph::SCHEMA
+    );
+}
+
+/// An image by digest: what the manifest tested is what the bank runs and Make pulls, never a floating tag.
+fn pinned(found: &toml::Table) -> String {
+    format!("{}@{}", text(found, "image"), text(found, "digest"))
+}
+
+#[test]
+fn compat_images_are_the_banks() {
+    let manifest = manifest();
+    assert_eq!(pinned(engine(&manifest, "qlever")), QLEVER_IMAGE);
+    assert_eq!(pinned(engine(&manifest, "fuseki")), FUSEKI_IMAGE);
+}
+
+#[test]
+fn compat_images_are_the_ones_make_pulls() {
+    let makefile = fs::read_to_string(root().join("../../../Makefile")).unwrap();
+    for found in engines(&manifest()).into_iter().filter(|e| e.contains_key("image")) {
+        let pull = format!("docker pull {}", pinned(found));
+        assert!(makefile.contains(&pull), "`{pull}` is not in the Makefile");
+    }
+}
+
+#[test]
+fn compat_clients_are_the_locked_ones() {
+    for found in engines(&manifest()).into_iter().filter(|e| e.contains_key("client")) {
+        assert_eq!(
+            text(found, "client_version"),
+            locked(text(found, "client")),
+            "{}",
+            text(found, "name")
+        );
+    }
+}
+
+#[test]
+fn compat_embedded_engine_is_its_crate() {
+    let manifest = manifest();
+    assert_eq!(text(engine(&manifest, "oxigraph"), "server"), locked("oxigraph"));
+}
+
+#[test]
+fn compat_tested_engines_have_a_test_named_after_them() {
+    let source = tests_source();
+    for found in engines(&manifest())
+        .into_iter()
+        .filter(|e| text(e, "status") == "tested")
+    {
+        let name = text(found, "name");
+        assert!(
+            source.contains(&format!("fn {name}_")),
+            "`{name}` is tested but no test is named `{name}_...`"
+        );
+    }
+}
+
+#[test]
+fn compat_retrieval_is_every_question_each_engine_answers() {
+    let questions: Vec<&str> = Shape::ALL.iter().map(|shape| shape.name()).collect();
+    for found in engines(&manifest()) {
+        let name = text(found, "name");
+        let words = |key: &str| -> Vec<&str> {
+            found[key]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| v.as_str().unwrap())
+                .collect()
+        };
+        assert_eq!(words("retrieval"), questions, "{name} answers every question");
+        assert!(
+            words("retrieval_client").iter().all(|asked| questions.contains(asked)),
+            "{name} composes only questions it answers"
+        );
+        assert!(
+            tests_source().contains(&format!("fn {name}_retrieval_matches_the_oracle")),
+            "`{name}` has no test `{name}_retrieval_matches_the_oracle`"
+        );
+    }
+}

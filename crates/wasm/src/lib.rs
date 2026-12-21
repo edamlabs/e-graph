@@ -54,3 +54,6 @@ pub fn validate(graph: &str, view: &str) -> Result<(), JsValue> {
 pub fn project(graph: &str, view: &str, cut: &str) -> Result<String, JsValue> {
     project_text(graph, view, cut).map_err(|e| JsValue::from_str(&e))
 }
+
+#[cfg(test)]
+mod tests;

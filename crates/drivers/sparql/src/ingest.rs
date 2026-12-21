@@ -2,3 +2,6 @@
 
 pub mod counts;
 pub mod rdf;
+
+#[cfg(test)]
+mod tests;

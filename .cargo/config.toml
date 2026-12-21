@@ -1,3 +1,5 @@
 [env]
 ### lbug's build script downloads its prebuilt library from the latest Ladybug release unless pinned; keep it the locked crate's.
 LBUG_VERSION = "0.23.1"
+### Ladybug maps 8 TiB of address space per open database; past sixteen at once in one process the next map fails. The Cypher door's unit tests share one process, so no test run goes wider than twelve.
+RUST_TEST_THREADS = { value = "12", force = false }

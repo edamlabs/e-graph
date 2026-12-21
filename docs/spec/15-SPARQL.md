@@ -27,7 +27,7 @@ moving never touches the core. `compat.toml` is the single source, with the same
 1.1 N-Triples, N-Quads; RDF-star declared unused), `[[engine]]` (image or crate, tested version, status, date, client)
 and `[[deviation]]`. Two things it records that the code does not pin: the QLever and Fuseki images are pulled as
 `latest`, so the tested build is its source revision (QLever `865503d`) or version (Fuseki 6.3.0) plus the image digest;
-Oxigraph is the crate, 0.5.14. `cargo test -p sparql --test compat` (no Docker) holds it equal to the bank's image
+Oxigraph is the crate, 0.5.14. `cargo test -p integration drivers::sparql::compat` (no Docker) holds it equal to the bank's image
 names, the Makefile's `docker pull`, `Cargo.lock`, `graph::SCHEMA` and the `<engine>_...` live tests. Release tag:
 `sparql-vX.Y.Z`.
 

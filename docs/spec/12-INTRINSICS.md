@@ -70,7 +70,7 @@ Edges, as the adapters settle them:
 - C++: `n::f` reads as a `method` owned by `n` even when `n` is a namespace; `main` inside a named namespace is no
   entry; `friend` definitions are free functions.
 
-Gate: the core's `intrinsics` tests (`crates/kernel/tests/intrinsics.rs`); each adapter's fixture asserting every
+Gate: the core's `intrinsics` tests (`crates/kernel/src/rollup/tests.rs`); each adapter's fixture asserting every
 function's traits.
 
 ## Loading: intrinsics at once, extrinsics on demand
@@ -101,11 +101,11 @@ GET /slice?node=<id>&depth=node|subtree
   `source.range.end - start` over those nodes. A whole-file node (a `uri`, no range) counts no bytes: the file's size is
   the content crate's business, and its functions' ranges already count the text. `kernel::lookup::Lookup::load`
   answers from tables built once with the index (O(n)), in O(levels · log n) per ask: it never walks the subtree.
-  Gate: `crates/kernel/tests/load.rs` (against a naive walk, every node), `crates/cli/tests/serve.rs`.
+  Gate: `crates/kernel/src/load/tests.rs` (against a naive walk, every node), `tests/integration/tests/cli/serve.rs`.
 - `/slice` is the structure of a slice, for an exporter: the nodes `depth` reaches (the node first, depth first), as the
   graph holds them, and the edges whose two ends are both among them, in the graph's order
   (`kernel::lookup::Lookup::cut`, one pass over the edges). Layers and content are their own asks.
-  Gate: `crates/kernel/tests/lookup.rs`, `crates/cli/tests/serve.rs`.
+  Gate: `crates/kernel/src/lookup/tests.rs`, `tests/integration/tests/cli/serve.rs`.
 - Refusals are the core's codes: `unknown-node` (404), `undeclared-namespace` and a malformed query (400).
 
 ### Work on demand
@@ -148,7 +148,7 @@ DELETE /jobs/<id>            → cancel: the worker is signalled by pid and kill
   `/jobs`, without `--jobs`: there is no hidden default directory), `no-root` 404, `unknown-job` 404, `not-ready` 409 (a
   result asked of a job that has not ended), `source-scope` 400.
 
-Gate: `crates/cli/tests/work.rs` (`/annotators`, the preflight, a live door, a stdio cascade probe `tests/resources/annotators/tally.py`, real
+Gate: `tests/integration/tests/cli/work.rs` (`/annotators`, the preflight, a live door, a stdio cascade probe `tests/resources/annotators/tally.py`, real
 workers).
 - The graph is validated and indexed once (`kernel::lookup::Lookup`); a request walks only the subtree asked.
   Answers are open to any origin: the door is local, the viewer is served elsewhere.
@@ -157,6 +157,6 @@ workers).
   projection's items, so panel and filter read it as their own; `data-egraph-lazy` reads `loading`, `ready` or
   `failed`. The demo: `?door=<url>&under=<id,…>`.
 
-Gate: `crates/kernel/tests/lookup.rs`, `crates/cli/tests/serve.rs` (a live door over HTTP), `renderer/tests/lazy.test.js`,
+Gate: `crates/kernel/src/lookup/tests.rs`, `tests/integration/tests/cli/serve.rs` (a live door over HTTP), `renderer/tests/lazy.test.js`,
 `renderer/tests/intrinsics.test.js`, and `tests/acceptance/lazy.spec.mjs` (traits, a click, a preloaded parent, a
 dead door) in `make acceptance`.

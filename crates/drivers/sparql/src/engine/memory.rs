@@ -131,3 +131,6 @@ impl Triplestore for MemoryStore {
         resource::peak_rss_kb()
     }
 }
+
+#[cfg(test)]
+mod tests;

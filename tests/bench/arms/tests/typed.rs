@@ -17,7 +17,7 @@ use port::scope::Scope;
 
 /// The driver fixture: three labels, two edge types, a trait on a node.
 fn fixture() -> Graph {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../crates/drivers/cypher/tests/resources/graph.json");
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tests/resources/drivers/flat.json");
     serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
 }
 

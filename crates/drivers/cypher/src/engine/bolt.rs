@@ -298,3 +298,6 @@ pub fn pinned(engine: Engine, found: &str, pinned: &'static str) -> Result<()> {
         pinned,
     })
 }
+
+#[cfg(test)]
+mod tests;

@@ -57,3 +57,6 @@ impl Slice {
         })
     }
 }
+
+#[cfg(test)]
+mod tests;

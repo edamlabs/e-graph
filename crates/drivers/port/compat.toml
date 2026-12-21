@@ -1,5 +1,5 @@
 # port: no engine, no dialect standard. The identifier rule and scope every driver shares, kept out of the core.
-# It versions apart from the core and from the drivers; `tests/compat.rs` holds this file equal to the code.
+# It versions apart from the core and from the drivers; `tests/integration/tests/drivers/port/compat.rs` holds this file equal to the code.
 schema = "compat/1"
 driver = "port"
 version = "0.1.0"

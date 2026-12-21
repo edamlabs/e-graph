@@ -1,0 +1,34 @@
+[package]
+name = "integration"
+description = "egraph integration tests: every test that spawns a process, writes a tree, reaches a network or a container, or crosses crates end to end"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+### One test binary mirroring `crates/`; `cargo test -p integration <module>::` filters by module.
+[[test]]
+name = "integration"
+path = "tests/main.rs"
+
+[dev-dependencies]
+code.workspace = true
+content.workspace = true
+engine.workspace = true
+jobs.workspace = true
+kernel.workspace = true
+oxigraph.workspace = true
+port.workspace = true
+### The live tests of the Cypher door read back through the arms' own statements, behind `raw`.
+cypher = { workspace = true, features = ["raw"] }
+sdk.workspace = true
+sparql.workspace = true
+rayon.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "time"] }
+toml.workspace = true
+
+[lints]
+workspace = true

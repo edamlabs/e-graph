@@ -5,3 +5,6 @@ pub mod counts;
 pub mod csv;
 pub mod flat;
 pub mod native;
+
+#[cfg(test)]
+mod tests;

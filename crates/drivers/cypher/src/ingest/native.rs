@@ -13,3 +13,6 @@
 pub mod docker;
 pub mod memgraph;
 pub mod neo4j;
+
+#[cfg(test)]
+mod tests;

@@ -371,3 +371,6 @@ impl Registry {
         self.entries.iter().for_each(|e| e.annotator.stop());
     }
 }
+
+#[cfg(test)]
+mod tests;

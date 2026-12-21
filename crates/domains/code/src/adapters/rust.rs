@@ -50,3 +50,6 @@ impl Language for Rust {
         Box::new(Project::of(tree, files))
     }
 }
+
+#[cfg(test)]
+mod tests;

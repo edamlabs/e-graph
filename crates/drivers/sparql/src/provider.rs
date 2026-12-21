@@ -49,3 +49,6 @@ impl Driver for Provider {
         ready(retrieve(self.store.as_ref(), &self.mapping, request))
     }
 }
+
+#[cfg(test)]
+mod tests;

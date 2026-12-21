@@ -1,4 +1,4 @@
-# cypher: what this driver targets, in one place. `tests/compat.rs` holds it equal to the code, Cargo.lock,
+# cypher: what this driver targets, in one place. `tests/integration/tests/drivers/cypher/compat.rs` holds it equal to the code, Cargo.lock,
 # tests/integration/drivers/up.sh and the live tests. Edit here first; the spec (docs/spec/14-DRIVERS.md) points here.
 # The driver ingests and retrieves; it runs no algorithm. What each engine computes natively, and the definition it
 # really computes, is `tests/bench/arms` (src/algo/<category>/<engine>.rs), not stated here.
@@ -84,7 +84,7 @@ verified = "2026-12-18"
 ##### RETRIEVAL #####
 # The basic retrieval of a typed, scoped ingest (docs/spec/14-DRIVERS.md "Retrieval"): `retrieval` is what each engine
 # answers, `retrieval_client` the questions it composes from native statements (one per frontier) because no single
-# statement of its dialect bounds the work. Held equal to port::retrieve::Shape by tests/compat.rs.
+# statement of its dialect bounds the work. Held equal to port::retrieve::Shape by tests/integration/tests/drivers/cypher/compat.rs.
 
 ##### DEVIATIONS (measured; docs/spec/14-DRIVERS.md "Differences measured") #####
 

@@ -55,6 +55,10 @@ view = ["bank"]
 rules = ["model", "facts", "bank"]
 engine = ["*"]
 
+[layout.integration]
+crates = "tests/integration"
+depends = ["*"]
+
 [layout.bench]
 crates = "tests/bench/arms"
 depends = ["kernel", "port", "cypher", "sparql"]

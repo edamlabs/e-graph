@@ -287,3 +287,6 @@ impl<S: Scoped> Annotator for Typed<S> {
         })
     }
 }
+
+#[cfg(test)]
+mod tests;

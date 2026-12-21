@@ -241,3 +241,6 @@ impl Mapping {
         })
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -205,3 +205,6 @@ pub fn named_graph(mapping: &Mapping) -> Result<GraphName> {
     let iri = mapping.graph()?.ok_or(Error::NoScope)?;
     Ok(GraphName::NamedNode(named(&iri)?))
 }
+
+#[cfg(test)]
+mod tests;

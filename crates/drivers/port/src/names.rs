@@ -225,3 +225,6 @@ impl Names {
             .map_or(Ok(()), Err)
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -1,4 +1,4 @@
-# sparql: what this driver targets, in one place. `tests/compat.rs` holds it equal to the code, Cargo.lock,
+# sparql: what this driver targets, in one place. `tests/integration/tests/drivers/sparql/compat.rs` holds it equal to the code, Cargo.lock,
 # the Makefile and the live tests. Edit here first; the spec (docs/spec/15-SPARQL.md) points here.
 # The driver ingests and retrieves; it runs no algorithm. What a bench measures on these stores, and the definition it
 # computes, is `tests/bench/arms` (src/algo/<category>/sparql.rs), not stated here.
@@ -98,7 +98,7 @@ verified = "2026-12-18"
 ##### RETRIEVAL #####
 # The basic retrieval of a typed, scoped ingest (docs/spec/15-SPARQL.md "Retrieval"): `retrieval` is what each engine
 # answers, `retrieval_client` the questions whose depth SPARQL 1.1 cannot say in one statement. Held equal to
-# port::retrieve::Shape by tests/compat.rs.
+# port::retrieve::Shape by tests/integration/tests/drivers/sparql/compat.rs.
 
 ##### DEVIATIONS (measured; docs/spec/15-SPARQL.md) #####
 

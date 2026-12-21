@@ -258,7 +258,7 @@ egraph jobs cancel <id> --dir D
 egraph annotate --graph out/graph.json --doc result.json --out annotated.json
 ```
 
-Acceptance (`make acceptance`, `tests/acceptance/annotators.spec.mjs`, `crates/domains/code/tests/annotators.rs`): on
+Acceptance (`make acceptance`, `tests/acceptance/annotators.spec.mjs`, `tests/integration/tests/code/annotators.rs`): on
 gin, scanned with the probes, every byte outside the annotations equals the plain scan; two runs, one thread against
 sixteen, and a shuffled `annotators.toml` give the same bytes; the crash and the hang probes are records and no process
 outlives the scan; a job answers at once, ends `done`, merges, and a cancelled sleeping one leaves nothing alive; the
@@ -283,7 +283,7 @@ impl NodeAnnotator for Sizer {
 registry.add(Arc::new(Typed::node(Sizer)?))?;
 ```
 
-Gate: `crates/sdk/tests/sdk.rs` — a typed annotator writes the same graph bytes as its hand-written twin; every scope
+Gate: `tests/integration/tests/sdk/typed.rs` and `crates/sdk/src/typed/tests.rs` — a typed annotator writes the same graph bytes as its hand-written twin; every scope
 writes where it targets; a failed run is a record; an input of another scope is refused; sixteen 100 ms calls of one
 batch finish under 300 ms.
 
