@@ -38,7 +38,7 @@ describe('collapse', () => {
     let expand;
     const drawn = [];
     const picked = [];
-    const renderer = { setProjection: (p) => drawn.push(p), select: (s) => picked.push(s), on: (_t, fn) => ((expand = fn), () => {}) };
+    const renderer = { setProjection: (p) => drawn.push(p), select: (s) => picked.push(s), on: (t, fn) => (t === 'expand' && (expand = fn), () => {}) };
     const session = explore({ renderer, core, graph: {}, view: {} });
     expand({ index: 1 });
     expect(calls).toEqual([EMPTY_CUT, { expanded: ['a/b'], collapsed: [] }]);

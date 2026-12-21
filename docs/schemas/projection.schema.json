@@ -27,7 +27,8 @@
     "strategy": {
       "enum": [
         "dependency-layers",
-        "containment"
+        "containment",
+        "flow"
       ]
     },
     "containers": {

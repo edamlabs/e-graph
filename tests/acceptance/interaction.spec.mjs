@@ -160,3 +160,21 @@ test.describe('fold', { tag: '@interaction' }, () => {
     expect(await count(page)).toBeGreaterThan(shallow);
   });
 });
+
+test.describe('strategy', { tag: '@interaction' }, () => {
+  test('the selector re-projects through the core and keeps the cut; a bare projection has none', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await open(page, { graph: SYNTH, depth: 2 });
+    const picker = page.locator('select.egraph-strategy');
+    await expect(picker).toHaveValue('dependency-layers');
+    await page.locator('.egraph-lbl.folded:visible').first().click();
+    await page.getByRole('button', { name: 'Unfold contents' }).click();
+    await expect(page.locator('nav span').last()).toContainText('open 1');
+    await page.getByRole('button', { name: 'Clear selection' }).click();
+    await picker.selectOption('flow');
+    await expect(picker).toHaveValue('flow');
+    await expect(page.locator('nav span').last()).toContainText('open 1');
+    await open(page, { src: projectionUrl('archify') });
+    await expect(page.locator('select.egraph-strategy')).toHaveCount(0);
+  });
+});

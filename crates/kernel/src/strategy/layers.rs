@@ -9,7 +9,14 @@ use crate::strategy::{Ground, Shape, Strategy};
 
 /// Grows the tree from the most relied-upon container along the strongest relations.
 #[derive(Debug, Clone, Copy)]
-pub(crate) struct Layers;
+pub(crate) struct Layers<'v> {
+    /// The labels that order containers.
+    pub relations: &'v [String],
+    /// The prop whose text breaks growth ties; the node's name when absent.
+    pub tiebreak: Option<&'v str>,
+    /// Whether each cycle group becomes a signal.
+    pub cycles: bool,
+}
 
 /// Adjacency of the container graph, both directions, targets ascending.
 struct Adjacency {
@@ -31,23 +38,6 @@ impl Adjacency {
             inn_first[b].push(ground.first.get(&(a, b)).copied());
         });
         Self { out, inn, inn_first }
-    }
-}
-
-impl Components {
-    /// Longest chain down to a group with no outgoing relation, one pass in Tarjan order.
-    fn layers(&self, adjacency: &Adjacency) -> Vec<usize> {
-        let mut layer = vec![0; self.members.len()];
-        (0..self.members.len()).for_each(|g| {
-            layer[g] = self.members[g]
-                .iter()
-                .flat_map(|&v| adjacency.out[v].iter())
-                .filter(|&&(b, _)| self.of[b] != g)
-                .map(|&(b, _)| layer[self.of[b]] + 1)
-                .max()
-                .unwrap_or(0);
-        });
-        layer
     }
 }
 
@@ -170,7 +160,7 @@ impl Growth {
     }
 }
 
-impl Layers {
+impl Layers<'_> {
     /// Highest `reach`, then `fan_in`, then size; the smallest index on a full tie.
     fn trunk(reach: &[usize], fan_in: &[usize], sizes: &[f64]) -> Option<usize> {
         (0..reach.len()).reduce(|best, v| {
@@ -211,14 +201,14 @@ impl Layers {
     }
 }
 
-impl Layers {
+impl Layers<'_> {
     /// The shape, growing branches with the heap (`heap`) or with the direct quadratic scan kept as reference.
     fn shape(ground: &Ground<'_>, heap: bool) -> Shape {
         let n = ground.names.len();
         let adjacency = Adjacency::new(ground);
         let graph = Digraph::new(n, ground.edges.keys().copied());
         let groups = graph.components();
-        let group_layer = groups.layers(&adjacency);
+        let layer = groups.heights(&graph);
         let reach = groups.reach(&graph);
         let fan_in: Vec<usize> = adjacency.inn.iter().map(Vec::len).collect();
         let fan_out: Vec<usize> = adjacency.out.iter().map(Vec::len).collect();
@@ -252,7 +242,6 @@ impl Layers {
             }
             next = Self::next_root(&growth, &adjacency, &groups, &reach, &ground.sizes);
         }
-        let layer: Vec<usize> = (0..n).map(|v| group_layer[groups.of[v]]).collect();
         let mut rank = vec![0; n];
         growth.order.iter().for_each(|&m| {
             rank[m] = growth.parent[m].map_or(0, |p| {
@@ -286,9 +275,21 @@ impl Layers {
     }
 }
 
-impl Strategy for Layers {
+impl Strategy for Layers<'_> {
     fn run(&self, ground: &Ground<'_>) -> Shape {
         Self::shape(ground, true)
+    }
+
+    fn relations(&self) -> Option<&[String]> {
+        Some(self.relations)
+    }
+
+    fn tiebreak(&self) -> Option<&str> {
+        self.tiebreak
+    }
+
+    fn cycles(&self) -> bool {
+        self.cycles
     }
 }
 
@@ -323,6 +324,8 @@ mod tests {
                 sizes: sizes.iter().take(n).map(|&s| f64::from(s)).collect(),
                 edges: &edges,
                 first: &first,
+                parent: vec![None; n],
+                depth: vec![0; n],
             };
             prop_assert_eq!(Layers::shape(&ground, true), Layers::shape(&ground, false));
         }

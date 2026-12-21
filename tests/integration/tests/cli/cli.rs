@@ -268,3 +268,34 @@ fn the_annotated_graph_validates_and_projects_to_the_committed_projection() {
     assert!(out.status.success(), "{}", stderr(&out));
     assert_eq!(fs::read_to_string(&written).unwrap(), committed("projection.json"));
 }
+
+fn project_with(strategy: &str, out: &Path) -> Output {
+    let (graph, view) = (contracts("graph.json"), contracts("view.json"));
+    egraph([
+        OsStr::new("project"),
+        OsStr::new("--graph"),
+        graph.as_os_str(),
+        OsStr::new("--view"),
+        view.as_os_str(),
+        OsStr::new("--strategy"),
+        OsStr::new(strategy),
+        OsStr::new("--out"),
+        out.as_os_str(),
+    ])
+}
+
+#[test]
+fn project_draws_the_strategy_asked_over_the_views() {
+    let written = scratch("projection-containment.json");
+    let out = project_with(r#"{"type":"containment"}"#, &written);
+    assert!(out.status.success(), "{}", stderr(&out));
+    let projection: serde_json::Value = serde_json::from_str(&fs::read_to_string(&written).unwrap()).unwrap();
+    assert_eq!(projection["strategy"], "containment");
+}
+
+#[test]
+fn project_refuses_a_strategy_outside_the_contract() {
+    let out = project_with(r#"{"type":"radial"}"#, &scratch("projection-radial.json"));
+    assert_eq!(out.status.code(), Some(2));
+    assert!(stderr(&out).contains("unknown variant `radial`"), "{}", stderr(&out));
+}

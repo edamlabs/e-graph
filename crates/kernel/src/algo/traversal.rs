@@ -1,10 +1,54 @@
-//! Walks along the edges: breadth-first depths from a source, and transitive reach.
+//! Walks along the edges: breadth-first depths from a source, depth-first back-edges, and transitive reach.
 
 use fixedbitset::FixedBitSet;
 
 use crate::algo::{Components, Digraph};
 
+/// Where a node stands in a depth-first search.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Mark {
+    New,
+    Open,
+    Done,
+}
+
 impl Digraph {
+    /// The edges that close a loop on one iterative depth-first search, sorted: it starts at the nodes with no incoming
+    /// edge, ascending, then at any node still unvisited, ascending, and takes successors ascending. Without them the
+    /// graph is acyclic. O(V + E).
+    #[must_use]
+    pub fn back_edges(&self) -> Vec<(usize, usize)> {
+        let n = self.out.len();
+        let mut mark = vec![Mark::New; n];
+        let mut back = Vec::new();
+        for start in (0..n).filter(|&v| self.inn[v].is_empty()).chain(0..n) {
+            if mark[start] != Mark::New {
+                continue;
+            }
+            mark[start] = Mark::Open;
+            let mut stack = vec![(start, 0)];
+            while let Some(top) = stack.last_mut() {
+                let (v, next) = *top;
+                let Some(&w) = self.out[v].get(next) else {
+                    mark[v] = Mark::Done;
+                    stack.pop();
+                    continue;
+                };
+                top.1 += 1;
+                match mark[w] {
+                    Mark::New => {
+                        mark[w] = Mark::Open;
+                        stack.push((w, 0));
+                    }
+                    Mark::Open => back.push((v, w)),
+                    Mark::Done => {}
+                }
+            }
+        }
+        back.sort_unstable();
+        back
+    }
+
     /// The hops from `source` to every node along the edges, breadth first; `None` where it cannot be reached.
     #[must_use]
     pub fn depths(&self, source: usize) -> Vec<Option<usize>> {

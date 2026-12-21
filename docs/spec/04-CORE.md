@@ -41,6 +41,28 @@ Per the rules of `03-CONTRACTS.md`. Without `limits`, everything is visible.
 - Lifted edges with the same endpoints and label are summed into one `link` with its weight.
 - For the strategy, the **container graph** is built: for each `link` whose label is in `strategy.relations` and whose endpoints are in distinct visible containers, its weight is added to the edge `source container → target container`. Those that stay within one container are counted in `stats.insideLinks`.
 
+### 4. Strategy catalogue
+
+A domain names the kind of its relations; the kind picks the strategy; the view may pick another and tune its
+parameters. Every strategy fills the same container fields (`03-CONTRACTS.md`), each with the one meaning below.
+
+| Kind | Reads `A → B` as | Strategy | Algorithms | Parameters |
+| --- | --- | --- | --- | --- |
+| ordered | A relies on B | `dependency-layers` | Tarjan SCC, condensation layers, bitset reach, max-weight branch growth, height rank | `relations`, `emitCycleSignals`, `tiebreak` |
+| hierarchy | — (containment only) | `containment` | containment forest, depth | none |
+| flow | B follows A, so B relies on A | `flow` | DFS back-edges, topological generations, bitset reach, max-weight parent | `relations` |
+
+One meaning per field, whatever the strategy:
+
+| Field | Meaning | `dependency-layers` | `containment` | `flow` |
+| --- | --- | --- | --- | --- |
+| `layer` | absolute level | longest path to a group with no outgoing relation | `depth` | topological generation over forward edges |
+| `rank` | level within its tree | height rank (§4a) | `depth` | `layer` minus its root's `layer` |
+| `component`, `inCycle` | cycle group, and whether it has more than one member | Tarjan group | itself, false | Tarjan group (a loop) |
+| `reach` | containers that rely on it, transitively | containers reaching it | descendant containers | containers downstream of it |
+| `fanIn`, `fanOut` | direct dependants, direct dependencies | distinct sources, targets | children, 1 if it has a parent | distinct successors, predecessors |
+| `treeParent`, `branchWeight` | the drawn tree, and the weight of the relation along its branch | branch growth | `containmentParent` | heaviest forward predecessor |
+
 ### 4a. Strategy `dependency-layers`
 
 Reproduces the computation of Archify's Atlas 3D view, generalised. Recall that `A → B` means "A relies on B".
@@ -82,8 +104,29 @@ For domains with no ordering relation.
 - The trunk is the root container. If there are several roots, the one with the largest total size (tie-break by smallest index); the others are roots of their own tree.
 - `reach` is the number of descendant containers. `fanIn` is the number of direct children and `fanOut` is 1 if it has a parent and 0 otherwise.
 - Each container is its own group; `inCycle` is always false.
-- `branchWeight` is the number of units below.
+- `branchWeight` is the weight of the relation from the container to its own, 0 when there is none and at a root; every
+  other relation is a thread (§5), so branches, threads and inside links still add up to the links.
 - There is no container graph to order by, but `links` between units of different containers are still aggregated as `threads`.
+
+### 4c. Strategy `flow`
+
+For processes: steps, transitions, agent topologies. `A → B` means B follows A. A loop is drawn, never hidden.
+
+- **Back-edges.** One iterative depth-first search over the container graph: starts at containers with no incoming
+  relation, ascending index, then at any container still unvisited, ascending index; successors in ascending index. An
+  edge to a container still on the stack is a back-edge. Every other edge is forward; forward edges form a DAG.
+- **Layers.** A container's `layer` is 0 if it has no forward predecessor, else 1 plus the largest `layer` of its forward
+  predecessors. Every container gets one, loops included.
+- **Cycle groups.** Tarjan groups over all edges, as in §4a: `component` and `inCycle`. The `cycles` signals follow
+  `emitCycleSignals` only in `dependency-layers`.
+- **Tree.** A container with forward predecessors hangs from the one with the heaviest forward edge; ties: largest
+  `layer`, then smallest index. The others are roots. `rank` is its `layer` minus its root's `layer`.
+- **Reach.** The number of distinct containers reachable from it along forward edges, not counting itself.
+- **Trunk.** The root with the largest `reach`; ties: largest total size, then smallest index.
+- Back-edges and forward edges that are not branches are threads (§5).
+
+Complexity: O(V + E) for the search and the layers, O(V·E/64) for reach by bitsets, as in §4a. The output depends
+only on the projection's container order, which is sorted, never on input order.
 
 ### 5. Branches and threads
 
@@ -149,10 +192,13 @@ Command line (`cli`, binary `egraph`):
 
 ```
 egraph validate --graph graph.json --view view.json
-egraph project  --graph graph.json --view view.json --out projection.json
+egraph project  --graph graph.json --view view.json [--cut cut.json] [--strategy JSON] --out projection.json
 egraph annotate --graph graph.json --doc a.json [--doc b.json ...] --out annotated.json
 egraph relabel  graph.json --rules relabel.json --out relabeled.json
 ```
+
+`--strategy` replaces the view's strategy with one of the catalogue (§4), written as the view contract writes it:
+`--strategy '{"type":"flow","relations":["next"]}'`. `egraph serve` takes it too.
 
 Errors go to standard error with their code and the process exits with a non-zero status.
 

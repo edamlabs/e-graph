@@ -82,7 +82,7 @@ Extrinsic layers the view did not preload are asked of `egraph serve`, a door ov
 
 ```text
 egraph serve --graph G --view V [--doc annotation.json …] [--host 127.0.0.1] [--port 45176]   # 0: any free port
-             [--root TREE] [--annotators annotators.toml] [--jobs DIR]
+             [--strategy JSON] [--root TREE] [--annotators annotators.toml] [--jobs DIR]
 GET /projection                                   # byte for byte what `egraph project` writes
 GET /annotations?node=<id>&depth=node|subtree&ns=<a,b>
     → { "node": id, "layers": { id: { ns: { key: value } } }, "rollups": { id: { ns: { key: value } } } }

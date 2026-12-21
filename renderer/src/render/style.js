@@ -68,6 +68,8 @@ export const STYLE = `
 .egraph-tiles div { padding: 9px 11px; border: 1px solid #2a2834; border-radius: 11px; background: #1a1823; }
 .egraph-tiles b { display: block; font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums; }
 .egraph-tiles span { color: #a1a1aa; font-size: 11px; }
+.egraph-pick { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 6px; color: #a1a1aa; font-size: 11.5px; font-weight: 600; letter-spacing: .04em; }
+.egraph-pick select { min-width: 0; height: 28px; padding: 0 8px; border: 1px solid var(--eg-glass-line); border-radius: 8px; background: var(--eg-glass); color: var(--eg-ink); font-size: 12px; }
 .egraph-h { display: flex; justify-content: space-between; gap: 8px; margin: 20px 0 6px; color: #a1a1aa; font-size: 11.5px; font-weight: 600; letter-spacing: .04em; }
 .egraph-h small { color: #71717a; font-weight: 400; letter-spacing: 0; }
 .egraph-rel { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; column-gap: 10px; align-items: center; width: calc(100% + 16px); margin: 0 -8px; padding: 7px 8px; border: 0; border-radius: 9px; background: none; color: var(--eg-ink); text-align: left; font-size: 13px; cursor: pointer; }

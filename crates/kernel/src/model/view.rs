@@ -76,6 +76,10 @@ pub enum Strategy {
         tiebreak: Option<String>,
     },
     Containment,
+    /// A process: `A → B` means B follows A.
+    Flow {
+        relations: Vec<String>,
+    },
 }
 
 impl Strategy {
@@ -85,6 +89,7 @@ impl Strategy {
         match self {
             Self::DependencyLayers { .. } => "dependency-layers",
             Self::Containment => "containment",
+            Self::Flow { .. } => "flow",
         }
     }
 }

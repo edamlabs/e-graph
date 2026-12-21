@@ -31,7 +31,7 @@ use crate::model::annotation::Document;
 use crate::model::graph::Graph;
 use crate::model::projection::Projection;
 use crate::model::relabel::{Relabel, Relabeled};
-use crate::model::view::{self, Cut, View};
+use crate::model::view::{Cut, View};
 use crate::relabel::Relabeling;
 use crate::rollup::Rollup;
 use crate::strategy::Ground;
@@ -79,12 +79,8 @@ pub fn digest(graph: &Graph) -> String {
 pub fn project(graph: &Graph, view: &View, cut: &Cut) -> Result<Projection, Error> {
     let tree = Tree::build(graph, view)?;
     let fold = Fold::build(graph, view, &tree, cut)?;
-    let (relations, tiebreak) = match &view.strategy {
-        view::Strategy::DependencyLayers {
-            relations, tiebreak, ..
-        } => (Some(relations.as_slice()), tiebreak.as_deref()),
-        view::Strategy::Containment => (None, None),
-    };
+    let strategy = strategy::of(&view.strategy);
+    let (relations, tiebreak) = (strategy.relations(), strategy.tiebreak());
     let catalog = Catalog::build(graph, view, &tree, &fold, relations.is_none());
     let lift = Lift::build(graph, &tree, &catalog, relations);
     let census = Census::build(graph, view, &tree);
@@ -104,17 +100,16 @@ pub fn project(graph: &Graph, view: &View, cut: &Cut) -> Result<Projection, Erro
         sizes: catalog.containers.iter().map(|&c| census.size(c)).collect(),
         edges: &lift.edges,
         first: &lift.first,
+        parent: catalog
+            .containers
+            .iter()
+            .map(|&c| tree.parent[c].and_then(|p| catalog.container[p]))
+            .collect(),
+        depth: catalog.containers.iter().map(|&c| tree.depth[c]).collect(),
     };
-    let shape = strategy::of(&view.strategy).run(&ground);
+    let shape = strategy.run(&ground);
     let (mut signals, strongest) = totals::signals(graph, &tree, &catalog);
-    let cycles = matches!(
-        view.strategy,
-        view::Strategy::DependencyLayers {
-            emit_cycle_signals: true,
-            ..
-        }
-    );
-    signals.extend(cycles.then(|| totals::cycles(&shape)).into_iter().flatten());
+    signals.extend(strategy.cycles().then(|| totals::cycles(&shape)).into_iter().flatten());
     let emit = Emit {
         graph,
         view,

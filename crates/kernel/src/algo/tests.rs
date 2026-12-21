@@ -52,3 +52,18 @@ fn a_component_names_each_node_group() {
     assert_ne!(components.of[0], components.of[3]);
     assert_eq!(components.members[components.of[3]], [3, 4]);
 }
+
+#[test]
+fn back_edges_close_each_loop_on_a_search_from_the_sources_first() {
+    assert_eq!(graph().back_edges(), [(2, 0), (4, 3)]);
+}
+
+#[test]
+fn back_edges_start_at_a_source_before_a_smaller_index_inside_the_loop() {
+    assert_eq!(Digraph::new(3, [(0, 1), (1, 0), (2, 1)]).back_edges(), [(0, 1)]);
+}
+
+#[test]
+fn back_edges_of_a_loop_with_no_source_start_at_its_smallest_index() {
+    assert_eq!(Digraph::new(3, [(0, 1), (1, 2), (2, 0)]).back_edges(), [(2, 0)]);
+}

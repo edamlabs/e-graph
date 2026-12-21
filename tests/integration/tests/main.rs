@@ -23,6 +23,7 @@ mod code {
     mod locator;
     mod repos;
     mod rules;
+    mod strategies;
 }
 mod content {
     mod resolver;
