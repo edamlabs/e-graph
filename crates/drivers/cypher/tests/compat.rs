@@ -102,6 +102,19 @@ fn compat_images_are_the_ones_up_sh_starts() {
 }
 
 #[test]
+fn compat_ladybug_library_is_the_locked_crates() {
+    let config: Table = fs::read_to_string(root().join("../../../.cargo/config.toml"))
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert_eq!(
+        config["env"]["LBUG_VERSION"].as_str().unwrap(),
+        locked("lbug"),
+        "lbug downloads its prebuilt library from the latest release unless LBUG_VERSION pins it"
+    );
+}
+
+#[test]
 fn compat_clients_are_the_locked_ones() {
     for found in engines(&manifest()) {
         assert_eq!(

@@ -1,0 +1,3 @@
+[env]
+### lbug's build script downloads its prebuilt library from the latest Ladybug release unless pinned; keep it the locked crate's.
+LBUG_VERSION = "0.23.1"
