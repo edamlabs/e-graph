@@ -127,3 +127,6 @@ impl Fold {
         aggregate
     }
 }
+
+#[cfg(test)]
+mod tests;

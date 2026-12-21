@@ -65,3 +65,6 @@ impl Relabeling {
         Ok(Relabeled { graph, unused })
     }
 }
+
+#[cfg(test)]
+mod tests;

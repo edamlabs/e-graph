@@ -8,11 +8,11 @@
 
 use std::collections::BTreeMap;
 
-use kernel::error::Code;
-use kernel::model::annotation::Annotations;
-use kernel::model::graph::{Graph, Node};
-use kernel::model::projection::{Container, Projection};
-use kernel::model::view::{Cut, View};
+use crate::error::Code;
+use crate::model::annotation::Annotations;
+use crate::model::graph::{Graph, Node};
+use crate::model::projection::{Container, Projection};
+use crate::model::view::{Cut, View};
 use proptest::prelude::*;
 use serde_json::{Value, json};
 
@@ -72,7 +72,7 @@ fn cut(expanded: &[&str], collapsed: &[&str]) -> Cut {
 }
 
 fn run(view: &View, cut: &Cut) -> Projection {
-    kernel::project(&nested(), view, cut).unwrap()
+    crate::project(&nested(), view, cut).unwrap()
 }
 
 fn ids(p: &Projection) -> Vec<&str> {
@@ -238,7 +238,7 @@ fn explicit_lists_hold_against_the_container_budget() {
 #[test]
 fn unknown_cut_ids_fail_typed() {
     for bad in [cut(&["nope"], &[]), cut(&[], &["nope"]), cut(&["a1"], &[])] {
-        let error = kernel::project(&nested(), &containment(&json!({})), &bad).unwrap_err();
+        let error = crate::project(&nested(), &containment(&json!({})), &bad).unwrap_err();
         assert_eq!(error.code, Code::UnknownCutNode);
     }
 }
@@ -293,8 +293,8 @@ proptest! {
         };
         let chosen = Cut { expanded: named(true), collapsed: named(false) };
         let view = containment(&json!({ "maxDepth": depth, "containerBudget": containers, "unitBudget": units }));
-        let whole = kernel::project(&graph, &containment(&json!({})), &Cut::default()).unwrap();
-        let folded = kernel::project(&graph, &view, &chosen).unwrap();
+        let whole = crate::project(&graph, &containment(&json!({})), &Cut::default()).unwrap();
+        let folded = crate::project(&graph, &view, &chosen).unwrap();
         let sum = |p: &Projection| {
             p.containers
                 .iter()

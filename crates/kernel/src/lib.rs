@@ -130,3 +130,6 @@ pub fn project(graph: &Graph, view: &View, cut: &Cut) -> Result<Projection, Erro
     totals::raise(&mut projection);
     Ok(projection)
 }
+
+#[cfg(test)]
+mod tests;

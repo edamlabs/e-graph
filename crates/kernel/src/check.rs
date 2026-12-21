@@ -105,3 +105,6 @@ impl Check {
         })
     }
 }
+
+#[cfg(test)]
+mod tests;

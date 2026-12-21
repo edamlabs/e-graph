@@ -1,6 +1,6 @@
 //! The graph algorithms a domain calls over indices: strongly connected components, cycles, transitive reach.
 
-use kernel::algo::Digraph;
+use crate::algo::Digraph;
 
 /// 0 → 1 → 2 → 0 (a cycle), 2 → 3, 3 → 4, 4 → 3 (a second cycle), 5 → 0, 6 alone.
 fn graph() -> Digraph {

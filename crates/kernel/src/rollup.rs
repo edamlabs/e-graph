@@ -261,3 +261,6 @@ impl Rollup {
             .unwrap_or_default()
     }
 }
+
+#[cfg(test)]
+mod tests;

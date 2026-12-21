@@ -1,6 +1,11 @@
 ##### LAW #####
 catalog = ["rust/eager"]
-roots = ["crates", "tests/bench/arms"]
+roots = ["crates", "tests/bench/arms", "tests/integration"]
+
+### A module's unit tests sit in its `tests.rs`: the catalogue excludes only a `tests/` directory, so the test files are named here.
+[per-file-ignores]
+"crates/**/src/**/tests.rs" = ["symbolon.no-unwrap"]
+"crates/**/src/tests.rs" = ["symbolon.no-unwrap"]
 
 ##### LAYOUT #####
 [layout.core]

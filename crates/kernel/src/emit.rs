@@ -192,3 +192,6 @@ impl Emit<'_> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

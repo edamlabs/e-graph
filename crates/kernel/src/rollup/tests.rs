@@ -6,9 +6,9 @@
     reason = "test helpers: a failed parse or projection is the test failing"
 )]
 
-use kernel::error::Code;
-use kernel::model::graph::Graph;
-use kernel::model::view::{Cut, View};
+use crate::error::Code;
+use crate::model::graph::Graph;
+use crate::model::view::{Cut, View};
 use serde_json::{Value, json};
 
 fn view() -> View {
@@ -51,11 +51,11 @@ fn graph(extra: &Value) -> Graph {
 }
 
 fn code(graph: &Graph) -> Option<Code> {
-    kernel::validate(graph, &view()).err().map(|e| e.code)
+    crate::validate(graph, &view()).err().map(|e| e.code)
 }
 
 fn projected(graph: &Graph) -> Value {
-    serde_json::to_value(kernel::project(graph, &view(), &Cut::default()).unwrap()).unwrap()
+    serde_json::to_value(crate::project(graph, &view(), &Cut::default()).unwrap()).unwrap()
 }
 
 fn find<'v>(value: &'v Value, role: &str, id: &str) -> &'v Value {
@@ -143,7 +143,7 @@ fn projection_traits_ignore_the_preload() {
 fn projection_folded_content_still_rolls_up() {
     let g = graph(&json!({}));
     let cut: Cut = serde_json::from_value(json!({ "collapsed": ["c"] })).unwrap();
-    let p = serde_json::to_value(kernel::project(&g, &view(), &cut).unwrap()).unwrap();
+    let p = serde_json::to_value(crate::project(&g, &view(), &cut).unwrap()).unwrap();
     assert_eq!(p["containers"][0]["traitRollup"]["async"], json!(2));
 }
 
@@ -154,5 +154,5 @@ fn digest_changes_with_traits() {
     let g = graph(&json!({}));
     let mut other = g.clone();
     other.nodes[4].traits.insert("async".into(), json!(false));
-    assert_ne!(kernel::digest(&g), kernel::digest(&other));
+    assert_ne!(crate::digest(&g), crate::digest(&other));
 }

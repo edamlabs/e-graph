@@ -1,6 +1,6 @@
 //! The hex SHA-256 every locator names a file's bytes by.
 
-use kernel::hash::sha256;
+use crate::hash::sha256;
 
 #[test]
 fn the_digest_is_lowercase_hex_of_the_bytes() {

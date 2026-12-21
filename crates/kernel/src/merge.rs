@@ -118,3 +118,6 @@ impl Merge {
         Ok(graph)
     }
 }
+
+#[cfg(test)]
+mod tests;

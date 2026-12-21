@@ -7,12 +7,12 @@
 
 use std::collections::BTreeMap;
 
-use kernel::error::Code;
-use kernel::load::Load;
-use kernel::lookup::Lookup;
-use kernel::model::annotation::Depth;
-use kernel::model::graph::Graph;
-use kernel::model::view::View;
+use crate::error::Code;
+use crate::load::Load;
+use crate::lookup::Lookup;
+use crate::model::annotation::Depth;
+use crate::model::graph::Graph;
+use crate::model::view::View;
 use serde_json::{Value, json};
 
 fn view() -> View {

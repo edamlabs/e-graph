@@ -9,10 +9,10 @@
 
 use std::collections::BTreeMap;
 
-use kernel::model::annotation::Annotations;
-use kernel::model::graph::{Edge, Graph, Node};
-use kernel::model::projection::Projection;
-use kernel::model::view::{self, Cut, Metrics, Role, View};
+use crate::model::annotation::Annotations;
+use crate::model::graph::{Edge, Graph, Node};
+use crate::model::projection::Projection;
+use crate::model::view::{self, Cut, Metrics, Role, View};
 use proptest::prelude::*;
 
 fn view() -> View {
@@ -89,7 +89,7 @@ fn graph(containers: usize, sizes: &[u8], edges: &[(usize, usize, u8)]) -> Graph
 }
 
 fn project(graph: &Graph) -> Projection {
-    kernel::project(graph, &view(), &Cut::default()).unwrap()
+    crate::project(graph, &view(), &Cut::default()).unwrap()
 }
 
 /// Container count, sizes, unit edges and a shuffle seed.

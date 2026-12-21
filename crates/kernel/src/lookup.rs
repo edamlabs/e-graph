@@ -162,3 +162,6 @@ impl Lookup {
         })
     }
 }
+
+#[cfg(test)]
+mod tests;

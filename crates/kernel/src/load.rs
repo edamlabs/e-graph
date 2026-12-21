@@ -119,3 +119,6 @@ impl Weights {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

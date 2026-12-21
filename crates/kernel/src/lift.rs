@@ -75,3 +75,6 @@ impl Lift {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

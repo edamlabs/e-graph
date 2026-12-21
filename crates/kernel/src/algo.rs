@@ -9,3 +9,6 @@ mod traversal;
 
 pub use components::Components;
 pub use digraph::Digraph;
+
+#[cfg(test)]
+mod tests;

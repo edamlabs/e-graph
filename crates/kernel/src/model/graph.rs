@@ -107,3 +107,6 @@ pub struct Signal {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub props: Option<Value>,
 }
+
+#[cfg(test)]
+mod tests;
