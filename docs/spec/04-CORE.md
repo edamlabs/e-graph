@@ -151,6 +151,7 @@ Command line (`egraph-cli`, binary `egraph`):
 egraph validate --graph graph.json --view view.json
 egraph project  --graph graph.json --view view.json --out projection.json
 egraph annotate --graph graph.json --doc a.json [--doc b.json ...] --out annotated.json
+egraph relabel  graph.json --rules relabel.json --out relabeled.json
 ```
 
 Errors go to standard error with their code and the process exits with a non-zero status.

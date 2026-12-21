@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "relabel.schema.json",
+  "title": "Relabel 0.1",
+  "type": "object",
+  "required": [
+    "schema"
+  ],
+  "properties": {
+    "schema": {
+      "const": "relabel/0.1"
+    },
+    "nodes": {
+      "$ref": "#/$defs/names"
+    },
+    "edges": {
+      "$ref": "#/$defs/names"
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "names": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}

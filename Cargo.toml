@@ -1,7 +1,7 @@
 ##### WORKSPACE #####
 [workspace]
 resolver = "3"
-members = ["crates/cli", "crates/content", "crates/core", "crates/domains/*", "crates/engine", "crates/jobs", "crates/sdk", "crates/wasm"]
+members = ["crates/cli", "crates/content", "crates/core", "crates/domains/*", "crates/drivers/*", "crates/engine", "crates/jobs", "crates/sdk", "crates/wasm"]
 ### Downloaded repositories carry their own manifests; cargo must never take them for members.
 exclude = ["tests/resources/repos"]
 
@@ -18,6 +18,7 @@ egraph-content = { path = "crates/content", version = "0.1.0" }
 egraph-core = { path = "crates/core", version = "0.1.0" }
 egraph-engine = { path = "crates/engine", version = "0.1.0" }
 egraph-jobs = { path = "crates/jobs", version = "0.1.0" }
+egraph-naming = { path = "crates/drivers/naming", version = "0.1.0" }
 egraph-code = { path = "crates/domains/code", version = "0.1.0" }
 ### jscpd 5.4.3 as its lockfile resolved it: its tokenizer and the detection beneath it, pinned so the tokens never drift.
 cpd-core = "=0.1.23"
@@ -28,6 +29,7 @@ fixedbitset = "0.5.9"
 foldhash = "0.2.0"
 futures-util = { version = "0.3.34", default-features = false, features = ["alloc"] }
 globset = "0.4"
+oxigraph = { version = "0.5.14", default-features = false }
 oxc_allocator = "=0.163.0"
 oxc_ast = "=0.163.0"
 oxc_ast_visit = "=0.163.0"
@@ -52,6 +54,7 @@ tree-sitter-go = "=0.25.0"
 syn = { version = "=3.0.10", features = ["full", "visit"] }
 tree-sitter-java = "=0.23.5"
 thiserror = "2.0.21"
+ureq = { version = "3.6.0", default-features = false }
 tokio = { version = "1", default-features = false, features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 toml = "1.2.3"
 wasm-bindgen = "0.2.130"

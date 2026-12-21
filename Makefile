@@ -12,7 +12,7 @@ SHELL := bash
 MAKEFLAGS += --no-print-directory
 
 ##### TARGETS #####
-.PHONY: help install wasm synth fmt lint test integration fetch parity repos boundaries duplicates acceptance cascade oracle convert project bench deny law check build run clean sdk
+.PHONY: help install wasm synth fmt lint test integration fetch parity repos boundaries duplicates acceptance cascade oracle convert project bench-project bench-data bench bench-test deny law check build run clean sdk drivers-up drivers-down drivers-test sparql-up sparql-down sparql-test ontology
 
 help:
 	@printf "$(BOLD)$(CYAN)e-graph$(RESET) $(GRAY)· cargo · clippy · cargo-deny · e-law · node · vitest · prek$(RESET)\n\n"
@@ -46,14 +46,64 @@ project: ## regenerate projection.json of every Archify dataset with the release
 	@cargo build -q --release --locked -p egraph-cli
 	@for d in tests/resources/archify/*/; do ./target/release/egraph project --graph $$d/graph.json --view $$d/view.json --out $$d/projection.json; done
 
-bench: ## time `egraph project` in release on a synthetic 10k containers / 200k units graph: core apart from I/O
+bench-project: ## time `egraph project` in release on a synthetic 10k containers / 200k units graph: core apart from I/O
 	@node tools/synth/synth.mjs target/bench --seed=1 --containers=10000 --units=200000 --elements=200000 --edges=400000 --signals=100
 	@cargo build -q --release --locked -p egraph-cli
 	@echo "egraph project, 10k containers / 200k units: read + parse + core (target < 1 s) + write"
 	@TIMEFORMAT='total, I/O included: %Rs'; time ./target/release/egraph project --graph target/bench/graph.json --view target/bench/view.json --out target/bench/projection.json --timing
 
+BENCH_DATA ?= .ergon/scratch/query/datasets
+BENCH_PY := tools/bench/.venv/bin/python
+BENCH_REPOS ?= django:py
+
+bench-data: ## download the Graphalytics datasets into BENCH_DATA (git-ignored, checksums verified); convert the scanned repositories of BENCH_REPOS (name:language, after make fetch) to the same layout; SET=retrieval fetches and converts the retrieval datasets instead (LDBC SNB and FinBench, Pokec, ogbg-code2, Graph4Code, Software Heritage), ARGS=<names> narrows it
+ifeq ($(SET),retrieval)
+	@cd tools/bench && uv sync -q
+	@PYTHONPATH=tools/bench/src $(BENCH_PY) -m ebench.fetch $(BENCH_DATA) --kind retrieval $(ARGS) >/dev/null
+	@PYTHONPATH=tools/bench/src $(BENCH_PY) -m ebench.retrieval $(BENCH_DATA)
+else
+	@cd tools/bench && uv sync -q
+	@cargo build -q --release --locked -p egraph-cli
+	@PYTHONPATH=tools/bench/src $(BENCH_PY) -m ebench.fetch $(BENCH_DATA) >/dev/null
+	@for r in $(BENCH_REPOS); do n=$${r%%:*}; l=$${r##*:}; if [ -d tests/resources/repos/$$n ]; then \
+		./target/release/egraph scan tests/resources/repos/$$n --language $$l --out $(BENCH_DATA)/_scans/$$n && \
+		PYTHONPATH=tools/bench/src $(BENCH_PY) -m ebench.convert $(BENCH_DATA)/_scans/$$n/graph.json $(BENCH_DATA)/$$n-imports; \
+		else echo "bench-data: tests/resources/repos/$$n is absent, run make fetch first"; fi; done
+endif
+
+bench: ## arms interleaved over datasets and algorithms, outputs validated, report in .ergon/reports/bench: make bench ARMS=egraph,rustworkx DATASETS=wiki-Talk ALGORITHMS=scc,bfs [THREADS=4] [ROUNDS=n]
+	@cd tools/bench && uv sync -q
+	@cargo build -q --release --locked -p egraph-cli
+	@PYTHONPATH=tools/bench/src $(BENCH_PY) -m ebench.harness --arms "$(ARMS)" --datasets "$(or $(DATASETS),example-directed)" --algorithms "$(ALGORITHMS)" --threads $(or $(THREADS),4) --data $(BENCH_DATA) $(if $(ROUNDS),--rounds $(ROUNDS))
+
+bench-test: ## the bench harness: ruff, ty, then its unit and integration tests (builds the release CLI)
+	@cargo build -q --release --locked -p egraph-cli
+	@cd tools/bench && uv run ruff check src tests && uv run ty check src tests && uv run pytest tests/unit tests/integration $(ARGS)
+
 sdk: ## the Python SDK: ruff, ty, then its unit and integration tests (builds the release CLI)
 	@cd sdk/python && uv run ruff check src tests && uv run ty check src tests && uv run pytest tests/unit tests/integration $(ARGS)
+
+drivers-up: ## Neo4j (+GDS) and Memgraph (+MAGE) as containers on 45790-45792, started by id (needs docker; downloads the GDS jar once)
+	@bash tools/drivers/up.sh
+
+drivers-down: ## stop and remove the containers `drivers-up` started, by the ids it kept
+	@bash tools/drivers/down.sh
+
+drivers-test: ## every live test of the Cypher drivers against the servers (make drivers-up first); one thread, the servers hold one graph
+	@cargo test -q --locked -p egraph-cypher -- --ignored --test-threads=1 $(ARGS)
+
+sparql-up: ## pull the QLever and Jena Fuseki images the SPARQL driver starts by digest (the driver itself starts and removes its containers)
+	@docker pull adfreiburg/qlever@sha256:0feb9ac22d7b8651e98ef3323fcae7db64a35fd13669124352d4374a8d944991
+	@docker pull secoresearch/fuseki@sha256:bf22125520cd0141555413cbf8bfc9273967235ee78c74e811621b996058b8a1
+
+sparql-down: ## remove, by the container id recorded at start, every container the SPARQL driver left behind
+	@for f in target/sparql/records/*.cid target/tmp/sparql/records/*.cid; do [ -f "$$f" ] || continue; docker rm -f "$$(cat $$f)" >/dev/null 2>&1 || true; done
+
+sparql-test: ## every live test of the SPARQL driver against Fuseki and QLever in Docker (ignored by default; one at a time, then cleaned up)
+	@cargo test -q --locked -p egraph-sparql -- --ignored --test-threads=1 $(ARGS); status=$$?; $(MAKE) sparql-down; exit $$status
+
+ontology: ## an ontology (owl, rdf, ttl, nt) as graph.json and view.json: make ontology IN=file OUT=dir
+	@cargo run -q --release --locked -p egraph-sparql --bin egraph-ontology -- --input $(IN) --out $(OUT)
 
 deny: ## advisories, licenses, bans, sources
 	@cargo deny check

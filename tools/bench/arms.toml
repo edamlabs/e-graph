@@ -1,0 +1,36 @@
+# Every arm of the harness is a command of contract bench/1, run from the repository root. `{dataset}` is the
+# dataset directory, `{algorithm}` the algorithm, `{out}` the directory the arm writes, `{threads}` the thread budget.
+# A driver (Cypher, SPARQL) joins by adding a table here; the harness links none.
+
+[arm.egraph]
+command = ["target/release/egraph", "bench-arm", "--dataset", "{dataset}", "--algorithm", "{algorithm}", "--out", "{out}", "--threads", "{threads}"]
+
+[arm.rustworkx]
+command = ["tools/bench/.venv/bin/python", "-m", "ebench.inproc", "--engine", "rustworkx", "--dataset", "{dataset}", "--algorithm", "{algorithm}", "--out", "{out}", "--threads", "{threads}"]
+env = { PYTHONPATH = "tools/bench/src" }
+
+[arm.networkx]
+command = ["tools/bench/.venv/bin/python", "-m", "ebench.inproc", "--engine", "networkx", "--dataset", "{dataset}", "--algorithm", "{algorithm}", "--out", "{out}", "--threads", "{threads}"]
+env = { PYTHONPATH = "tools/bench/src" }
+
+[arm.graspologic]
+command = ["tools/bench/.venv/bin/python", "-m", "ebench.inproc", "--engine", "graspologic", "--dataset", "{dataset}", "--algorithm", "{algorithm}", "--out", "{out}", "--threads", "{threads}"]
+env = { PYTHONPATH = "tools/bench/src" }
+
+[arm.neo4j]
+command = ["target/release/egraph-cypher-arm", "--engine", "neo4j", "--dataset", "{dataset}", "--algorithm", "{algorithm}", "--out", "{out}", "--threads", "{threads}"]
+
+[arm.memgraph]
+command = ["target/release/egraph-cypher-arm", "--engine", "memgraph", "--dataset", "{dataset}", "--algorithm", "{algorithm}", "--out", "{out}", "--threads", "{threads}"]
+
+[arm.ladybug]
+command = ["target/release/egraph-cypher-arm", "--engine", "ladybug", "--dataset", "{dataset}", "--algorithm", "{algorithm}", "--out", "{out}", "--threads", "{threads}"]
+
+[arm.oxigraph]
+command = ["target/release/egraph-sparql-arm", "--engine", "oxigraph", "--dataset", "{dataset}", "--algorithm", "{algorithm}", "--out", "{out}", "--threads", "{threads}"]
+
+[arm.qlever]
+command = ["target/release/egraph-sparql-arm", "--engine", "qlever", "--dataset", "{dataset}", "--algorithm", "{algorithm}", "--out", "{out}", "--threads", "{threads}"]
+
+[arm.fuseki]
+command = ["target/release/egraph-sparql-arm", "--engine", "fuseki", "--dataset", "{dataset}", "--algorithm", "{algorithm}", "--out", "{out}", "--threads", "{threads}"]

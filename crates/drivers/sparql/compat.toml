@@ -1,0 +1,141 @@
+# egraph-sparql: what this driver targets, in one place. `tests/compat.rs` holds it equal to the code, Cargo.lock,
+# the Makefile and the live tests. Edit here first; the spec (docs/spec/15-SPARQL.md) points here.
+# A driver moves apart from the core: bump `version` (and CHANGELOG.md) when a standard, an engine or a client moves.
+schema = "compat/1"
+driver = "egraph-sparql"
+version = "0.1.0"
+release_tag = "egraph-sparql-v0.1.0"
+
+[contract]
+# The core document this driver carries as RDF and reads back. A new core contract is a new line here, never an edit.
+consumes = "graph/0.1"
+
+##### STANDARDS #####
+
+[[standard]]
+name = "SPARQL 1.1 Query"
+version = "W3C Recommendation 2013-03-21"
+used_by = ["oxigraph", "qlever", "fuseki"]
+subset = "SELECT, FROM <graph>, property paths (eg:link*, eg:link+); no aggregation-based graph algorithm exists, so BFS is client-driven, one SELECT per level"
+
+[[standard]]
+name = "SPARQL 1.1 Update"
+version = "W3C Recommendation 2013-03-21"
+used_by = ["oxigraph"]
+subset = "DROP SILENT GRAPH; QLever offers no update, Fuseki replaces through the Graph Store protocol instead"
+
+[[standard]]
+name = "SPARQL 1.1 Graph Store HTTP Protocol"
+version = "W3C Recommendation 2013-03-21"
+used_by = ["fuseki"]
+subset = "PUT ?graph=<g> of N-Triples: replaces that graph alone"
+
+[[standard]]
+name = "RDF 1.1 N-Triples"
+version = "W3C Recommendation 2014-02-25"
+used_by = ["oxigraph", "qlever", "fuseki"]
+subset = "the whole graph/0.1 document as triples; QLever's index input and Fuseki's PUT body"
+
+[[standard]]
+name = "RDF 1.1 N-Quads"
+version = "W3C Recommendation 2014-02-25"
+used_by = ["qlever", "oxigraph", "fuseki"]
+subset = "one file per named graph (scoped ingest); the native loaders of Oxigraph (BulkLoader) and Fuseki (tdb.tdbloader) read it too"
+
+[[standard]]
+name = "RDF-star"
+version = "not used"
+used_by = []
+subset = "edges are resources, not quoted triples: QLever does not read RDF-star and a plain resource is what all three engines accept"
+
+##### ENGINES #####
+
+[[engine]]
+name = "oxigraph"
+status = "tested"
+# Embedded, in memory (`default-features = false`: no RocksDB): the crate is the engine and the client.
+server = "0.5.14"
+tested = ["0.5.14"]
+client = "oxigraph"
+client_version = "0.5.14"
+retrieval = ["lookup", "neighbours", "pattern", "path", "subgraph"]
+retrieval_client = ["path", "subgraph"]
+verified = "2026-12-18"
+
+[[engine]]
+name = "qlever"
+status = "tested"
+image = "adfreiburg/qlever"
+# The bank and Make run the image by digest (`image@digest`, gated); the source revision is its OCI label
+# org.opencontainers.image.revision. `tag` is the tag the digest was pulled under.
+tag = "latest"
+server = "865503d"
+tested = ["865503d5bc3066dc26407697c74d80830652517a"]
+digest = "sha256:0feb9ac22d7b8651e98ef3323fcae7db64a35fd13669124352d4374a8d944991"
+client = "ureq"
+client_version = "3.6.0"
+retrieval = ["lookup", "neighbours", "pattern", "path", "subgraph"]
+retrieval_client = ["path", "subgraph"]
+verified = "2026-12-18"
+
+[[engine]]
+name = "fuseki"
+status = "tested"
+image = "secoresearch/fuseki"
+# Apache Jena Fuseki: the image's FUSEKI_VERSION and JENA_VERSION, read from the local image.
+tag = "latest"
+server = "6.3.0"
+tested = ["6.3.0"]
+digest = "sha256:bf22125520cd0141555413cbf8bfc9273967235ee78c74e811621b996058b8a1"
+client = "ureq"
+client_version = "3.6.0"
+retrieval = ["lookup", "neighbours", "pattern", "path", "subgraph"]
+retrieval_client = ["path", "subgraph"]
+verified = "2026-12-18"
+
+##### RETRIEVAL #####
+# The basic retrieval of a typed, scoped ingest (docs/spec/15-SPARQL.md "Retrieval"): `retrieval` is what each engine
+# answers, `retrieval_client` the questions whose depth SPARQL 1.1 cannot say in one statement. Held equal to
+# egraph_naming::retrieve::Shape by tests/compat.rs.
+
+##### DEVIATIONS (measured; docs/spec/15-SPARQL.md) #####
+
+[[deviation]]
+engine = "qlever"
+text = "no SPARQL Update: a scoped replace writes one N-Quads file per graph and rebuilds the index from every file"
+
+[[deviation]]
+engine = "qlever"
+text = "the unqualified default graph is the union of every graph; a read under FROM <graph> is exact"
+
+[[deviation]]
+engine = "qlever"
+text = "reads no RDF-star"
+
+[[deviation]]
+engine = "fuseki"
+text = "the unqualified default graph is the union of the named graphs (the real one is urn:x-arq:DefaultGraph); a read under FROM <graph> is exact"
+
+[[deviation]]
+engine = "fuseki"
+text = "the image serves TDB1, not TDB2: the native load is tdb.tdbloader (tdb2.tdbloader builds a database the server refuses), offline, and refuses a non-empty directory because it builds a database and cannot replace one graph"
+
+[[deviation]]
+engine = "oxigraph"
+text = "scoped replace is DROP SILENT GRAPH then the bulk loader; rss_kb includes the arm's own copy of the graph"
+
+[[deviation]]
+engine = "all"
+text = "every algorithm of bench/1 except bfs has no SPARQL form: the arm writes unsupported"
+
+[[deviation]]
+engine = "all"
+text = "retrieval path: a property path (eg:link+) says whether a node reaches another, never how far, so one SELECT answers reachable-or-not and the shortest path is a client breadth-first search, one SELECT per level over the frontier"
+
+[[deviation]]
+engine = "all"
+text = "retrieval subgraph is client-driven: one SELECT per hop over the frontier, then the nodes and the edges among them"
+
+[[deviation]]
+engine = "all"
+text = "retrieval pattern compares the node's name as a string literal escaped by bank::literal (quote, backslash, line terminators); every label and type is an IRI the mapping made, never request text"

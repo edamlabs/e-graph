@@ -24,6 +24,7 @@ pub enum Code {
     UndeclaredIntrinsics,
     ReservedNamespace,
     UnknownNode,
+    EmptyLabel,
 }
 
 impl Code {
@@ -50,6 +51,7 @@ impl Code {
             Self::UndeclaredIntrinsics => "undeclared-intrinsics",
             Self::ReservedNamespace => "reserved-namespace",
             Self::UnknownNode => "unknown-node",
+            Self::EmptyLabel => "empty-label",
         }
     }
 }

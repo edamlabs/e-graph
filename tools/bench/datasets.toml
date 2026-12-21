@@ -1,0 +1,319 @@
+# LDBC Graphalytics datasets, https://datasets.ldbcouncil.org/graphalytics/<name>.tar.zst (flat tar: .v .e .properties
+# and the reference outputs). `md5` is the published ETag (single-part uploads); the two big archives are multipart
+# uploads whose ETag is not an md5 of the file, so they carry a `sha256` pinned on 2026-12-18 at the first download
+# (trust on first use) and their published size.
+#
+# The `kind = "retrieval"` entries are the official datasets of the retrieval benchmark (`make bench-data
+# SET=retrieval`); each is one download, `group` joins the downloads of one dataset, and `convert` names the
+# converter of `ebench.ingest` that turns the group, unpacked under `<root>/_raw/<group>`, into `<root>/<group>`:
+# the Graphalytics `.v`, `.e`, `.properties` plus the typed sidecars of `ebench.ingest.layout` (`.vlabel`,
+# `.etype`, `.ids`, and `.vgraph` or `.vprops` where the source has them). An entry with `skip` is recorded and
+# never downloaded. No entry is over 5 GB and the whole kind stays under 15 GB. Pins by source:
+#   LDBC (S3, single-part upload): `md5` is the published ETag; multipart uploads carry a `sha256` pinned on
+#   2026-12-18 at the first download (trust on first use). SNAP (Apache): no digest published, same pin.
+#   Hugging Face: `sha256` is the LFS hash the hub publishes (`x-linked-etag`). archive.org: `md5` is its own
+#   file listing's. Software Heritage's annex: no digest published, `sha256` pinned on first download.
+
+[[dataset]]
+name = "example-directed"
+bytes = 1104
+md5 = "b9edf2f6258968a7b6bebeb12e4bfbdd"
+
+[[dataset]]
+name = "test-bfs-directed"
+bytes = 504
+md5 = "136a2a091e0924b5ba3af10d1c7ecb84"
+
+[[dataset]]
+name = "test-bfs-undirected"
+bytes = 504
+md5 = "50241f9007a2310c197a9fd49e6ee35c"
+
+[[dataset]]
+name = "test-cdlp-directed"
+bytes = 482
+md5 = "92009131338ee1d1e63f102b9a475c52"
+
+[[dataset]]
+name = "test-cdlp-undirected"
+bytes = 475
+md5 = "e2342918f706f957218585544d11398f"
+
+[[dataset]]
+name = "test-pr-directed"
+bytes = 1635
+md5 = "e2ab58fe2f3703a8fa42cd6e806e0aa9"
+
+[[dataset]]
+name = "test-pr-undirected"
+bytes = 1380
+md5 = "8543daf6add990744dec1d704b3c12ce"
+
+[[dataset]]
+name = "test-lcc-directed"
+bytes = 490
+md5 = "879e316e6c1b942ba1501e368db3c5ab"
+
+[[dataset]]
+name = "test-lcc-undirected"
+bytes = 468
+md5 = "3b9c7e24000789262b05f4cfc1ccad68"
+
+[[dataset]]
+name = "test-wcc-directed"
+bytes = 433
+md5 = "861efc67967b4363b97a41393931832a"
+
+[[dataset]]
+name = "test-wcc-undirected"
+bytes = 428
+md5 = "60b30aad379a7f2d4ed6a66aafc53a05"
+
+[[dataset]]
+name = "test-sssp-directed"
+bytes = 603
+md5 = "42f313fb001e0cf977705b0b04a40c86"
+
+[[dataset]]
+name = "test-sssp-undirected"
+bytes = 625
+md5 = "a91797b2cc74614e7e2b43555a12dd71"
+
+[[dataset]]
+name = "wiki-Talk"
+bytes = 36637436
+sha256 = "a575c04743a3511b917a7d1cbd9357b79c04b5262b3d6241ac38ca4d82e3ca60"
+
+[[dataset]]
+name = "cit-Patents"
+bytes = 124908991
+sha256 = "6e27f218ecc9604df59f4904f71958de74da0395dd0e9d9c2f7a7d322101684c"
+
+##### RETRIEVAL #####
+
+# LDBC SNB Interactive v1, Datagen v1.0.0, CsvBasic with LongDateFormatter, and its substitution parameters.
+# Parameters stay as the files they are, under `_raw/<group>/substitution_parameters-sf*/`.
+
+[[dataset]]
+name = "snb-sf0.1"
+kind = "retrieval"
+group = "snb-sf0.1"
+convert = "snb"
+url = "https://datasets.ldbcouncil.org/snb-interactive-v1/social_network-sf0.1-CsvBasic-LongDateFormatter.tar.zst"
+bytes = 18369356
+md5 = "daf184accdbcf79ccfe675057cf8ce14"
+
+[[dataset]]
+name = "snb-sf0.1-params"
+kind = "retrieval"
+group = "snb-sf0.1"
+convert = "snb"
+url = "https://datasets.ldbcouncil.org/snb-interactive-v1-parameters/substitution_parameters-sf0.1.tar.zst"
+bytes = 203161
+md5 = "a47831f2a46269c1e0ece433251c4290"
+
+[[dataset]]
+name = "snb-sf1"
+kind = "retrieval"
+group = "snb-sf1"
+convert = "snb"
+url = "https://datasets.ldbcouncil.org/snb-interactive-v1/social_network-sf1-CsvBasic-LongDateFormatter.tar.zst"
+bytes = 230446796
+sha256 = "3c34eca7f8e8632d5f3bf95921d3adc9cf0dce080acd6a94e3d2624ab704eb63"
+
+[[dataset]]
+name = "snb-sf1-params"
+kind = "retrieval"
+group = "snb-sf1"
+convert = "snb"
+url = "https://datasets.ldbcouncil.org/snb-interactive-v1-parameters/substitution_parameters-sf1.tar.zst"
+bytes = 513588
+md5 = "f805505b386f1cb1cab58f4871b2b736"
+
+# LDBC FinBench SF0.1: the `snapshot/` tables are converted; `raw/` and `incremental/` stay in the archive.
+
+[[dataset]]
+name = "finbench-sf0.1"
+kind = "retrieval"
+group = "finbench-sf0.1"
+convert = "finbench"
+format = "tar.gz"
+url = "https://datasets.ldbcouncil.org/finbench/sf0.1.tar.gz"
+bytes = 66710298
+sha256 = "f0359b5c4515cd5d86349b4a11a7470f6f153e42c5ac21c59e70f5c0d0b37a60"
+
+# SNAP soc-Pokec: friendships, and the profile of every user.
+
+[[dataset]]
+name = "soc-pokec-relationships"
+kind = "retrieval"
+group = "soc-pokec"
+convert = "pokec"
+format = "gz"
+url = "https://snap.stanford.edu/data/soc-pokec-relationships.txt.gz"
+bytes = 132454730
+sha256 = "1a23e0ec8a4e497752125f6b3f01696fea7fcdb696fa61d1e822faf4d0d69b14"
+
+[[dataset]]
+name = "soc-pokec-profiles"
+kind = "retrieval"
+group = "soc-pokec"
+convert = "pokec"
+format = "gz"
+url = "https://snap.stanford.edu/data/soc-pokec-profiles.txt.gz"
+bytes = 435512787
+sha256 = "d4c6b0151cfa3571a7864ea12b06a7c5367e33ecbfe20358cf5420d76e40bad9"
+
+# Code domain. OGB ogbg-code2 (one AST per Python method; MIT), the three splits.
+
+[[dataset]]
+name = "ogbg-code2-test"
+kind = "retrieval"
+group = "ogbg-code2"
+convert = "ogb"
+format = "jsonl"
+url = "https://huggingface.co/datasets/OGB/ogbg-code2/resolve/main/test.jsonl"
+bytes = 170623862
+sha256 = "8b854ba93b43f0e385461b54c84b0d99e838b7c725eae38d77c11e3c88602560"
+
+[[dataset]]
+name = "ogbg-code2-valid"
+kind = "retrieval"
+group = "ogbg-code2"
+convert = "ogb"
+format = "jsonl"
+url = "https://huggingface.co/datasets/OGB/ogbg-code2/resolve/main/valid.jsonl"
+bytes = 192229387
+sha256 = "e3670d4cb0fb7867e5f81288c25bd11ea5a2e73fde72e3756ea90b0b1797dd25"
+
+[[dataset]]
+name = "ogbg-code2-train"
+kind = "retrieval"
+group = "ogbg-code2"
+convert = "ogb"
+format = "jsonl"
+url = "https://huggingface.co/datasets/OGB/ogbg-code2/resolve/main/train.jsonl"
+bytes = 3268256258
+sha256 = "6e007feabf1e1ea56acd4b9b0a91a59102e894eed95da03a934c571de9e45e1b"
+
+# Graph4Code (IBM Research, wala/graph4code): the sample of 150 ETH Py150 programs and the modules file, N-Quads.
+# The sample is kept as a tar and streamed by its converter, which also writes every quad to `<group>.nq.zst`.
+# The full dump is skipped, its two largest groups recorded below.
+
+[[dataset]]
+name = "graph4code-eth150"
+kind = "retrieval"
+group = "graph4code"
+convert = "graph4code"
+format = "tar"
+url = "https://archive.org/download/graph4codev1/eth150_nq.tar"
+bytes = 1678397440
+md5 = "44c25ce1ba64956d2ab6f5de096f8f57"
+
+[[dataset]]
+name = "graph4code-modules"
+kind = "retrieval"
+group = "graph4code"
+convert = "graph4code"
+format = "nq"
+url = "https://archive.org/download/graph4codev1/modules.nq"
+bytes = 998579
+md5 = "b9ced5a0b5ca23d8ae35d26c9bbe22ac"
+
+[[dataset]]
+name = "graph4code-stackoverflow-1"
+kind = "retrieval"
+group = "graph4code-forums"
+skip = "22.9 GB (22928645356 bytes), over the 5 GB cap; stackoverflow_triples_1..5 are each 22-23 GB"
+url = "https://archive.org/download/graph4codev1/stackoverflow_triples_1.nq.bz2"
+
+[[dataset]]
+name = "graph4code-github-1"
+kind = "retrieval"
+group = "graph4code-github"
+skip = "4.0 GB (3970186544 bytes) is under the cap but github_1..4 together are 15.5 GB, over the 15 GB budget; the eth150 sample stands for it"
+url = "https://archive.org/download/graph4codev1/github_1_fixed.nq.bz2"
+
+# Software Heritage, 2019-01-28 popular-3k-python (the smallest Python teaser with a columnar export): the tables
+# of its history and hosting layer, as the parquet files the annex serves. The directory and content tables
+# (`directory.parquet` 2.8 GB, `directory_entry_*`, `content.parquet`) are not fetched: they are the file-tree layer.
+
+[[dataset]]
+name = "swh-origin"
+kind = "retrieval"
+group = "swh-popular-3k-python"
+convert = "swh"
+format = "parquet"
+url = "https://annex.softwareheritage.org/public/dataset/graph/2019-01-28-popular-3k-python/parquet/origin.parquet"
+bytes = 244977
+sha256 = "ceca9cd393cbc04aa534964294dd7ff75b11465ea5447b12f9f3d540df36e0c9"
+
+[[dataset]]
+name = "swh-origin_visit"
+kind = "retrieval"
+group = "swh-popular-3k-python"
+convert = "swh"
+format = "parquet"
+url = "https://annex.softwareheritage.org/public/dataset/graph/2019-01-28-popular-3k-python/parquet/origin_visit.parquet"
+bytes = 2616882
+sha256 = "7ad95d915334c3bce42771437ef24aed409517264789b8018698320175778014"
+
+[[dataset]]
+name = "swh-snapshot"
+kind = "retrieval"
+group = "swh-popular-3k-python"
+convert = "swh"
+format = "parquet"
+url = "https://annex.softwareheritage.org/public/dataset/graph/2019-01-28-popular-3k-python/parquet/snapshot.parquet"
+bytes = 432565
+sha256 = "9618cec821d8e7f900a154fe4430f755aa677dbcdae2052fb14a8b1445a32289"
+
+[[dataset]]
+name = "swh-snapshot_branches"
+kind = "retrieval"
+group = "swh-popular-3k-python"
+convert = "swh"
+format = "parquet"
+url = "https://annex.softwareheritage.org/public/dataset/graph/2019-01-28-popular-3k-python/parquet/snapshot_branches.parquet"
+bytes = 55401058
+sha256 = "427e8bf261436b245e647cdc6ecc6cd553eaa6d856f960a4db73f52b3199bcfd"
+
+[[dataset]]
+name = "swh-snapshot_branch"
+kind = "retrieval"
+group = "swh-popular-3k-python"
+convert = "swh"
+format = "parquet"
+url = "https://annex.softwareheritage.org/public/dataset/graph/2019-01-28-popular-3k-python/parquet/snapshot_branch.parquet"
+bytes = 28825658
+sha256 = "3eab81c31ba7628e539c1e07f9dd83e5d0db08ac120242f07a638173a42cae45"
+
+[[dataset]]
+name = "swh-release"
+kind = "retrieval"
+group = "swh-popular-3k-python"
+convert = "swh"
+format = "parquet"
+url = "https://annex.softwareheritage.org/public/dataset/graph/2019-01-28-popular-3k-python/parquet/release.parquet"
+bytes = 11568546
+sha256 = "1b34713d3c6ef71f694f44a52fa1de2c6a4405e27900d88ace8c488511c880b2"
+
+[[dataset]]
+name = "swh-revision"
+kind = "retrieval"
+group = "swh-popular-3k-python"
+convert = "swh"
+format = "parquet"
+url = "https://annex.softwareheritage.org/public/dataset/graph/2019-01-28-popular-3k-python/parquet/revision.parquet"
+bytes = 834578766
+sha256 = "3a2490132c519b0e521372d0647c36a4b41a6ac4fcfd2791c005293a6e2b28f9"
+
+[[dataset]]
+name = "swh-revision_history"
+kind = "retrieval"
+group = "swh-popular-3k-python"
+convert = "swh"
+format = "parquet"
+url = "https://annex.softwareheritage.org/public/dataset/graph/2019-01-28-popular-3k-python/parquet/revision_history.parquet"
+bytes = 277555539
+sha256 = "e240004fad19e5a4bc3f823ddf0723ccb7c4c21066988030ea7356eab05e0a64"

@@ -1,0 +1,5 @@
+<http://purl.org/twc/graph4code/se47> <http://schema.org/about> "min" <http://github/data.ibrahim.py150.data.b.views.py/views> .
+<http://purl.org/twc/graph4code/se47> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://purl.org/twc/graph4code/Imported> <http://github/data.ibrahim.py150.data.b.views.py/views> .
+<http://purl.org/twc/graph4code/se47> <http://semanticscience.org/resource/SIO_000250> <http://purl.org/twc/graph4code/se48> <http://github/data.ibrahim.py150.data.b.views.py/views> .
+<http://purl.org/twc/graph4code/se48> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://purl.org/twc/graph4code/Imported> <http://github/data.ibrahim.py150.data.b.views.py/views> .
+<< <http://purl.org/twc/graph4code/se74> <http://purl.org/twc/graph4code/flowsTo> <http://purl.org/twc/graph4code/se83> >> <http://semanticscience.org/resource/SIO_000613> "0" <http://github/data.ibrahim.py150.data.b.views.py/views> .

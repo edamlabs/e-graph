@@ -1,0 +1,10 @@
+{
+  "origin": {"id": [1, 2], "type": ["pypi", "pypi"], "url": ["https://pypi.org/project/pyperclip/", "https://pypi.org/project/parsedatetime/"]},
+  "origin_visit": {"origin": [1, 1, 2], "visit": [1, 2, 1], "status": ["full", "full", "full"], "snapshot_id": [10, 10, 11]},
+  "snapshot": {"object_id": [10, 11], "id": ["hex:a110", "hex:a111"]},
+  "snapshot_branches": {"snapshot_id": [10, 10, 11], "branch_id": [100, 101, 102]},
+  "snapshot_branch": {"object_id": [100, 101, 102], "name": ["hex:01", "hex:02", "hex:03"], "target": ["hex:c001", "hex:e001", "hex:d001"], "target_type": ["revision", "release", "directory"]},
+  "release": {"id": ["hex:e001"], "target": ["hex:c001"], "name": ["hex:76"]},
+  "revision": {"id": ["hex:c001", "hex:c000"], "directory": ["hex:d001", "hex:d000"]},
+  "revision_history": {"id": ["hex:c001"], "parent_id": ["hex:c000"], "parent_rank": [0]}
+}

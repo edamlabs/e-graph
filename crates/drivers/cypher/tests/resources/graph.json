@@ -1,0 +1,25 @@
+{
+  "schema": "graph/0.1",
+  "domain": "code",
+  "title": "Driver fixture",
+  "nodes": [
+    { "id": "m", "label": "Module", "name": "core \"quoted\" módulo", "parent": null, "metrics": { "loc": 10 } },
+    { "id": "x", "label": "File", "name": "line\nbreak.rs", "parent": "m", "metrics": { "loc": 200.5, "order": 0 },
+      "source": { "uri": "core/x.rs", "range": [1, 9] }, "props": { "lang": "rust", "tags": ["a", "b"] } },
+    { "id": "f1", "label": "Function", "name": "one", "parent": "x", "metrics": { "complexity": 14 },
+      "traits": { "acme.size": { "lines": 12 } } },
+    { "id": "f2", "label": "Function", "name": "", "parent": "x" },
+    { "id": "f3", "label": "Function", "name": "three", "parent": "x", "metrics": { "complexity": 3, "order": 2 } },
+    { "id": "f4", "label": "Function", "name": "four", "parent": "x" },
+    { "id": "f5", "label": "Function", "name": "five", "parent": "x" },
+    { "id": "f6", "label": "Function", "name": "six", "parent": "x" }
+  ],
+  "edges": [
+    { "from": "f1", "to": "f2", "label": "calls", "weight": 2.0 },
+    { "from": "f2", "to": "f3", "label": "calls", "weight": 0.5, "props": { "line": 7 } },
+    { "from": "f3", "to": "f1", "label": "calls", "weight": 1.0 },
+    { "from": "f3", "to": "f4", "label": "calls", "weight": 3.0 },
+    { "from": "f4", "to": "f5", "label": "reads", "weight": 1.0 },
+    { "from": "f5", "to": "f4", "label": "calls", "weight": 1.0 }
+  ]
+}

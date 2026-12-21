@@ -15,6 +15,7 @@ mod emit;
 mod fold;
 mod lift;
 mod merge;
+mod relabel;
 mod rollup;
 mod strategy;
 mod totals;
@@ -29,7 +30,9 @@ use crate::merge::Merge;
 use crate::model::annotation::Document;
 use crate::model::graph::Graph;
 use crate::model::projection::Projection;
+use crate::model::relabel::{Relabel, Relabeled};
 use crate::model::view::{self, Cut, View};
+use crate::relabel::Relabeling;
 use crate::rollup::Rollup;
 use crate::strategy::Ground;
 use crate::totals::Census;
@@ -51,6 +54,15 @@ pub fn validate(graph: &Graph, view: &View) -> Result<(), Error> {
 /// graph's, and every violation [`validate`] reports about annotations.
 pub fn merge(graph: Graph, documents: &[Document]) -> Result<Graph, Error> {
     Merge::run(graph, documents)
+}
+
+/// Rename the labels of a graph's nodes and edges by a `relabel/0.1` map: unmapped labels stay, ids and endpoints are
+/// untouched, and the keys that matched no label come back beside the graph.
+///
+/// # Errors
+/// A document of another schema, and a label renamed to nothing.
+pub fn relabel(graph: Graph, rules: &Relabel) -> Result<Relabeled, Error> {
+    Relabeling::run(graph, rules)
 }
 
 /// The hex SHA-256 of the graph's canonical JSON without its namespaces, annotations and annotation errors: what an
