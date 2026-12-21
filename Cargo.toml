@@ -1,7 +1,7 @@
 ##### WORKSPACE #####
 [workspace]
 resolver = "3"
-members = ["crates/cli", "crates/content", "crates/kernel", "crates/domains/*", "crates/drivers/*", "crates/engine", "crates/jobs", "crates/sdk", "crates/wasm"]
+members = ["crates/cli", "crates/content", "crates/kernel", "crates/domains/*", "crates/drivers/*", "crates/engine", "crates/jobs", "crates/sdk", "crates/wasm", "tests/bench/arms"]
 ### Downloaded repositories carry their own manifests; cargo must never take them for members.
 exclude = ["tests/resources/repos"]
 

@@ -1,6 +1,6 @@
 ##### LAW #####
 catalog = ["rust/eager"]
-roots = ["crates"]
+roots = ["crates", "tests/bench/arms"]
 
 ##### LAYOUT #####
 [layout.core]
@@ -49,3 +49,7 @@ model = ["adapters", "facts", "bank"]
 view = ["bank"]
 rules = ["model", "facts", "bank"]
 engine = ["*"]
+
+[layout.bench]
+crates = "tests/bench/arms"
+depends = ["kernel", "port", "cypher", "sparql"]
