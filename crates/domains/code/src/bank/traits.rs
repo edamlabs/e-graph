@@ -8,7 +8,7 @@ pub const NAME: &str = "code";
 /// The trait set's version: bumped when a key or a word changes meaning.
 pub const VERSION: &str = "1";
 /// What produced the traits: this crate, at its version.
-pub const PROVENANCE: &str = concat!("code@", env!("CARGO_PKG_VERSION"));
+pub const PROVENANCE: &str = concat!("egraph-code@", env!("CARGO_PKG_VERSION"));
 
 /// Trait keys.
 pub const KIND: &str = "kind";
@@ -53,3 +53,6 @@ pub const JAVA: &str = "java";
 
 /// Script extensions that are TypeScript; every other script extension is JavaScript.
 pub const TYPESCRIPT_EXTENSIONS: &[&str] = &["ts", "tsx", "mts", "cts"];
+
+#[cfg(test)]
+mod tests;

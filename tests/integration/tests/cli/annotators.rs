@@ -35,6 +35,7 @@ struct Sandbox {
 
 impl Sandbox {
     fn new(name: &str) -> Self {
+        crate::support::bin::egraph();
         let root = std::env::temp_dir().join(format!("cli-{name}-{}", std::process::id()));
         drop(fs::remove_dir_all(&root));
         let tree = root.join("tree/pkg");
