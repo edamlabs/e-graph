@@ -1,5 +1,5 @@
 //! The graph as RDF with real types: `rdf:type` from the node label, a predicate from the edge type, under an IRI base.
-//! Oxigraph runs by default; `QLever` and Fuseki need Docker: `make sparql-test`.
+//! Oxigraph runs by default; `QLever` and Fuseki need Docker: `make sparql-test`. The BFS over a scoped ingest is `tests/bench/arms`'.
 
 #![allow(clippy::unwrap_used, reason = "a failed lookup is the test failing")]
 
@@ -9,15 +9,15 @@ use std::path::{Path, PathBuf};
 use kernel::model::graph::Graph;
 use oxigraph::model::vocab::rdf;
 use oxigraph::model::{GraphName, Literal, NamedNode, Triple};
+use port::retrieve::{Answer, Direction, Reference, Retrieve};
 use port::{Kind, Mode, NamingError, Scope};
 use serde_json::json;
-use sparql::algo::bfs;
-use sparql::arm::open;
-use sparql::bank::{Engine, TYPE_BASE, UNREACHED};
-use sparql::dataset;
+use sparql::bank::{Engine, TYPE_BASE};
+use sparql::engine::open;
 use sparql::error::Error;
 use sparql::mapping::Mapping;
 use sparql::rdf::{decode, encode, held, ingest, linked};
+use sparql::retrieve::retrieve;
 use sparql::store::{Triples, Triplestore};
 
 const BASE: &str = "http://example.org/code/";
@@ -91,22 +91,36 @@ fn holds_real_types(store: &mut dyn Triplestore, base: &str) {
     }
 }
 
-fn bfs_on_typed(store: &mut dyn Triplestore) {
-    let data = dataset::read(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/resources/tiny")).unwrap();
+/// What the fixture's ingest holds, asked as retrieval where it was once asked as a traversal: the shortest path by
+/// hops from `f1` to each node, and what one edge out of `f1` reaches, each equal to the oracle's.
+fn paths_agree(store: &mut dyn Triplestore) {
+    let graph = typed();
     let map = scoped("alpha");
-    ingest(store, &data.graph(), &map).unwrap();
-    let graph = map.graph().unwrap();
-    let depth = bfs(
-        store,
-        graph.as_deref(),
-        data.source.as_deref().unwrap(),
-        data.directed,
-        &data.vertices,
-    )
-    .unwrap();
-    assert_eq!(depth["1"], 0);
-    assert_eq!(depth["5"], 3);
-    assert_eq!(depth["6"], UNREACHED);
+    ingest(store, &graph, &map).unwrap();
+    let oracle = Reference::of(&graph);
+    let mut hops = Vec::new();
+    for to in ["f1", "f2", "d1", "b.rs", "m1", "m2", "a/ü.rs"] {
+        let request = Retrieve::Path {
+            from: "f1".to_owned(),
+            to: to.to_owned(),
+        };
+        let answer = retrieve(store, &map, &request).unwrap();
+        assert!(oracle.agrees(&request, &answer), "{request:?}\n  store: {answer:?}");
+        // ### The oracle agreed above, so a path answer is the only variant left.
+        hops.push(match answer {
+            Answer::Path(path) => path.map(|path| path.length()),
+            _ => None,
+        });
+    }
+    assert_eq!(hops, [Some(0), Some(1), Some(1), Some(2), None, None, None]);
+    let out = Retrieve::Neighbours {
+        id: "f1".to_owned(),
+        direction: Direction::Out,
+        kind: None,
+    };
+    let answer = retrieve(store, &map, &out).unwrap();
+    assert!(oracle.agrees(&out, &answer), "{out:?}\n  store: {answer:?}");
+    assert_eq!(answer, Answer::Ids(["d1".to_owned(), "f2".to_owned()].into()));
 }
 
 const FOREIGN_SUBJECT: &str = "http://example.org/user/s";
@@ -308,8 +322,8 @@ fn oxigraph_scopes_replace_only_their_own() {
 }
 
 #[test]
-fn oxigraph_typed_bfs_agrees_with_the_dataset() {
-    bfs_on_typed(open_oxigraph().as_mut());
+fn oxigraph_typed_paths_agree_with_the_fixture() {
+    paths_agree(open_oxigraph().as_mut());
 }
 
 #[test]
@@ -326,18 +340,18 @@ fn qlever_scopes_replace_only_their_own() {
 
 #[test]
 #[ignore = "needs Docker and the secoresearch/fuseki image: make sparql-test"]
-fn fuseki_typed_round_trip_types_and_bfs() {
+fn fuseki_typed_round_trip_types_and_paths() {
     let mut store = open(Engine::Fuseki, &work()).unwrap();
     round_trip(store.as_mut(), Mode::Typed, &typed());
     holds_real_types(store.as_mut(), BASE);
-    bfs_on_typed(store.as_mut());
+    paths_agree(store.as_mut());
 }
 
 #[test]
 #[ignore = "needs Docker and the adfreiburg/qlever image: make sparql-test"]
-fn qlever_typed_round_trip_types_and_bfs() {
+fn qlever_typed_round_trip_types_and_paths() {
     let mut store = open(Engine::Qlever, &work()).unwrap();
     round_trip(store.as_mut(), Mode::Typed, &typed());
     holds_real_types(store.as_mut(), BASE);
-    bfs_on_typed(store.as_mut());
+    paths_agree(store.as_mut());
 }

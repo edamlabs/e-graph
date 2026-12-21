@@ -1,5 +1,6 @@
 //! The engines' own loaders: Oxigraph's bulk loader over a file (by default), Fuseki's `tdb.tdbloader` and `QLever`'s
-//! index build (Docker: `make sparql-test`), and the counts that say what a load wrote.
+//! index build (Docker: `make sparql-test`), and the counts that say what a load wrote. The race that times them is
+//! `tests/bench/arms`'.
 
 #![allow(clippy::unwrap_used, reason = "a failed write or lookup is the test failing")]
 
@@ -10,13 +11,10 @@ use std::path::{Path, PathBuf};
 use kernel::model::graph::Graph;
 use oxigraph::model::{GraphName, NamedNode};
 use port::Scope;
-use sparql::bank::Engine;
 use sparql::counts::Counts;
-use sparql::dataset;
 use sparql::engine::http::nquads;
 use sparql::engine::memory::MemoryStore;
 use sparql::error::Error;
-use sparql::ingest::{Load, Race, Verified};
 use sparql::mapping::Mapping;
 use sparql::rdf::{decode, encode, held, triples};
 use sparql::store::Triplestore;
@@ -45,28 +43,6 @@ fn work(name: &str) -> PathBuf {
 }
 
 #[test]
-fn dataset_reads_the_label_and_type_sidecars() {
-    let data = dataset::read(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/resources/tiny-typed")).unwrap();
-    let graph = data.graph();
-    let nodes: Vec<_> = graph
-        .nodes
-        .iter()
-        .map(|node| (node.id.as_str(), node.label.as_str(), node.name.as_str()))
-        .collect();
-    assert_eq!(
-        nodes,
-        [
-            ("1", "Person", "person:10"),
-            ("2", "Person", "person:11"),
-            ("3", "Tag", "tag:7"),
-            ("4", "Post", "post:9"),
-        ]
-    );
-    let edges: Vec<_> = graph.edges.iter().map(|edge| edge.label.as_str()).collect();
-    assert_eq!(edges, ["knows", "knows", "hasInterest", "hasCreator"]);
-}
-
-#[test]
 fn counts_say_how_many_of_each_class_and_how_many_pairs_of_each_predicate() {
     let mut graph = typed();
     let again = graph.edges[3].clone();
@@ -82,22 +58,6 @@ fn counts_say_how_many_of_each_class_and_how_many_pairs_of_each_predicate() {
         [("CALLS", 2), ("DEFINED_IN", 2), ("IMPORTS", 3)]
     );
     assert_eq!((counts.total_nodes, counts.total_edges), (7, 9));
-}
-
-#[test]
-fn oxigraph_reads_back_the_document_whichever_way_it_was_loaded() {
-    let graph = typed();
-    for load in [Load::Current, Load::Native, Load::Insert] {
-        let dir = work(&format!("oxigraph-{load:?}"));
-        let race = Race {
-            graph: &graph,
-            scope: scope("alpha"),
-            work: &dir,
-            full: true,
-        };
-        let measured = race.run(Engine::Oxigraph, load).unwrap();
-        assert_eq!(measured.verified, Verified::Equal, "{load:?}");
-    }
 }
 
 #[test]
@@ -138,40 +98,4 @@ fn a_load_into_a_store_that_has_data_is_refused_where_the_loader_builds_a_databa
         sparql::engine::fuseki::load_offline(&dir.join("records"), &dir, &dir.join("none.nq")),
         Err(Error::Unsupported(_))
     ));
-}
-
-#[test]
-#[ignore = "needs docker and the pinned Fuseki image; make sparql-test"]
-fn fuseki_reads_back_the_document_whichever_way_it_was_loaded() {
-    let graph = typed();
-    for load in [Load::Current, Load::Native] {
-        let dir = work(&format!("fuseki-{load:?}"));
-        let race = Race {
-            graph: &graph,
-            scope: scope("alpha"),
-            work: &dir,
-            full: true,
-        };
-        assert_eq!(
-            race.run(Engine::Fuseki, load).unwrap().verified,
-            Verified::Equal,
-            "{load:?}"
-        );
-    }
-}
-
-#[test]
-#[ignore = "needs docker and the QLever image; make sparql-test"]
-fn qlever_reads_back_the_document_its_index_was_built_from() {
-    let dir = work("qlever");
-    let race = Race {
-        graph: &typed(),
-        scope: scope("alpha"),
-        work: &dir,
-        full: true,
-    };
-    assert_eq!(
-        race.run(Engine::Qlever, Load::Native).unwrap().verified,
-        Verified::Equal
-    );
 }

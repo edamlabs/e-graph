@@ -9,6 +9,8 @@ use crate::model::Algorithm;
 pub enum Error {
     #[error(transparent)]
     Cypher(#[from] cypher::error::Error),
+    #[error(transparent)]
+    Sparql(#[from] sparql::error::Error),
     #[error("json: {0}")]
     Json(#[from] serde_json::Error),
     #[error("io: {0}")]

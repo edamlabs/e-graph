@@ -5,15 +5,16 @@ use std::io::{BufReader, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use arms::error::{Error, Result};
+use arms::graphalytics::Dataset;
+use arms::ingest::Measured;
+use arms::sparql::ingest::{Load, Race};
 use clap::Parser;
 use kernel::model::annotation::{Annotations, Values};
 use kernel::model::graph::Graph;
 use port::Scope;
 use serde::Serialize;
 use sparql::bank::Engine;
-use sparql::dataset;
-use sparql::error::{Error, Result};
-use sparql::ingest::{Load, Measured, Race};
 
 const SCHEMA: &str = "ingest/1";
 
@@ -81,7 +82,7 @@ fn graph(cli: &Cli) -> Result<(String, Graph)> {
         .ok_or_else(|| Error::Dataset(format!("{} has no name", cli.dataset.display())))?
         .to_owned();
     if cli.dataset.is_dir() {
-        Ok((name, dataset::read(&cli.dataset)?.graph()))
+        Ok((name, Dataset::read(&cli.dataset)?.graph))
     } else {
         Ok((
             name,

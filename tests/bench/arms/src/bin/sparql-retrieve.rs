@@ -7,14 +7,14 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
+use arms::error::Result;
+use arms::graphalytics::Dataset;
 use clap::Parser;
 use port::Scope;
 use port::retrieve::{Reference, Shape};
 use serde::Serialize;
-use sparql::arm::open;
 use sparql::bank::Engine;
-use sparql::dataset;
-use sparql::error::Result;
+use sparql::engine::open;
 use sparql::mapping::Mapping;
 use sparql::rdf::ingest;
 use sparql::retrieve::retrieve;
@@ -105,8 +105,8 @@ fn percentile(sorted: &[Duration], share: f64) -> Duration {
 }
 
 fn run(cli: &Cli) -> Result<usize> {
-    let read = dataset::read(&cli.dataset)?;
-    let graph = read.graph();
+    let read = Dataset::read(&cli.dataset)?;
+    let graph = &read.graph;
     let mapping = Mapping {
         scope: Some(cli.scope.clone()),
         ..Mapping::default()
@@ -115,9 +115,9 @@ fn run(cli: &Cli) -> Result<usize> {
     let mut store = open(cli.engine, &cli.work)?;
     let before = loadavg();
     let started = Instant::now();
-    ingest(store.as_mut(), &graph, &mapping)?;
+    ingest(store.as_mut(), graph, &mapping)?;
     let load = started.elapsed();
-    let oracle = Reference::of(&graph);
+    let oracle = Reference::of(graph);
     let mut kinds = Vec::new();
     for shape in Shape::ALL {
         let (mut times, mut equal, mut differing, mut size) = (Vec::new(), 0, Vec::new(), 0);

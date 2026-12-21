@@ -13,6 +13,8 @@ use crate::model::{Algorithm, Output, Value};
 
 pub const SCHEMA: &str = "bench/1";
 const RESULT: &str = "result.json";
+/// The depth Graphalytics gives a vertex a search never reaches.
+pub const UNREACHED: i64 = i64::MAX;
 pub const OUTPUT: &str = "output.tsv";
 
 /// `result.json` of `bench/1`.
@@ -48,7 +50,7 @@ pub fn millis(duration: Duration) -> f64 {
 #[must_use]
 pub fn complete(algorithm: Algorithm, dataset: &Dataset, mut output: Output) -> Output {
     let unreached = match algorithm {
-        Algorithm::Bfs => Some(Value::Int(i64::MAX)),
+        Algorithm::Bfs => Some(Value::Int(UNREACHED)),
         Algorithm::Sssp => Some(Value::Real(f64::INFINITY)),
         _ => None,
     };

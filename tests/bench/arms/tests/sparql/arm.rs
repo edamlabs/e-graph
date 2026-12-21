@@ -27,7 +27,7 @@ fn arm_in(mode: &str, algorithm: &str, out: &Path) {
             "bench",
         ])
         .arg("--dataset")
-        .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/resources/tiny"))
+        .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/resources/sparql/tiny"))
         .arg("--out")
         .arg(out)
         .status()
@@ -50,7 +50,7 @@ fn arm_bfs_writes_result_and_sorted_output() {
         (Some("oxigraph"), Some("bfs"))
     );
     assert_eq!(result["output"], "output.tsv");
-    assert!(result["load_ms"].is_u64() && result["project_ms"].is_u64() && result["algorithm_ms"].is_u64());
+    assert!(result["load_ms"].is_f64() && result["project_ms"].is_f64() && result["algorithm_ms"].is_f64());
     assert!(result["rss_kb"].as_u64().unwrap() > 0);
     assert_eq!(
         fs::read_to_string(dir.join("output.tsv")).unwrap(),

@@ -1,5 +1,7 @@
 # sparql: what this driver targets, in one place. `tests/compat.rs` holds it equal to the code, Cargo.lock,
 # the Makefile and the live tests. Edit here first; the spec (docs/spec/15-SPARQL.md) points here.
+# The driver ingests and retrieves; it runs no algorithm. What a bench measures on these stores, and the definition it
+# computes, is `tests/bench/arms` (src/algo/<category>/sparql.rs), not stated here.
 # A driver moves apart from the core: bump `version` (and CHANGELOG.md) when a standard, an engine or a client moves.
 schema = "compat/1"
 driver = "sparql"
@@ -16,7 +18,7 @@ consumes = "graph/0.1"
 name = "SPARQL 1.1 Query"
 version = "W3C Recommendation 2013-03-21"
 used_by = ["oxigraph", "qlever", "fuseki"]
-subset = "SELECT, FROM <graph>, property paths (eg:link*, eg:link+); no aggregation-based graph algorithm exists, so BFS is client-driven, one SELECT per level"
+subset = "SELECT, FROM <graph>, property paths (eg:link+); a property path says whether, never how far, so a shortest path is client-driven, one SELECT per level"
 
 [[standard]]
 name = "SPARQL 1.1 Update"
@@ -123,10 +125,6 @@ text = "the image serves TDB1, not TDB2: the native load is tdb.tdbloader (tdb2.
 [[deviation]]
 engine = "oxigraph"
 text = "scoped replace is DROP SILENT GRAPH then the bulk loader; rss_kb includes the arm's own copy of the graph"
-
-[[deviation]]
-engine = "all"
-text = "every algorithm of bench/1 except bfs has no SPARQL form: the arm writes unsupported"
 
 [[deviation]]
 engine = "all"

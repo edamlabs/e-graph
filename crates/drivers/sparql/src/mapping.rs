@@ -3,7 +3,7 @@
 //! Typed, a node is also an instance of the class its label names (`<base>Module`) and an edge also a triple whose
 //! predicate its type names (`<base>IMPORTS`); the names come from [`port`], one rule, injective or
 //! refused, so an IRI local name never needs escaping. The `egraph:` terms stay beside them, and the document's own
-//! labels stay as `eg:label`, so a read back returns the graph unchanged and the BFS keeps walking `eg:link`.
+//! labels stay as `eg:label`, so a read back returns the graph unchanged and a path keeps walking `eg:link`.
 
 use port::{Ident, Kind, Mode, Scope};
 

@@ -65,6 +65,14 @@ fn compat_version_is_the_crates() {
 }
 
 #[test]
+fn compat_states_no_algorithm() {
+    assert!(
+        engines(&manifest()).iter().all(|e| !e.contains_key("algorithms")),
+        "the driver runs no algorithm: tests/bench/arms owns them"
+    );
+}
+
+#[test]
 fn compat_contract_is_what_the_core_emits() {
     assert_eq!(
         text(manifest()["contract"].as_table().unwrap(), "consumes"),

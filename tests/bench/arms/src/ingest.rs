@@ -96,7 +96,7 @@ pub struct Client {
 
 impl Client {
     /// Forgets the high-water mark and reads the level the load starts from.
-    fn begin() -> Self {
+    pub(crate) fn begin() -> Self {
         memory::reset();
         Self {
             baseline_kb: memory::resident(),
@@ -105,7 +105,7 @@ impl Client {
     }
 
     /// The same, with the peak read now.
-    fn end(self) -> Self {
+    pub(crate) fn end(self) -> Self {
         Self {
             peak_kb: memory::high_water(),
             ..self
@@ -115,7 +115,7 @@ impl Client {
 
 /// Steps timed one after the other.
 #[derive(Default)]
-struct Clock(Vec<Step>);
+pub(crate) struct Clock(pub(crate) Vec<Step>);
 
 impl Clock {
     async fn step<T, E: Into<Error>>(
@@ -132,7 +132,7 @@ impl Clock {
         Ok(done)
     }
 
-    fn total(&self) -> f64 {
+    pub(crate) fn total(&self) -> f64 {
         self.0.iter().map(|step| step.ms).sum()
     }
 }
@@ -154,7 +154,7 @@ fn free_port() -> Result<u16> {
         .ok_or_else(|| Error::Docker("no free port in the 45xxx range of the throwaway servers".to_owned()))
 }
 
-fn load_average() -> String {
+pub(crate) fn load_average() -> String {
     fs::read_to_string(LOADAVG).map_or_else(
         |_| String::new(),
         |text| text.split_whitespace().take(3).collect::<Vec<_>>().join(" "),

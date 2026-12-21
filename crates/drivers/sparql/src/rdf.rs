@@ -200,6 +200,15 @@ pub fn put(store: &mut dyn Triplestore, triples: Triples<'_>, mapping: &Mapping)
     }
 }
 
+/// The named graph a scoped mapping writes, as the store takes it.
+///
+/// # Errors
+/// The mapping is flat or has no scope.
+pub fn named_graph(mapping: &Mapping) -> Result<GraphName> {
+    let iri = mapping.graph()?.ok_or(Error::NoScope)?;
+    Ok(GraphName::NamedNode(named(&iri)?))
+}
+
 /// The pairs of ids joined by an edge of a type between nodes of two labels, as the document names them.
 ///
 /// # Errors

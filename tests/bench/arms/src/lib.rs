@@ -9,3 +9,4 @@ pub mod error;
 pub mod graphalytics;
 pub mod ingest;
 pub mod model;
+pub mod sparql;

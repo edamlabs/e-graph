@@ -24,6 +24,18 @@ path = "src/bin/cypher-import.rs"
 name = "cypher-retrieve"
 path = "src/bin/cypher-retrieve.rs"
 
+[[bin]]
+name = "sparql-arm"
+path = "src/bin/sparql-arm.rs"
+
+[[bin]]
+name = "sparql-import"
+path = "src/bin/sparql-import.rs"
+
+[[bin]]
+name = "sparql-retrieve"
+path = "src/bin/sparql-retrieve.rs"
+
 [dependencies]
 clap.workspace = true
 ### The drivers load and read; the arms ask them for the rows of their own statements, behind `raw`.
@@ -32,6 +44,8 @@ kernel.workspace = true
 port.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+### The same door for the triple stores: `Triplestore::select` is the port, a statement of the bench's own goes through it.
+sparql.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 

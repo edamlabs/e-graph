@@ -2,7 +2,8 @@
 
 `crates/drivers/sparql` (`sparql`, depends on `kernel` and `port`) carries a `graph/0.1` document to a triple
 store as RDF, reads it back unchanged, asks the store a question SPARQL can answer, and turns an RDF ontology into a
-graph. It is the SPARQL family of the query plan (`TODO_query`, step 6). Layer: a driver — it talks to something outside
+graph. It runs no algorithm: the one a bench measures on these stores (BFS, client-driven) is in `tests/bench/arms`,
+which is also home to the arm, the ingest race and the retrieval smoke (below). It is the SPARQL family of the query plan (`TODO_query`, step 6). Layer: a driver — it talks to something outside
 the process (two of the three engines run in containers).
 
 ## Engines
@@ -60,7 +61,7 @@ takes in its `{slot}`.
 `encode(graph, &Mapping)`: **flat** writes the table above and nothing else, the bench's form. **Typed** (the default
 of `Mapping`) adds, under the IRI base (`Mapping::base`, default `https://github.com/edamlabs/e-graph/ns/type/`):
 `eg:node/<id> a <base>Module` from the node's label, and `eg:node/<from> <base>IMPORTS eg:node/<to>` from the edge's
-type. The `eg:` triples stay (round trip is exact in both modes, `eg:label` is the document's own, BFS keeps walking
+type. The `eg:` triples stay (round trip is exact in both modes, `eg:label` is the document's own, a path keeps walking
 `eg:link`), so typed is flat plus the types, at the cost of a second triple per node and per edge. A parallel edge is
 one typed triple; the edge resources keep the count. Names follow the rule of `docs/spec/14-DRIVERS.md` (`PascalCase`
 classes, `UPPER_SNAKE` predicates, injective or refused), and because one base holds classes and predicates alike a
@@ -73,7 +74,7 @@ A typed ingest never clears the store. `Mapping::scope` (`port::Scope`) is requi
 (`Error::NoScope` without it; no default, for the reason given in `14-DRIVERS.md`), and the triples go into the named
 graph `<base>graph/<scope>`: `rdf::ingest` replaces that graph and no other, so the default graph, the user's own named
 graphs and the other scopes stay. Flat writes the store's default and replaces the whole store, as the bench does.
-Reads (`decode`, `linked`, `algo::bfs`, `algo::reach`) take the graph name and put `FROM <graph>` in front of `WHERE`
+Reads (`decode`, `linked`, `retrieve`, and the arms' BFS) take the graph name and put `FROM <graph>` in front of `WHERE`
 (`{dataset}` in the bank's statements), so every engine answers from that graph alone.
 
 | Engine | Replace of one graph |
@@ -102,15 +103,23 @@ each `SELECT` reading `FROM <graph of the scope>`:
 
 A label is a class IRI and a type a predicate IRI, both from the mapping; the only text a request adds is a name, as a
 string literal. The same answers on Oxigraph, Fuseki and QLever, equal to the in-process oracle, on the fixture and on
-LDBC SNB SF0.1 (`sparql-retrieve`, results in the bench report).
+LDBC SNB SF0.1 (`sparql-retrieve`, a binary of `tests/bench/arms`; results in the bench report).
 
-## BFS
+## Algorithms: the bench's, not the driver's
 
-SPARQL 1.1 has no graph algorithms, and a property path (`eg:link+`, `eg:link*`) returns the set a path reaches, never
-the length of the shortest one. So `bfs` is level-synchronous and client-driven: one `SELECT` per level over the
-frontier (`Statement::Step`, or `StepUndirected` when `graph.<name>.directed = false`); the engine is the neighbour
-oracle. `Statement::Reach` is the property-path form (`<source> eg:link* ?o`); the tests check that it names exactly the
-vertices BFS gives a depth. Every other algorithm of `bench/1` has no SPARQL form: the arm writes `unsupported`.
+The driver ingests and retrieves; it holds no algorithm and `compat.toml` states none (`compat_states_no_algorithm`).
+What a bench measures on these stores is `tests/bench/arms` (`cargo build --release -p arms`), which depends on `sparql`
+and reaches a store through the port the driver already offers (`Triplestore::select`, with `bank::bound` binding a
+statement's prefix and slots) and `engine::open`; no `raw` feature is needed, a SPARQL statement is text.
+
+The map of the mathematical engine is the arms' tree: `tests/bench/arms/src/algo/traversal/sparql.rs` is the statement
+bank (`Step`, `StepUndirected`, `Reach`) and, in its header, the definition really computed. SPARQL 1.1 has no graph
+algorithms, and a property path (`eg:link+`, `eg:link*`) returns the set a path reaches, never the length of the
+shortest one. So `bfs` is level-synchronous and client-driven: one `SELECT` per level over the frontier (`Step`, or
+`StepUndirected` when `graph.<name>.directed = false`); the engine is the neighbour oracle. `Reach` is the
+property-path form (`<source> eg:link* ?o`); the tests check that it names exactly the vertices BFS gives a depth.
+Every other algorithm of `bench/1` has no SPARQL form: the arm writes `unsupported`. The runner is
+`tests/bench/arms/src/sparql.rs`; the reader of the Graphalytics layout is the shared `arms::graphalytics`.
 
 ## The arm
 
@@ -118,16 +127,17 @@ vertices BFS gives a depth. Every other algorithm of `bench/1` has no SPARQL for
 sparql-arm --engine oxigraph|qlever|fuseki --dataset <dir> --algorithm <name> --out <dir> [--threads N] [--work <dir>] [--mode flat|typed] [--scope <name>]
 ```
 
-Writes `result.json` (`bench/1`) and `output.tsv` (`vertex<TAB>depth`, sorted by numeric vertex id; a vertex the search
-never reaches is `9223372036854775807`, Graphalytics' value). `project_ms` is graph to RDF triples; `load_ms` is the
-engine's bulk path (QLever: file write, index build and server start); `algorithm_ms` is the level loop. `rss_kb` is the
-engine's: this process' peak for Oxigraph (which includes the arm's own copy of the graph), the container's `docker
-stats` for the other two (JVM heap for Fuseki; QLever maps its index, so its figure undercounts). Container start-up is
-outside every timer.
+A binary of the `arms` crate. Writes `result.json` (`bench/1`, the writer shared with every arm) and `output.tsv`
+(`vertex<TAB>depth`, sorted by numeric vertex id; a vertex the search never reaches is `9223372036854775807`,
+Graphalytics' value). `project_ms` is graph to RDF triples; `load_ms` is the engine's bulk path (QLever: file write,
+index build and server start); `algorithm_ms` is the level loop. `rss_kb` is the engine's: this process' peak for
+Oxigraph (which includes the arm's own copy of the graph), the container's `docker stats` for the other two (JVM heap
+for Fuseki; QLever maps its index, so its figure undercounts). Container start-up is outside every timer.
 
 ## Ingest: the engine's own path
 
-`sparql-import --engine oxigraph|fuseki|qlever --load current|native|insert --dataset <dir|graph.json> [--runs 3] [--work d] [--out d] [--full]`
+`sparql-import` (a binary of `tests/bench/arms`; the race is `arms::sparql::ingest`, its steps, memory and result the
+Cypher race's) `--engine oxigraph|fuseki|qlever --load current|native|insert --dataset <dir|graph.json> [--runs 3] [--work d] [--out d] [--full]`
 runs the typed ingest of one dataset (a Graphalytics directory with `.vlabel`/`.etype`/`.ids` sidecars, or a
 `graph.json`) and writes `<out>/<engine>-<load>-<dataset>.json` (`ingest/1`): per run the steps (`encode`, `serialize`,
 `load`, `import`, `start`), total time, peak memory, the load average, and the verification. Verification is the count of
@@ -171,7 +181,7 @@ write 56 ms), 12 ranks, depth 13. The data is downloaded to `.ergon/scratch/quer
 | --- | --- |
 | `make sparql-up` | pull the two images |
 | `make sparql-down` | remove, by recorded id, any container this driver left |
-| `make sparql-test` | every `#[ignore]` server test of the crate (Fuseki, QLever; engines and typed), one thread, then `sparql-down` |
+| `make sparql-test` | every `#[ignore]` server test of the crate and of the arms' `sparql` tests (Fuseki, QLever), one thread, then `sparql-down` |
 | `make ontology IN=f OUT=d` | convert an ontology |
 
-Oxigraph and the ontology tests run with `cargo test -p sparql`.
+Oxigraph and the ontology tests run with `cargo test -p sparql`; the arms' own, with `cargo test -p arms --test sparql`.

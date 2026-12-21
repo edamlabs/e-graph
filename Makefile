@@ -91,7 +91,7 @@ drivers-down: ## stop and remove the containers `drivers-up` started, by the ids
 
 drivers-test: ## every live test of the Cypher drivers and of their arms against the servers (make drivers-up first); one thread, the servers hold one graph
 	@cargo test -q --locked -p cypher -- --ignored --test-threads=1 $(ARGS)
-	@cargo test -q --locked -p arms -- --ignored --test-threads=1 $(ARGS)
+	@cargo test -q --locked -p arms --test engines --test ingest --test typed -- --ignored --test-threads=1 $(ARGS)
 
 sparql-up: ## pull the QLever and Jena Fuseki images the SPARQL driver starts by digest (the driver itself starts and removes its containers)
 	@docker pull adfreiburg/qlever@sha256:0feb9ac22d7b8651e98ef3323fcae7db64a35fd13669124352d4374a8d944991
@@ -100,8 +100,10 @@ sparql-up: ## pull the QLever and Jena Fuseki images the SPARQL driver starts by
 sparql-down: ## remove, by the container id recorded at start, every container the SPARQL driver left behind
 	@for f in target/sparql/records/*.cid target/tmp/sparql/records/*.cid; do [ -f "$$f" ] || continue; docker rm -f "$$(cat $$f)" >/dev/null 2>&1 || true; done
 
-sparql-test: ## every live test of the SPARQL driver against Fuseki and QLever in Docker (ignored by default; one at a time, then cleaned up)
-	@cargo test -q --locked -p sparql -- --ignored --test-threads=1 $(ARGS); status=$$?; $(MAKE) sparql-down; exit $$status
+sparql-test: ## every live test of the SPARQL driver and of its arms against Fuseki and QLever in Docker (ignored by default; one at a time, then cleaned up)
+	@status=0; cargo test -q --locked -p sparql -- --ignored --test-threads=1 $(ARGS) || status=$$?; \
+		cargo test -q --locked -p arms --test sparql -- --ignored --test-threads=1 $(ARGS) || status=$$?; \
+		$(MAKE) sparql-down; exit $$status
 
 ontology: ## an ontology (owl, rdf, ttl, nt) as graph.json and view.json: make ontology IN=file OUT=dir
 	@cargo run -q --release --locked -p sparql --bin ontology -- --input $(IN) --out $(OUT)

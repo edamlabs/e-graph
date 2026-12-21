@@ -102,6 +102,17 @@ pub const SLOT: &str = "{slot}";
 /// The placeholder before `WHERE`: the dataset clause (`FROM <graph>`) of a read, empty for the store's own default.
 pub const DATASET: &str = "{dataset}";
 
+/// A statement text ready to send: the prefix, then `text` with `slot` in place, reading `dataset` (the named graph of a
+/// scope) as its default graph, or the store's own when there is none. The bench's statements are bound the same way.
+#[must_use]
+pub fn bound(text: &str, slot: &str, dataset: Option<&str>) -> String {
+    let from = dataset.map_or_else(String::new, |graph| format!("FROM <{graph}> "));
+    format!(
+        "PREFIX eg: <{NS}>\n{}",
+        text.replace(SLOT, slot).replace(DATASET, &from)
+    )
+}
+
 /// Every SPARQL statement the driver runs. A statement is a member of this bank, never an inline string.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Statement {
@@ -111,12 +122,6 @@ pub enum Statement {
     Nodes,
     /// Edges in their original order, ends resolved to ids.
     Edges,
-    /// The ids one step out of the node IRIs listed in `{slot}`, following the edge direction.
-    Step,
-    /// The ids one step out of the node IRIs listed in `{slot}`, ignoring the edge direction.
-    StepUndirected,
-    /// The ids reachable from the node IRI in `{slot}` by any number of edges, itself included: a property path.
-    Reach,
     /// How many triples the store holds.
     Count,
     /// The ids joined by the predicate in `{kind}` between instances of the classes in `{from}` and `{to}`: IRIs.
@@ -167,12 +172,6 @@ impl Statement {
                  ?e a eg:Edge ; eg:index ?index ; eg:from ?f ; eg:to ?t ; eg:label ?label ; eg:weight ?weight . \
                  ?f eg:id ?from . ?t eg:id ?to . OPTIONAL { ?e eg:props ?props } } ORDER BY ?index"
             }
-            Self::Step => "SELECT DISTINCT ?id {dataset}WHERE { VALUES ?s { {slot} } ?s eg:link ?o . ?o eg:id ?id }",
-            Self::StepUndirected => {
-                "SELECT DISTINCT ?id {dataset}WHERE { VALUES ?s { {slot} } \
-                 { ?s eg:link ?o } UNION { ?o eg:link ?s } ?o eg:id ?id }"
-            }
-            Self::Reach => "SELECT DISTINCT ?id {dataset}WHERE { {slot} eg:link* ?o . ?o eg:id ?id }",
             Self::Count => "SELECT (COUNT(*) AS ?count) WHERE { ?s ?p ?o }",
             Self::Linked => {
                 "SELECT DISTINCT ?from ?to {dataset}WHERE { ?f a <{from}> ; eg:id ?from . ?f <{kind}> ?t . \
@@ -232,11 +231,7 @@ impl Statement {
     /// of a scope) as its default graph, or the store's own when there is none.
     #[must_use]
     pub fn render_in(self, slot: &str, dataset: Option<&str>) -> String {
-        let from = dataset.map_or_else(String::new, |graph| format!("FROM <{graph}> "));
-        format!(
-            "PREFIX eg: <{NS}>\n{}",
-            self.text().replace(SLOT, slot).replace(DATASET, &from)
-        )
+        bound(self.text(), slot, dataset)
     }
 
     /// [`Statement::Linked`] ready to send, its three IRIs bound; they come from a mapping, never from raw text.
@@ -332,38 +327,6 @@ pub const CLASS_LABEL: &str = "Class";
 pub const SUBCLASS_LABEL: &str = "subclass";
 /// The embedded engine's version, pinned in the workspace manifest.
 pub const OXIGRAPH_VERSION: &str = "0.5.14";
-/// The algorithms of the bench contract; SPARQL has a form for the first only.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
-pub enum Algorithm {
-    Bfs,
-    Scc,
-    Wcc,
-    Pagerank,
-    Cdlp,
-    Louvain,
-    Layers,
-    Sssp,
-    Lcc,
-}
-
-impl Algorithm {
-    /// The name on the command line and in `result.json`.
-    #[must_use]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Bfs => "bfs",
-            Self::Scc => "scc",
-            Self::Wcc => "wcc",
-            Self::Pagerank => "pagerank",
-            Self::Cdlp => "cdlp",
-            Self::Louvain => "louvain",
-            Self::Layers => "layers",
-            Self::Sssp => "sssp",
-            Self::Lcc => "lcc",
-        }
-    }
-}
-
 /// The container image of `QLever` (index builder and server share it).
 pub const QLEVER_IMAGE: &str =
     "adfreiburg/qlever@sha256:0feb9ac22d7b8651e98ef3323fcae7db64a35fd13669124352d4374a8d944991";
@@ -386,14 +349,3 @@ pub const FUSEKI_LOADER: &str = "egraph-bench-fuseki-load";
 pub const LOADER_CLASS: &str = "tdb.tdbloader";
 /// The classpath of the Jena tools in the Fuseki image; the JVM expands the wildcard itself.
 pub const LOADER_CLASSPATH: &str = "/jena-fuseki/fuseki-server.jar:/javalibs/*";
-
-/// Graphalytics value of a vertex the search never reaches.
-pub const UNREACHED: i64 = i64::MAX;
-/// The label every vertex of a Graphalytics dataset carries in the graph.
-pub const VERTEX_LABEL: &str = "Vertex";
-/// The label every edge of a Graphalytics dataset carries in the graph.
-pub const EDGE_LABEL: &str = "edge";
-/// The schema tag of an arm's result.
-pub const BENCH_SCHEMA: &str = "bench/1";
-/// The name of the arm in `result.json`.
-pub const ARM: &str = "sparql";

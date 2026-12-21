@@ -5,7 +5,8 @@
 //! own: it is inside the load or the serialize that pulls it); what follows is the path's own. Oxigraph is
 //! in this process, so its memory is the process's high-water mark since the run began; the servers are containers
 //! of the pinned images, started before the timers when the load goes into a running server, and inside them when the
-//! load builds the database the server then opens.
+//! load builds the database the server then opens. The steps, the memory and the result are the Cypher race's
+//! ([`crate::ingest`]).
 
 use std::fs::{self, File};
 use std::io::{BufWriter, Write};
@@ -13,25 +14,37 @@ use std::path::Path;
 use std::time::Instant;
 
 use clap::ValueEnum;
+use cypher::memory;
 use kernel::model::graph::Graph;
-use oxigraph::model::{GraphName, NamedNode};
 use port::Scope;
-use serde::Serialize;
+use sparql::bank::Engine;
+use sparql::counts::Counts;
+use sparql::engine::fuseki::{FusekiStore, load_offline};
+use sparql::engine::http::nquads;
+use sparql::engine::memory::MemoryStore;
+use sparql::engine::qlever::QleverStore;
+use sparql::error::{Error as SparqlError, Result as SparqlResult};
+use sparql::mapping::Mapping;
+use sparql::rdf::{self, decode, named_graph};
+use sparql::store::Triplestore;
 
-use crate::bank::Engine;
-use crate::counts::Counts;
-use crate::engine::fuseki::{FusekiStore, load_offline};
-use crate::engine::http::nquads;
-use crate::engine::memory::MemoryStore;
-use crate::engine::qlever::QleverStore;
-use crate::error::{Error, Result};
-use crate::mapping::Mapping;
-use crate::rdf::{self, decode};
-use crate::resource;
-use crate::store::Triplestore;
+use crate::error::Result;
+use crate::ingest::{Client, Clock, Measured, Step, Verified, load_average};
 
-const LOADAVG: &str = "/proc/loadavg";
 const FILE: &str = "graph.nq";
+
+impl Clock {
+    /// A step of work that does not wait, timed: the stores answer one call at a time.
+    fn time<T>(&mut self, name: &'static str, work: impl FnOnce() -> SparqlResult<T>) -> Result<T> {
+        let started = Instant::now();
+        let done = work()?;
+        self.0.push(Step {
+            name,
+            ms: started.elapsed().as_secs_f64() * 1000.0,
+        });
+        Ok(done)
+    }
+}
 
 /// The path a graph takes into the store.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -57,86 +70,6 @@ impl Load {
     }
 }
 
-/// One named part of a load, in milliseconds.
-#[derive(Debug, Clone, Serialize)]
-pub struct Step {
-    pub name: &'static str,
-    pub ms: f64,
-}
-
-/// How a load was checked.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Verified {
-    /// The count of every class and predicate, and the totals, are the document's.
-    Counts,
-    /// The graph read back is the document's, node for node and edge for edge.
-    Equal,
-}
-
-/// What one run measured.
-#[derive(Debug, Clone, Serialize)]
-pub struct Measured {
-    pub total_ms: f64,
-    pub steps: Vec<Step>,
-    /// A server's peak since it started, the loader's included; Oxigraph's, this process's high-water mark since the run.
-    pub peak_kb: Option<u64>,
-    /// Oxigraph's: the process's resident set before the run (the graph it was handed).
-    pub baseline_kb: Option<u64>,
-    /// This process's own memory across the load (the servers' figures above do not include it).
-    pub client: Client,
-    pub verified: Verified,
-    pub load_average: String,
-}
-
-/// This process's memory around a load: the client's, which the servers' own figures do not include.
-#[derive(Debug, Clone, Copy, Serialize)]
-pub struct Client {
-    /// The resident set before the load: the graph it was handed.
-    pub baseline_kb: u64,
-    /// The high-water resident set since then.
-    pub peak_kb: u64,
-}
-
-impl Client {
-    /// Forgets the high-water mark and reads the level the load starts from.
-    fn begin() -> Self {
-        resource::reset_peak();
-        Self {
-            baseline_kb: resource::rss_kb(),
-            peak_kb: 0,
-        }
-    }
-
-    /// The same, with the peak read now.
-    fn end(self) -> Self {
-        Self {
-            peak_kb: resource::peak_rss_kb(),
-            ..self
-        }
-    }
-}
-
-/// Steps timed one after the other.
-#[derive(Default)]
-struct Clock(Vec<Step>);
-
-impl Clock {
-    fn step<T>(&mut self, name: &'static str, work: impl FnOnce() -> Result<T>) -> Result<T> {
-        let started = Instant::now();
-        let done = work()?;
-        self.0.push(Step {
-            name,
-            ms: started.elapsed().as_secs_f64() * 1000.0,
-        });
-        Ok(done)
-    }
-
-    fn total(&self) -> f64 {
-        self.0.iter().map(|step| step.ms).sum()
-    }
-}
-
 /// A graph, the scope it is imported under, and where the run keeps its files.
 pub struct Race<'a> {
     pub graph: &'a Graph,
@@ -144,13 +77,6 @@ pub struct Race<'a> {
     pub work: &'a Path,
     /// Read the whole graph back and compare it, not only count it.
     pub full: bool,
-}
-
-fn load_average() -> String {
-    fs::read_to_string(LOADAVG).map_or_else(
-        |_| String::new(),
-        |text| text.split_whitespace().take(3).collect::<Vec<_>>().join(" "),
-    )
 }
 
 impl Race<'_> {
@@ -161,17 +87,10 @@ impl Race<'_> {
         }
     }
 
-    fn name(&self) -> Result<GraphName> {
-        let iri = self.mapping().graph()?.ok_or(Error::NoScope)?;
-        NamedNode::new(&iri)
-            .map(GraphName::NamedNode)
-            .map_err(|e| Error::Rdf(format!("{iri}: {e}")))
-    }
-
     /// The graph as N-Quads in `file`, written as the triples are made.
-    fn serialize(graph: &Graph, mapping: &Mapping, name: &GraphName, file: &Path) -> Result<()> {
+    fn serialize(graph: &Graph, mapping: &Mapping, file: &Path) -> SparqlResult<()> {
         let mut out = BufWriter::new(File::create(file)?);
-        nquads(rdf::triples(graph, mapping)?, name, &mut out)?;
+        nquads(rdf::triples(graph, mapping)?, &named_graph(mapping)?, &mut out)?;
         Ok(out.flush()?)
     }
 
@@ -181,13 +100,13 @@ impl Race<'_> {
         let held = expected.held(store, &mapping)?;
         (held == expected)
             .then_some(())
-            .ok_or_else(|| Error::Graph(format!("the store holds {held:?}, the document {expected:?}")))?;
+            .ok_or_else(|| SparqlError::Graph(format!("the store holds {held:?}, the document {expected:?}")))?;
         if !self.full {
             return Ok(Verified::Counts);
         }
         (decode(store, mapping.graph()?.as_deref())? == *self.graph)
             .then_some(Verified::Equal)
-            .ok_or_else(|| Error::Graph("the graph read back is not the document".to_owned()))
+            .ok_or_else(|| SparqlError::Graph("the graph read back is not the document".to_owned()).into())
     }
 
     /// One run of an engine over one path.
@@ -204,10 +123,11 @@ impl Race<'_> {
             (Engine::Fuseki, Load::Current) => self.fuseki_current(&work),
             (Engine::Fuseki, Load::Native) => self.fuseki_native(&work),
             (Engine::Qlever, Load::Current | Load::Native) => self.qlever(&work),
-            (engine, Load::Insert) => Err(Error::Unsupported(format!(
+            (engine, Load::Insert) => Err(SparqlError::Unsupported(format!(
                 "{} has no insert path apart from its bulk one",
                 engine.name()
-            ))),
+            ))
+            .into()),
         };
         drop(fs::remove_dir_all(&work));
         measured
@@ -218,24 +138,24 @@ impl Race<'_> {
         let client = Client::begin();
         let baseline = client.baseline_kb;
         let mut store = MemoryStore::open()?;
-        let (mapping, name) = (self.mapping(), self.name()?);
+        let (mapping, name) = (self.mapping(), named_graph(&self.mapping())?);
         match load {
-            Load::Current => clock.step("load", || store.replace(name, rdf::triples(self.graph, &mapping)?))?,
-            Load::Insert => clock.step("load", || store.insert(&name, rdf::triples(self.graph, &mapping)?))?,
+            Load::Current => clock.time("load", || store.replace(name, rdf::triples(self.graph, &mapping)?))?,
+            Load::Insert => clock.time("load", || store.insert(&name, rdf::triples(self.graph, &mapping)?))?,
             Load::Native => {
                 let file = work.join(FILE);
-                clock.step("serialize", || Self::serialize(self.graph, &mapping, &name, &file))?;
-                clock.step("load", || store.load_file(&name, &file))?;
+                clock.time("serialize", || Self::serialize(self.graph, &mapping, &file))?;
+                clock.time("load", || store.load_file(&name, &file))?;
             }
         }
-        let peak = resource::peak_rss_kb();
+        let peak = memory::high_water();
         let client = client.end();
         let verified = self.verify(&store)?;
         Ok(Measured {
             total_ms: clock.total(),
             steps: clock.0,
-            peak_kb: Some(peak),
-            baseline_kb: Some(baseline),
+            peak_kb: peak,
+            baseline_kb: baseline,
             client,
             verified,
             load_average: load_average(),
@@ -245,9 +165,9 @@ impl Race<'_> {
     fn fuseki_current(&self, work: &Path) -> Result<Measured> {
         let mut store = FusekiStore::open(&work.join("records"))?;
         let mut clock = Clock::default();
-        let (mapping, name) = (self.mapping(), self.name()?);
+        let (mapping, name) = (self.mapping(), named_graph(&self.mapping())?);
         let client = Client::begin();
-        clock.step("load", || store.replace(name, rdf::triples(self.graph, &mapping)?))?;
+        clock.time("load", || store.replace(name, rdf::triples(self.graph, &mapping)?))?;
         let peak = store.peak_kb();
         let client = client.end();
         let verified = self.verify(&store)?;
@@ -266,12 +186,12 @@ impl Race<'_> {
         let (records, tdb, files) = (work.join("records"), work.join("tdb"), work.join("files"));
         fs::create_dir_all(&files)?;
         let mut clock = Clock::default();
-        let (mapping, name) = (self.mapping(), self.name()?);
+        let mapping = self.mapping();
         let client = Client::begin();
         let file = files.join(FILE);
-        clock.step("serialize", || Self::serialize(self.graph, &mapping, &name, &file))?;
-        let loaded = clock.step("import", || load_offline(&records, &tdb, &file))?;
-        let store = clock.step("start", || FusekiStore::open_loaded(&records, &tdb))?;
+        clock.time("serialize", || Self::serialize(self.graph, &mapping, &file))?;
+        let loaded = clock.time("import", || load_offline(&records, &tdb, &file))?;
+        let store = clock.time("start", || FusekiStore::open_loaded(&records, &tdb))?;
         let peak = store.peak_kb().max(loaded.peak_kb);
         let client = client.end();
         let verified = self.verify(&store)?;
@@ -289,9 +209,9 @@ impl Race<'_> {
     fn qlever(&self, work: &Path) -> Result<Measured> {
         let mut store = QleverStore::open(&work.join("qlever"), &work.join("records"))?;
         let mut clock = Clock::default();
-        let (mapping, name) = (self.mapping(), self.name()?);
+        let (mapping, name) = (self.mapping(), named_graph(&self.mapping())?);
         let client = Client::begin();
-        clock.step("load", || store.replace(name, rdf::triples(self.graph, &mapping)?))?;
+        clock.time("load", || store.replace(name, rdf::triples(self.graph, &mapping)?))?;
         let peak = store.peak_kb();
         let client = client.end();
         let verified = self.verify(&store)?;
