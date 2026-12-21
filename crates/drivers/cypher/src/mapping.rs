@@ -7,11 +7,13 @@
 use std::collections::{BTreeMap, HashMap};
 
 use kernel::model::graph::{Edge, Graph, Node};
-use port::{Ident, Kind, Mode, Names, Scope};
+use port::mode::Mode;
+use port::names::{Ident, Kind, Names};
+use port::scope::Scope;
 
 use crate::bank::typed::{MARKER, Slot, bind};
 use crate::error::{Error, Result};
-use crate::flat::{EdgeRow, NodeRow};
+use crate::ingest::flat::{EdgeRow, NodeRow};
 
 /// How a driver writes a graph: flat, or typed under an optional label prefix.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

@@ -13,7 +13,7 @@ use cypher::mapping::Mapping;
 use cypher::model::{Dialect, Engine};
 use cypher::provider::Provider;
 use kernel::model::graph::Graph;
-use port::Mode;
+use port::mode::Mode;
 use serde_json::{Value as Json, json};
 
 fn resources() -> PathBuf {

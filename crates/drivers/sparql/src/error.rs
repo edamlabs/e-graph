@@ -24,7 +24,7 @@ pub enum Error {
     #[error("unsupported: {0}")]
     Unsupported(String),
     #[error("naming: {0}")]
-    Naming(#[from] port::NamingError),
+    Naming(#[from] port::names::NamingError),
     #[error("graph: {0}")]
     Graph(String),
     #[error("a typed ingest needs a scope: it replaces its own named graph and nothing else")]

@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use cypher::bank::ladybug::LadybugStatement;
 use cypher::model::Engine;
 use cypher::raw::Cell;
-use port::Mode;
+use port::mode::Mode;
 
 use crate::algo::paths::ladybug::LadybugPathsStatement;
 use crate::algo::traversal::ladybug::LadybugTraversalStatement;

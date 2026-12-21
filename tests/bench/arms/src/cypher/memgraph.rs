@@ -3,7 +3,7 @@
 use std::time::Instant;
 
 use cypher::raw::Cell;
-use port::Mode;
+use port::mode::Mode;
 
 use crate::algo::centrality::memgraph::MemgraphCentralityStatement;
 use crate::algo::clustering::memgraph::MemgraphClusteringStatement;

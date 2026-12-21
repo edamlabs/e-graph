@@ -10,12 +10,13 @@
 use std::sync::{Mutex, PoisonError};
 
 use cypher::bank::server::BATCH;
-use cypher::bolt;
-use cypher::flat::{self, EdgeRow, NodeRow};
+use cypher::engine::bolt;
+use cypher::ingest::flat::{self, EdgeRow, NodeRow};
 use cypher::mapping::Mapping;
 use cypher::memory;
 use kernel::model::graph::Graph;
-use port::{Mode, Scope};
+use port::mode::Mode;
+use port::scope::Scope;
 
 /// Tests share one process, so one resident set: a test holds this from building its graph to its measure.
 static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());

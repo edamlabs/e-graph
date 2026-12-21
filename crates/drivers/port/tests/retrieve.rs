@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use kernel::model::graph::Graph;
-use port::NamingError;
+use port::names::NamingError;
 use port::retrieve::{Answer, Direction, Hops, Path as Route, Reference, Retrieve, Shape};
 
 fn typed() -> Graph {

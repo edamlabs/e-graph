@@ -65,14 +65,14 @@ type. The `eg:` triples stay (round trip is exact in both modes, `eg:label` is t
 `eg:link`), so typed is flat plus the types, at the cost of a second triple per node and per edge. A parallel edge is
 one typed triple; the edge resources keep the count. Names follow the rule of `docs/spec/14-DRIVERS.md` (`PascalCase`
 classes, `UPPER_SNAKE` predicates, injective or refused), and because one base holds classes and predicates alike a
-node label and an edge label with one name are refused too (`NamingError::Overlap`). `rdf::linked` is the retrieval:
+node label and an edge label with one name are refused too (`NamingError::Overlap`). `retrieve::decode::linked` is the retrieval:
 the id pairs a type joins between two labels (`Statement::Linked`).
 
 ### Scope: a named graph per ingest
 
-A typed ingest never clears the store. `Mapping::scope` (`port::Scope`) is required for typed mode
+A typed ingest never clears the store. `Mapping::scope` (`port::scope::Scope`) is required for typed mode
 (`Error::NoScope` without it; no default, for the reason given in `14-DRIVERS.md`), and the triples go into the named
-graph `<base>graph/<scope>`: `rdf::ingest` replaces that graph and no other, so the default graph, the user's own named
+graph `<base>graph/<scope>`: `ingest::rdf::ingest` replaces that graph and no other, so the default graph, the user's own named
 graphs and the other scopes stay. Flat writes the store's default and replaces the whole store, as the bench does.
 Reads (`decode`, `linked`, `retrieve`, and the arms' BFS) take the graph name and put `FROM <graph>` in front of `WHERE`
 (`{dataset}` in the bank's statements), so every engine answers from that graph alone.
@@ -141,7 +141,7 @@ Cypher race's) `--engine oxigraph|fuseki|qlever --load current|native|insert --d
 runs the typed ingest of one dataset (a Graphalytics directory with `.vlabel`/`.etype`/`.ids` sidecars, or a
 `graph.json`) and writes `<out>/<engine>-<load>-<dataset>.json` (`ingest/1`): per run the steps (`encode`, `serialize`,
 `load`, `import`, `start`), total time, peak memory, the load average, and the verification. Verification is the count of
-nodes per class and edges per predicate (`counts::Counts`; a parallel edge is one typed triple, so predicates count
+nodes per class and edges per predicate (`ingest::counts::Counts`; a parallel edge is one typed triple, so predicates count
 distinct pairs) against the dataset's; `--full` also reads the document back and compares it (small graphs).
 
 | Engine | `current` | `native` | Scope | Online |

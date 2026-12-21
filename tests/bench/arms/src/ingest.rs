@@ -14,16 +14,16 @@ use std::time::{Duration, Instant};
 
 use clap::ValueEnum;
 use cypher::bank::docker::{self, PORTS};
-use cypher::counts::Counts;
-use cypher::docker::Container;
-use cypher::flat;
+use cypher::ingest::counts::Counts;
+use cypher::ingest::flat;
+use cypher::ingest::native;
+use cypher::ingest::native::docker::Container;
 use cypher::mapping::Mapping;
 use cypher::memory;
 use cypher::model::{Dialect, Engine};
-use cypher::native;
 use cypher::provider::Provider;
 use kernel::model::graph::Graph;
-use port::Scope;
+use port::scope::Scope;
 use serde::Serialize;
 
 use crate::error::{Error, Result};

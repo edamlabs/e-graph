@@ -1,62 +1,67 @@
-//! Memgraph: Bolt for the data.
+//! Neo4j Community: Bolt for the data.
 
 use std::collections::BTreeSet;
-use std::path::Path;
 
 use kernel::model::graph::Graph;
 use neo4rs::BoltType;
-use port::Mode;
+use port::mode::Mode;
 
-use crate::bank::memgraph::MemgraphStatement;
+use crate::bank::neo4j::Neo4jStatement;
 use crate::bank::row::param;
 use crate::bank::server::{self, BATCH};
 use crate::bank::typed::{Slot, TypedStatement};
-use crate::bolt::{self, Bolt, Endpoint};
-use crate::counts::Counts;
+use crate::engine::bolt::{self, Bolt, Endpoint};
 use crate::error::Result;
-use crate::flat;
+use crate::ingest::flat;
 use crate::mapping::Mapping;
-use crate::model::Engine;
-use crate::native;
+use crate::model::{Dialect, Engine};
 #[cfg(feature = "raw")]
 use crate::raw::{Cell, Row};
-use port::Scope;
+use port::scope::Scope;
+
+use crate::ingest::counts::Counts;
 
 const fn endpoint(uri: &str) -> Endpoint<'_> {
     Endpoint {
         uri,
-        user: server::memgraph::USER,
-        password: server::memgraph::PASSWORD,
-        database: server::memgraph::DATABASE,
+        user: server::neo4j::USER,
+        password: server::neo4j::PASSWORD,
+        database: server::neo4j::DATABASE,
     }
 }
 
-/// The Memgraph provider.
+/// The Neo4j provider.
 #[derive(Clone)]
-pub struct MemgraphDriver {
+pub struct Neo4jDriver {
     pub(crate) bolt: Bolt,
+    pub(crate) dialect: Dialect,
     pub(crate) mapping: Mapping,
     version: String,
 }
 
-impl MemgraphDriver {
+impl Neo4jDriver {
     /// Connects and checks the server is the version the statements were measured against.
     ///
     /// # Errors
     /// The server does not answer, or is another version.
-    pub async fn connect(mapping: Mapping) -> Result<Self> {
-        Self::connect_at(server::memgraph::URI, mapping).await
+    pub async fn connect(dialect: Dialect, mapping: Mapping) -> Result<Self> {
+        Self::connect_at(server::neo4j::URI, dialect, mapping).await
     }
 
     /// Connects like `connect` to a server of the pinned image answering elsewhere: a throwaway one on another port.
     ///
     /// # Errors
     /// The server does not answer, or is another version.
-    pub async fn connect_at(uri: &str, mapping: Mapping) -> Result<Self> {
+    pub async fn connect_at(uri: &str, dialect: Dialect, mapping: Mapping) -> Result<Self> {
         let bolt = Bolt::connect(endpoint(uri)).await?;
-        let version = bolt.version(MemgraphStatement::Version.text()).await?;
-        bolt::pinned(Engine::Memgraph, &version, server::memgraph::PINNED)?;
-        Ok(Self { bolt, mapping, version })
+        let version = bolt.version(&Neo4jStatement::Version.text(dialect)).await?;
+        bolt::pinned(Engine::Neo4j, &version, server::neo4j::PINNED)?;
+        Ok(Self {
+            bolt,
+            dialect,
+            mapping,
+            version,
+        })
     }
 
     /// The server's version.
@@ -99,8 +104,12 @@ impl MemgraphDriver {
         Ok(vec![(param::SCOPE, BoltType::from(self.mapping.scope()?.as_str()))])
     }
 
-    /// Replaces what the server holds with the graph: nodes, an index on their id, then edges, in batches.
-    /// Typed, one batched statement per label and per type with its end labels, each label indexed on `id`.
+    async fn load_run(&self, statement: Neo4jStatement, params: Vec<(&str, BoltType)>) -> Result<()> {
+        self.bolt.run(&statement.text(self.dialect), params).await
+    }
+
+    /// Replaces what the server holds with the graph: constraint first, then nodes, then edges, in batches.
+    /// Typed, one batched statement per label and per type with its end labels, each constrained on `id`.
     ///
     /// # Errors
     /// The server refuses a statement, or the mapping cannot name the graph's labels.
@@ -111,59 +120,13 @@ impl MemgraphDriver {
         }
     }
 
-    /// Replaces the scope's graph by `LOAD CSV`, the server's own importer: the files are staged in `dir`, which the
-    /// server must see at that same path, and read by one statement per label and per group of edges. The load runs
-    /// in the analytical storage mode Memgraph documents for imports and puts the transactional one back, then the
-    /// scope's uniqueness constraint, so the store is left as a Bolt load leaves it.
+    /// Puts the scope's uniqueness constraint on a database `neo4j-admin database import full` built: the importer
+    /// writes the nodes and edges, not the schema, and a Bolt load leaves the constraint behind it.
     ///
     /// # Errors
-    /// The mapping is flat or has no scope, a file cannot be staged, or the server refuses a statement.
-    pub async fn import(&self, graph: &Graph, dir: &Path) -> Result<()> {
-        self.load_staged(&native::memgraph::stage(&self.mapping, graph, dir)?)
-            .await
-    }
-
-    /// [`Self::import`] of files already staged by [`native::memgraph::stage`]: the load alone, so the staging can be
-    /// timed apart.
-    ///
-    /// # Errors
-    /// The server refuses a statement.
-    pub async fn load_staged(&self, staged: &native::memgraph::Staged) -> Result<()> {
-        for statement in [MemgraphStatement::DropIndexTyped, MemgraphStatement::CreateIndexTyped] {
-            self.bolt.run(statement.text(), Vec::new()).await.ok();
-        }
-        self.bolt
-            .run(MemgraphStatement::StorageAnalytical.text(), Vec::new())
-            .await?;
-        let loaded = self.import_files(staged).await;
-        self.bolt
-            .run(MemgraphStatement::StorageTransactional.text(), Vec::new())
-            .await?;
-        loaded?;
-        self.bolt
-            .run(MemgraphStatement::ConstraintScope.text(), Vec::new())
-            .await
-            .ok();
-        Ok(())
-    }
-
-    async fn import_files(&self, staged: &native::memgraph::Staged) -> Result<()> {
-        self.bolt
-            .run(MemgraphStatement::ClearScopeEdges.text(), self.scope_param()?)
-            .await?;
-        self.bolt
-            .run(MemgraphStatement::ClearScopeNodes.text(), self.scope_param()?)
-            .await?;
-        for (label, path) in &staged.nodes {
-            let text = MemgraphStatement::LoadNodesCsv.from_file(&[(Slot::Label, label)], path);
-            self.bolt.run(&text, self.scope_param()?).await?;
-        }
-        for file in &staged.edges {
-            let slots = [(Slot::From, &file.from), (Slot::To, &file.to), (Slot::Type, &file.kind)];
-            let text = MemgraphStatement::LoadEdgesCsv.from_file(&slots, &file.path);
-            self.bolt.run(&text, self.scope_param()?).await?;
-        }
-        Ok(())
+    /// The server refuses the statement (an id repeats inside the scope).
+    pub async fn index(&self) -> Result<()> {
+        self.load_run(Neo4jStatement::ConstraintScope, Vec::new()).await
     }
 
     /// How many nodes of each label and edges of each type `like` names the scope holds.
@@ -176,25 +139,16 @@ impl MemgraphDriver {
 
     async fn load_typed(&self, graph: &Graph) -> Result<()> {
         let cut = self.mapping.cut(graph)?;
-        // ### An index or a constraint that exists already is not an error.
-        for statement in [
-            MemgraphStatement::DropIndexTyped,
-            MemgraphStatement::CreateIndexTyped,
-            MemgraphStatement::ConstraintScope,
-        ] {
-            self.bolt.run(statement.text(), Vec::new()).await.ok();
-        }
-        self.bolt
-            .run(MemgraphStatement::ClearScopeEdges.text(), self.scope_param()?)
+        self.load_run(Neo4jStatement::ConstraintScope, Vec::new()).await?;
+        self.load_run(Neo4jStatement::ClearScopeEdges, self.scope_param()?)
             .await?;
-        self.bolt
-            .run(MemgraphStatement::ClearScopeNodes.text(), self.scope_param()?)
+        self.load_run(Neo4jStatement::ClearScopeNodes, self.scope_param()?)
             .await?;
         for group in &cut.nodes {
             let slots = [(Slot::Label, &group.label)];
             self.bolt
                 .batches_with(
-                    &MemgraphStatement::LoadNodesTyped.bound(&slots),
+                    &Neo4jStatement::LoadNodesTyped.bound(self.dialect, &slots),
                     bolt::node_params(group.nodes(graph)),
                     BATCH,
                     self.scope_param()?,
@@ -209,7 +163,7 @@ impl MemgraphDriver {
             ];
             self.bolt
                 .batches_with(
-                    &MemgraphStatement::LoadEdgesTyped.bound(&slots),
+                    &Neo4jStatement::LoadEdgesTyped.bound(self.dialect, &slots),
                     bolt::edge_params(group.edges(graph)),
                     BATCH,
                     self.scope_param()?,
@@ -220,23 +174,19 @@ impl MemgraphDriver {
     }
 
     async fn load_flat(&self, graph: &Graph) -> Result<()> {
-        self.bolt.run(MemgraphStatement::Clear.text(), Vec::new()).await?;
-        // ### An index that does not exist yet is not an error.
-        self.bolt
-            .run(MemgraphStatement::DropIndex.text(), Vec::new())
-            .await
-            .ok();
-        self.bolt.run(MemgraphStatement::CreateIndex.text(), Vec::new()).await?;
+        self.load_run(Neo4jStatement::ClearEdges, Vec::new()).await?;
+        self.load_run(Neo4jStatement::ClearNodes, Vec::new()).await?;
+        self.load_run(Neo4jStatement::Constraint, Vec::new()).await?;
         self.bolt
             .batches(
-                MemgraphStatement::LoadNodes.text(),
+                &Neo4jStatement::LoadNodes.text(self.dialect),
                 bolt::node_params(graph.nodes.iter()),
                 BATCH,
             )
             .await?;
         self.bolt
             .batches(
-                MemgraphStatement::LoadEdges.text(),
+                &Neo4jStatement::LoadEdges.text(self.dialect),
                 bolt::edge_params(graph.edges.iter()),
                 BATCH,
             )
@@ -249,15 +199,21 @@ impl MemgraphDriver {
     /// The server refuses a statement, or a property is not what the driver wrote.
     pub async fn read(&self) -> Result<Graph> {
         let (nodes, edges) = match self.mapping.mode {
-            Mode::Flat => (MemgraphStatement::ReadNodes.text(), MemgraphStatement::ReadEdges.text()),
-            Mode::Typed => (TypedStatement::ReadNodes.text(), TypedStatement::ReadEdges.text()),
+            Mode::Flat => (
+                Neo4jStatement::ReadNodes.text(self.dialect),
+                Neo4jStatement::ReadEdges.text(self.dialect),
+            ),
+            Mode::Typed => (
+                TypedStatement::ReadNodes.text().to_owned(),
+                TypedStatement::ReadEdges.text().to_owned(),
+            ),
         };
         let scope = match self.mapping.mode {
             Mode::Flat => Vec::new(),
             Mode::Typed => self.scope_param()?,
         };
-        let nodes = self.bolt.rows(nodes, scope.clone()).await?;
-        let edges = self.bolt.rows(edges, scope).await?;
+        let nodes = self.bolt.rows(&nodes, scope.clone()).await?;
+        let edges = self.bolt.rows(&edges, scope).await?;
         flat::graph(
             nodes.iter().map(bolt::node_row).collect::<Result<_>>()?,
             edges.iter().map(bolt::edge_row).collect::<Result<_>>()?,

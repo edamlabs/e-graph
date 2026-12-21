@@ -7,14 +7,14 @@ use std::collections::BTreeSet;
 
 use kernel::model::graph::{Edge, Node};
 use lbug::{Connection, LogicalType, Value as Cell};
-use port::Ident;
+use port::names::Ident;
 use port::retrieve::{Answer, Direction, Path, Retrieve};
 
 use crate::bank::ladybug::LadybugStatement;
 use crate::bank::row::param;
 use crate::bank::typed::{Slot, bind_rel};
+use crate::engine::ladybug::{LadybugDriver, cell_text, collect, edge_row, node_row};
 use crate::error::{Error, Result};
-use crate::ladybug::{LadybugDriver, cell_text, collect, edge_row, node_row};
 use crate::mapping::Mapping;
 use crate::retrieve::{Reader, answer};
 

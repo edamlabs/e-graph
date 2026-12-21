@@ -13,3 +13,7 @@ consumes = "graph/0.1"
 kinds = ["lookup", "neighbours", "pattern", "path", "subgraph"]
 # A subgraph reaches at most this many hops (port::retrieve::Hops::MAX).
 max_hops = 3
+
+[interface]
+# What every driver does, port::driver::Driver: ingest a graph into its scope, retrieve an answer from it.
+methods = ["ingest", "retrieve"]

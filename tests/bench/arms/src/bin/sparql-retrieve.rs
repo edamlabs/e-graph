@@ -10,13 +10,13 @@ use std::time::{Duration, Instant};
 use arms::error::Result;
 use arms::graphalytics::Dataset;
 use clap::Parser;
-use port::Scope;
 use port::retrieve::{Reference, Shape};
+use port::scope::Scope;
 use serde::Serialize;
 use sparql::bank::Engine;
 use sparql::engine::open;
+use sparql::ingest::rdf::ingest;
 use sparql::mapping::Mapping;
-use sparql::rdf::ingest;
 use sparql::retrieve::retrieve;
 
 const SCHEMA: &str = "retrieval/1";

@@ -7,7 +7,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use kernel::model::graph::Graph;
-use port::Ident;
+use port::names::Ident;
 
 use crate::error::{Error, Result};
 use crate::mapping::Mapping;

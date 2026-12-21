@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use arms::ingest::Verified;
 use arms::sparql::ingest::{Load, Race};
 use kernel::model::graph::Graph;
-use port::Scope;
+use port::scope::Scope;
 use sparql::bank::Engine;
 
 fn typed() -> Graph {

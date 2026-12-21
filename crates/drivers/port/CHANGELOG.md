@@ -11,3 +11,4 @@ Tags: `port-vX.Y.Z`.
 - Own version, apart from the core's.
 - `retrieve`: the request (`Retrieve`: lookup, neighbours, pattern, path, subgraph), the answer, `Hops` (1 to 3) and `Reference`, the same questions answered from a graph in process, which every driver is held to; seeded request sampling.
 - `Names::of` keeps one entry per distinct label, made on first sight, instead of collecting a pair per node and edge: constant memory in the graph's size (a 17-million-edge graph held about 1.5 GB for it) and one `Ident::of` per label, not per row.
+- `driver::Driver`: the contract every driver meets, `ingest(&mut self, &Graph)` and `retrieve(&self, &Retrieve) -> Answer`, async (`Send` futures) with an associated `Error`. The crate root is split into `mode`, `names`, `scope`, `driver` and `retrieve`: paths are now `port::scope::Scope`, `port::names::{Ident, Names, NamingError, Kind}`, `port::mode::Mode`.

@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use port::Ident;
+use port::names::Ident;
 
 use crate::bank::typed::{Slot, bind};
 

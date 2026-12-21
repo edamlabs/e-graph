@@ -2,7 +2,7 @@
 //!
 //! Where Cypher and GQL differ the text carries a marker, `{each}`, `{create}` or `{and}`, that the dialect fills.
 
-use port::Ident;
+use port::names::Ident;
 
 use crate::bank::typed::{Slot, bind};
 use crate::model::Dialect;

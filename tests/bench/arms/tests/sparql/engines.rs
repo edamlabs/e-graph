@@ -9,11 +9,11 @@ use arms::arm::UNREACHED;
 use arms::graphalytics::Dataset;
 use arms::model::Algorithm;
 use arms::sparql::{bfs, reach};
-use port::Mode;
+use port::mode::Mode;
 use sparql::bank::Engine;
 use sparql::engine::open;
+use sparql::ingest::rdf::triples;
 use sparql::mapping::Mapping;
-use sparql::rdf::triples;
 use sparql::store::Triplestore;
 
 fn resources(name: &str) -> PathBuf {

@@ -13,7 +13,7 @@ use cypher::mapping::Mapping;
 use cypher::model::{Dialect, Engine};
 use cypher::provider::Provider;
 use kernel::model::graph::Graph;
-use port::Scope;
+use port::scope::Scope;
 
 /// The driver fixture: three labels, two edge types, a trait on a node.
 fn fixture() -> Graph {

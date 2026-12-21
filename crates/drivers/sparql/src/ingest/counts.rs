@@ -6,7 +6,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use kernel::model::graph::Graph;
-use port::{Ident, Names};
+use port::names::{Ident, Names};
 
 use crate::bank::Statement;
 use crate::error::{Error, Result};
@@ -42,7 +42,7 @@ impl Counts {
     /// What the document holds, by the names the mapping gives its labels and types.
     ///
     /// # Errors
-    /// A label has no name or shares one, as [`crate::rdf::encode`] would refuse.
+    /// A label has no name or shares one, as [`crate::ingest::rdf::encode`] would refuse.
     pub fn of(graph: &Graph) -> Result<Self> {
         let names = Names::of(graph, None)?;
         names.disjoint()?;

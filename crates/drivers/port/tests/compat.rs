@@ -44,3 +44,15 @@ fn compat_retrieval_is_the_questions_the_code_asks() {
     assert_eq!(kinds, Shape::ALL.map(Shape::name));
     assert_eq!(retrieval["max_hops"].as_integer().unwrap(), i64::from(Hops::MAX));
 }
+
+#[test]
+fn compat_driver_is_the_two_things_a_driver_is_for() {
+    let manifest = manifest();
+    let methods: Vec<&str> = manifest["interface"]["methods"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| m.as_str().unwrap())
+        .collect();
+    assert_eq!(methods, ["ingest", "retrieve"]);
+}

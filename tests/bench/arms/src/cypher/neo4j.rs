@@ -4,7 +4,7 @@
 use std::time::Instant;
 
 use cypher::raw::Cell;
-use port::Mode;
+use port::mode::Mode;
 
 use crate::algo::centrality::neo4j::Neo4jCentralityStatement;
 use crate::algo::clustering::neo4j::Neo4jClusteringStatement;

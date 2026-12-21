@@ -4,16 +4,17 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use kernel::model::graph::Graph;
-use port::Scope;
+use port::driver::Driver;
 use port::retrieve::{Answer, Retrieve};
+use port::scope::Scope;
 
-use crate::counts::Counts;
+use crate::engine::ladybug::LadybugDriver;
+use crate::engine::memgraph::MemgraphDriver;
+use crate::engine::neo4j::Neo4jDriver;
 use crate::error::{Error, Result};
-use crate::ladybug::LadybugDriver;
+use crate::ingest::counts::Counts;
 use crate::mapping::Mapping;
-use crate::memgraph::MemgraphDriver;
 use crate::model::{Dialect, Engine};
-use crate::neo4j::Neo4jDriver;
 #[cfg(feature = "raw")]
 use crate::raw::{Cell, Row};
 
@@ -126,7 +127,7 @@ impl Provider {
 
     /// Loads the graph by the engine's own importer, staging its files in `dir`: Memgraph's `LOAD CSV` (the server must
     /// see `dir` at that same path) and Ladybug's `COPY`, which is its only path. Neo4j's importer builds a whole database
-    /// with the server stopped, so a connected driver cannot run it: stage with [`crate::native::neo4j::stage`], import
+    /// with the server stopped, so a connected driver cannot run it: stage with [`crate::ingest::native::neo4j::stage`], import
     /// offline, start the server and call [`Neo4jDriver::index`].
     ///
     /// # Errors
@@ -190,5 +191,17 @@ impl Provider {
             Self::Memgraph(driver) => driver.retrieve(request).await,
             Self::Ladybug(driver) => driver.retrieve(request).await,
         }
+    }
+}
+
+impl Driver for Provider {
+    type Error = Error;
+
+    async fn ingest(&mut self, graph: &Graph) -> Result<()> {
+        self.load(graph).await
+    }
+
+    async fn retrieve(&self, request: &Retrieve) -> Result<Answer> {
+        Self::retrieve(self, request).await
     }
 }

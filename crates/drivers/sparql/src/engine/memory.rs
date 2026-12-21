@@ -10,8 +10,8 @@ use oxigraph::sparql::{QueryResults, SparqlEvaluator};
 use oxigraph::store::Store;
 
 use crate::bank::{OXIGRAPH_VERSION, Update};
+use crate::engine::resource;
 use crate::error::{Error, Result};
-use crate::resource;
 use crate::store::{Row, Triples, Triplestore};
 
 /// Oxigraph in memory, no `RocksDB`.

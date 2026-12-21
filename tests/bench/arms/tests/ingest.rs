@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use arms::ingest::{Load, Race, Verified};
 use cypher::model::Engine;
 use kernel::model::graph::Graph;
-use port::Scope;
+use port::scope::Scope;
 
 fn typed() -> Graph {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../resources/drivers/typed.json");

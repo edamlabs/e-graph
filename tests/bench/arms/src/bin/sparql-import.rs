@@ -12,7 +12,7 @@ use arms::sparql::ingest::{Load, Race};
 use clap::Parser;
 use kernel::model::annotation::{Annotations, Values};
 use kernel::model::graph::Graph;
-use port::Scope;
+use port::scope::Scope;
 use serde::Serialize;
 use sparql::bank::Engine;
 

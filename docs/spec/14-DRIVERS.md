@@ -74,7 +74,7 @@ fit the dialect, and relabelling is the core's job upstream (`relabel/0.1`).
 - An optional prefix goes before each name in its case (`code`: `CodeModule`, `CODE_IMPORTS`); in SPARQL the namespace is
   the IRI base instead (`Mapping::base`, default `https://github.com/edamlabs/e-graph/ns/type/`).
 - The document's own label stays as the `label` property of every node and edge, so `read` returns the graph unchanged
-  in both modes (`flat::canon` is the comparison).
+  in both modes (`ingest::flat::canon` is the comparison).
 
 A label or a type cannot be a Cypher parameter, so a typed load groups the rows (`mapping::Mapping::plan`): one batched
 statement per node label and per (type, from-label, to-label), from a template of `bank::typed` whose slots are filled
@@ -87,7 +87,7 @@ empty store), the BFS and SSSP sources are matched by scope and `id`.
 ### Scope: an ingest owns what it wrote
 
 The importer writes into a database that is someone else's. A typed ingest therefore never clears the database: it
-replaces what **its own scope** wrote, and nothing else. `Mapping::scope` (`port::Scope`: a non-empty word of
+replaces what **its own scope** wrote, and nothing else. `Mapping::scope` (`port::scope::Scope`: a non-empty word of
 ASCII letters, digits, `_` and `-`, not starting with `-`) is **required** for typed mode; without it the load fails
 with `Error::NoScope`. There is no default, deliberately: a default scope, or one derived from the graph's `domain` or
 `title` (both optional and not unique), would make two imports that never met replace each other silently, which is
@@ -163,7 +163,7 @@ One model for the three engines, so one fixture, one test and one arm serve them
 - **Containment is the `parent` property, not a `CONTAINS` edge.** An edge would be indistinguishable from a user edge
   and every algorithm would walk it. The forest stays readable (`MATCH (n:Node {parent: $id})`) and no projection sees it.
 - **Maps are JSON text.** `metrics`, `props`, `source` and `traits` travel as one JSON string each (`NodeRow` in
-  `flat.rs`), because Neo4j and Ladybug cannot hold a map as a property and Ladybug's schema is fixed first. A missing
+  `ingest/flat.rs`), because Neo4j and Ladybug cannot hold a map as a property and Ladybug's schema is fixed first. A missing
   `props` or `source` is an absent property and reads back as absent. Round trip is exact for every value JSON writes
   (the fixture holds a name with quotes and one with a line break, and an empty name).
 - **The document's label and the edge's label are properties** (`n.label`, `e.label`), not engine labels or types:
@@ -171,7 +171,7 @@ One model for the three engines, so one fixture, one test and one arm serve them
   index is not used to select a role; an index on `Node(id)` is (unique constraint on Neo4j, index on Memgraph, primary
   key on Ladybug).
 - **Not loaded**: `signals`, `intrinsics`, `namespaces`, `annotations` (the engines hold the graph, not what is said
-  about it). `read` returns a document with those empty; `flat::canon` gives the original in the same order for comparing.
+  about it). `read` returns a document with those empty; `ingest::flat::canon` gives the original in the same order for comparing.
 
 ## Load: the engine's path
 

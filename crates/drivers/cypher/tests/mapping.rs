@@ -10,7 +10,8 @@ use cypher::error::Error;
 use cypher::mapping::Mapping;
 use cypher::model::Dialect;
 use kernel::model::graph::Graph;
-use port::{Kind, Mode, NamingError};
+use port::mode::Mode;
+use port::names::{Kind, NamingError};
 use serde_json::json;
 
 fn typed_fixture() -> Graph {

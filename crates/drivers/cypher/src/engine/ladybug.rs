@@ -11,16 +11,18 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use kernel::model::graph::Graph;
 use lbug::{Connection, Database, SystemConfig, Value as Cell};
-use port::{Ident, Mode, Scope};
+use port::mode::Mode;
+use port::names::Ident;
+use port::scope::Scope;
 
 use crate::bank::ladybug::LadybugStatement;
 use crate::bank::row::param;
 use crate::bank::server;
 use crate::bank::typed::Slot;
-use crate::bolt;
-use crate::counts::Counts;
+use crate::engine::bolt;
 use crate::error::{Error, Result};
-use crate::flat::{self, EdgeRow, NodeRow};
+use crate::ingest::counts::Counts;
+use crate::ingest::flat::{self, EdgeRow, NodeRow};
 use crate::mapping::Mapping;
 use crate::model::Engine;
 #[cfg(feature = "raw")]

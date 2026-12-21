@@ -18,7 +18,8 @@ use cypher::memory;
 use cypher::model::{Dialect, Engine};
 use cypher::provider::Provider;
 use cypher::raw::{Cell, Row};
-use port::{Mode, Scope};
+use port::mode::Mode;
+use port::scope::Scope;
 
 use crate::arm::{self, OUTPUT, Report, SCHEMA};
 use crate::error::{Error, Result};

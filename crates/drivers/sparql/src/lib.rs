@@ -3,12 +3,11 @@
 
 pub mod bank;
 pub mod build;
-pub mod counts;
 pub mod engine;
 pub mod error;
+pub mod ingest;
 pub mod mapping;
 pub mod ontology;
-pub mod rdf;
-pub mod resource;
+pub mod provider;
 pub mod retrieve;
 pub mod store;

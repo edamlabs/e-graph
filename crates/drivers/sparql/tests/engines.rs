@@ -7,13 +7,14 @@
 use std::path::{Path, PathBuf};
 
 use kernel::model::graph::Graph;
-use port::Mode;
+use port::mode::Mode;
 use serde_json::json;
 use sparql::bank::Engine;
 use sparql::engine::open;
 use sparql::error::Error;
+use sparql::ingest::rdf::{encode, triples};
 use sparql::mapping::Mapping;
-use sparql::rdf::{decode, encode, triples};
+use sparql::retrieve::decode::decode;
 use sparql::store::Triplestore;
 
 fn work() -> PathBuf {

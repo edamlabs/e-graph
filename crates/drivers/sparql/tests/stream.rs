@@ -13,14 +13,14 @@ use std::sync::{Mutex, PoisonError};
 use kernel::model::graph::{Edge, Graph};
 use oxigraph::io::{RdfFormat, RdfSerializer};
 use oxigraph::model::{GraphName, NamedNode};
-use port::Mode;
+use port::mode::Mode;
 use sparql::build;
 use sparql::engine::http::{NTriples, nquads};
 use sparql::engine::memory::MemoryStore;
+use sparql::engine::resource::{peak_rss_kb, reset_peak, rss_kb};
 use sparql::error::Error;
+use sparql::ingest::rdf::{encode, held, triples};
 use sparql::mapping::Mapping;
-use sparql::rdf::{encode, held, triples};
-use sparql::resource::{peak_rss_kb, reset_peak, rss_kb};
 use sparql::store::Triplestore;
 
 /// Tests share one process, so one resident set: a test holds this from building its graph to its measure.

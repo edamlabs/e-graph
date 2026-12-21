@@ -9,15 +9,16 @@ use std::path::{Path, PathBuf};
 
 use cypher::bank::admin::AdminFile;
 use cypher::bank::docker;
-use cypher::counts::Counts;
-use cypher::docker::Container;
 use cypher::error::Error;
+use cypher::ingest::counts::Counts;
+use cypher::ingest::native::docker::Container;
+use cypher::ingest::native::{memgraph, neo4j};
 use cypher::mapping::Mapping;
 use cypher::model::{Dialect, Engine};
-use cypher::native::{memgraph, neo4j};
 use cypher::provider::Provider;
 use kernel::model::graph::Graph;
-use port::{Mode, Scope};
+use port::mode::Mode;
+use port::scope::Scope;
 
 fn resource(path: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join(path)
@@ -168,7 +169,10 @@ async fn ladybug_copy_is_the_native_path_and_its_counts_are_the_documents() {
     provider.load(&graph).await.unwrap();
     let expected = Counts::of(&alpha(), &graph).unwrap();
     assert_eq!(provider.counts(&expected).await.unwrap(), expected);
-    assert_eq!(provider.read().await.unwrap(), cypher::flat::canon(&graph).unwrap());
+    assert_eq!(
+        provider.read().await.unwrap(),
+        cypher::ingest::flat::canon(&graph).unwrap()
+    );
 }
 
 #[tokio::test]
@@ -215,7 +219,7 @@ async fn memgraph_load_csv_reads_back_the_document() {
     let graph = single_lines();
     provider.import(&graph, &dir).await.unwrap();
     let held = provider.read().await.unwrap();
-    let wanted = cypher::flat::canon(&graph).unwrap();
+    let wanted = cypher::ingest::flat::canon(&graph).unwrap();
     assert_eq!(held.nodes, wanted.nodes);
     assert_eq!(held.edges, wanted.edges);
     let expected = Counts::of(&alpha(), &graph).unwrap();

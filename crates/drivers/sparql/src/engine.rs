@@ -1,10 +1,12 @@
-//! The providers of the port: one embedded store, one HTTP client over the two containerised ones.
+//! The providers of the port ([`crate::store::Triplestore`]): one embedded store, one HTTP client over the two
+//! containerised ones, and the memory they report.
 
 pub mod docker;
 pub mod fuseki;
 pub mod http;
 pub mod memory;
 pub mod qlever;
+pub mod resource;
 
 use std::path::Path;
 

@@ -5,7 +5,9 @@
 //! refused, so an IRI local name never needs escaping. The `egraph:` terms stay beside them, and the document's own
 //! labels stay as `eg:label`, so a read back returns the graph unchanged and a path keeps walking `eg:link`.
 
-use port::{Ident, Kind, Mode, Scope};
+use port::mode::Mode;
+use port::names::{Ident, Kind};
+use port::scope::Scope;
 
 use crate::bank::{SCOPE_SEGMENT, TYPE_BASE};
 use crate::error::{Error, Result};

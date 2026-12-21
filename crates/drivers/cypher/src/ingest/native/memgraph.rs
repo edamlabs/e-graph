@@ -13,12 +13,12 @@ use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
 
 use kernel::model::graph::Graph;
-use port::Ident;
+use port::names::Ident;
 
 pub use crate::bank::memgraph::ABSENT;
-use crate::csv;
 use crate::error::{Error, Result};
-use crate::flat::{EdgeRow, NodeRow};
+use crate::ingest::csv;
+use crate::ingest::flat::{EdgeRow, NodeRow};
 use crate::mapping::Mapping;
 
 const NODE_HEADER: &str = "id,label,name,parent,metrics,props,source,traits";

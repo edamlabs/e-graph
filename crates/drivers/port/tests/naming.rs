@@ -3,7 +3,9 @@
 #![allow(clippy::unwrap_used, reason = "a failed lookup is the test failing")]
 
 use kernel::model::graph::Graph;
-use port::{Ident, Kind, Mode, Names, NamingError, Scope, pascal, upper_snake};
+use port::mode::Mode;
+use port::names::{Ident, Kind, Names, NamingError, pascal, upper_snake};
+use port::scope::Scope;
 use serde_json::json;
 
 fn graph(nodes: &[&str], edges: &[&str]) -> Graph {

@@ -9,11 +9,11 @@ use arms::arm::UNREACHED;
 use arms::graphalytics::Dataset;
 use arms::model::Algorithm;
 use arms::sparql::bfs;
-use port::Scope;
+use port::scope::Scope;
 use sparql::bank::Engine;
 use sparql::engine::open;
+use sparql::ingest::rdf::ingest;
 use sparql::mapping::Mapping;
-use sparql::rdf::ingest;
 use sparql::store::Triplestore;
 
 fn work() -> PathBuf {

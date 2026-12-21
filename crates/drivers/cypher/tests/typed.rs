@@ -7,13 +7,15 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use cypher::error::Error;
-use cypher::flat;
+use cypher::ingest::flat;
 use cypher::mapping::Mapping;
 use cypher::model::{Dialect, Engine};
 use cypher::provider::Provider;
 use kernel::model::graph::Graph;
+use port::mode::Mode;
+use port::names::NamingError;
 use port::retrieve::{Answer, Reference, Retrieve};
-use port::{Mode, NamingError, Scope};
+use port::scope::Scope;
 use serde_json::json;
 
 fn resource(path: &str) -> PathBuf {

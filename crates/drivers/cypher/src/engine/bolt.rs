@@ -5,15 +5,15 @@ use std::collections::BTreeSet;
 use neo4rs::{BoltList, BoltMap, BoltString, BoltType, ConfigBuilder, Graph, Row, query};
 
 use kernel::model::graph::{Edge, Node};
-use port::Scope;
+use port::scope::Scope;
 
 #[cfg(feature = "raw")]
 use crate::bank::row::VALUE;
 use crate::bank::row::{COUNT, edge, node, param};
 use crate::bank::typed::{Slot, TypedStatement, bind};
-use crate::counts::Counts;
 use crate::error::{Error, Result};
-use crate::flat::{EdgeRow, NodeRow};
+use crate::ingest::counts::Counts;
+use crate::ingest::flat::{EdgeRow, NodeRow};
 use crate::model::Engine;
 #[cfg(feature = "raw")]
 use crate::raw::{self, Cell, Row as RawRow};

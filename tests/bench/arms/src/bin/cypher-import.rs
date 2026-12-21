@@ -11,7 +11,7 @@ use arms::ingest::{Load, Measured, Race};
 use clap::Parser;
 use cypher::model::Engine;
 use kernel::model::graph::Graph;
-use port::Scope;
+use port::scope::Scope;
 use serde::Serialize;
 
 const SCHEMA: &str = "ingest/1";

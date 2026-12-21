@@ -12,16 +12,18 @@
 //!
 //! Every statement reads the scope's named graph (`FROM <graph>`), nothing else.
 
+pub mod decode;
+
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use kernel::model::graph::{Edge, Node};
-use port::Mode;
+use port::mode::Mode;
 use port::retrieve::{Answer, Direction, Path, Retrieve};
 
 use crate::bank::{self, ENDS, NAME, Statement, VIA};
 use crate::error::{Error, Result};
 use crate::mapping::Mapping;
-use crate::rdf::{edge_of, node_of, text};
+use crate::retrieve::decode::{edge_of, node_of, text};
 use crate::store::{Row, Triplestore};
 
 /// The node IRIs sent in one statement. Measured on Oxigraph over SNB SF0.1: a `VALUES` of 1 000 IRIs answers a node

@@ -6,14 +6,14 @@
 use std::path::{Path, PathBuf};
 
 use kernel::model::graph::Graph;
-use port::Scope;
 use port::retrieve::{Direction, Hops, Reference, Retrieve, Shape};
+use port::scope::Scope;
 use serde_json::json;
 use sparql::bank::Engine;
 use sparql::engine::open;
 use sparql::error::Error;
+use sparql::ingest::rdf::ingest;
 use sparql::mapping::Mapping;
-use sparql::rdf::ingest;
 use sparql::retrieve::retrieve;
 use sparql::store::Triplestore;
 
@@ -161,7 +161,7 @@ fn retrieval_stays_in_its_scope(engine: Engine) {
 
 fn retrieval_needs_a_scope_and_a_typed_mapping(engine: Engine) {
     let store = open(engine, &work()).unwrap();
-    let flat = Mapping::new(port::Mode::Flat);
+    let flat = Mapping::new(port::mode::Mode::Flat);
     assert!(matches!(
         retrieve(store.as_ref(), &flat, &lookup("m1")),
         Err(Error::Unsupported(_))

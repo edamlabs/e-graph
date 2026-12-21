@@ -8,8 +8,8 @@ use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
 use clap::Parser;
-use port::Scope;
 use port::retrieve::{Reference, Shape};
+use port::scope::Scope;
 use serde::Serialize;
 
 use arms::error::Result;

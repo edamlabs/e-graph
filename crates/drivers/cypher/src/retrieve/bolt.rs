@@ -4,18 +4,18 @@ use std::collections::BTreeSet;
 
 use kernel::model::graph::{Edge, Node};
 use neo4rs::{BoltList, BoltString, BoltType};
-use port::Ident;
+use port::names::Ident;
 use port::retrieve::{Answer, Direction, Path, Retrieve};
 
 use crate::bank::memgraph::MemgraphStatement;
 use crate::bank::neo4j::Neo4jStatement;
 use crate::bank::row::param;
 use crate::bank::typed::{Slot, TypedStatement, bind, bind_rel};
-use crate::bolt::{self, Bolt};
+use crate::engine::bolt::{self, Bolt};
+use crate::engine::memgraph::MemgraphDriver;
+use crate::engine::neo4j::Neo4jDriver;
 use crate::error::Result;
 use crate::mapping::Mapping;
-use crate::memgraph::MemgraphDriver;
-use crate::neo4j::Neo4jDriver;
 use crate::retrieve::{Reader, answer};
 
 /// A Bolt session reading one scope, its shortest-path statement given.

@@ -1,6 +1,7 @@
 //! Ladybug statements: schema-first DDL, bulk `COPY`, read back and retrieval.
 
-use port::{Ident, Scope};
+use port::names::Ident;
+use port::scope::Scope;
 
 use crate::bank::typed::{Slot, bind};
 

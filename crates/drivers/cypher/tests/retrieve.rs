@@ -10,8 +10,8 @@ use cypher::mapping::Mapping;
 use cypher::model::{Dialect, Engine};
 use cypher::provider::Provider;
 use kernel::model::graph::Graph;
-use port::Scope;
 use port::retrieve::{Direction, Hops, Reference, Retrieve, Shape};
+use port::scope::Scope;
 use serde_json::json;
 
 fn typed() -> Graph {
@@ -159,7 +159,7 @@ async fn retrieval_stays_in_its_scope(engine: Engine, dialect: Dialect) {
 }
 
 async fn retrieval_needs_a_scope_and_a_typed_mapping(engine: Engine) {
-    let flat = Provider::open(engine, Dialect::Cypher, 1, Mapping::new(port::Mode::Flat))
+    let flat = Provider::open(engine, Dialect::Cypher, 1, Mapping::new(port::mode::Mode::Flat))
         .await
         .unwrap();
     assert!(matches!(flat.retrieve(&lookup("m1")).await, Err(Error::Flat)));

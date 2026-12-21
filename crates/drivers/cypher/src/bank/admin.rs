@@ -19,7 +19,7 @@ impl AdminFile {
     }
 
     /// The header line: `:ID`, `:LABEL`, `:START_ID`, `:END_ID` and `:TYPE` are the importer's own columns, the rest
-    /// are the properties of `flat::NodeRow` and `flat::EdgeRow` in the order the writers give them.
+    /// are the properties of `ingest::flat::NodeRow` and `ingest::flat::EdgeRow` in the order the writers give them.
     #[must_use]
     pub const fn header(self) -> &'static str {
         match self {

@@ -10,13 +10,14 @@ use std::path::{Path, PathBuf};
 
 use kernel::model::graph::Graph;
 use oxigraph::model::{GraphName, NamedNode};
-use port::Scope;
-use sparql::counts::Counts;
+use port::scope::Scope;
 use sparql::engine::http::nquads;
 use sparql::engine::memory::MemoryStore;
 use sparql::error::Error;
+use sparql::ingest::counts::Counts;
+use sparql::ingest::rdf::{encode, held, triples};
 use sparql::mapping::Mapping;
-use sparql::rdf::{decode, encode, held, triples};
+use sparql::retrieve::decode::decode;
 use sparql::store::Triplestore;
 
 fn typed() -> Graph {
@@ -65,7 +66,7 @@ fn oxigraph_file_load_replaces_its_graph_and_keeps_the_rest() {
     let dir = work("oxigraph-keeps");
     let mut store = MemoryStore::open().unwrap();
     let user = GraphName::NamedNode(NamedNode::new("http://example.org/user/graph").unwrap());
-    let theirs = encode(&typed(), &Mapping::new(port::Mode::Flat)).unwrap();
+    let theirs = encode(&typed(), &Mapping::new(port::mode::Mode::Flat)).unwrap();
     store.replace(user.clone(), held(theirs.clone())).unwrap();
     let map = alpha();
     let name = GraphName::NamedNode(NamedNode::new(map.graph().unwrap().unwrap()).unwrap());

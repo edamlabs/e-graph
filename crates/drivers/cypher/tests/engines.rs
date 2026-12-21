@@ -6,12 +6,12 @@
 
 use std::path::{Path, PathBuf};
 
-use cypher::flat;
+use cypher::ingest::flat;
 use cypher::mapping::Mapping;
 use cypher::model::{Dialect, Engine};
 use cypher::provider::Provider;
 use kernel::model::graph::Graph;
-use port::Mode;
+use port::mode::Mode;
 
 fn resources() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/resources")

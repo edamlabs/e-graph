@@ -1,7 +1,7 @@
 //! The basic retrieval every driver answers over a typed, scoped ingest: five typed questions, typed answers.
 //!
 //! It is there to verify what an ingest wrote, not to rival an engine's own clients. A request names labels and types
-//! as the document does (`Module`, `imports`); the driver turns them into [`crate::Ident`]s through its mapping, so
+//! as the document does (`Module`, `imports`); the driver turns them into [`crate::names::Ident`]s through its mapping, so
 //! no request text reaches a statement. [`Reference`] answers the same questions from the graph in process: what every
 //! driver is held equal to.
 
@@ -13,7 +13,7 @@ use std::fmt;
 use kernel::model::annotation::Annotations;
 use kernel::model::graph::{Edge, Graph, Node, SCHEMA};
 
-use crate::NamingError;
+use crate::names::NamingError;
 
 pub use reference::Reference;
 

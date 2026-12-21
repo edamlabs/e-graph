@@ -10,11 +10,12 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 use clap::Parser;
-use port::{Mode, Scope};
+use port::mode::Mode;
+use port::scope::Scope;
 use sparql::bank::{self, Engine};
 use sparql::engine::open;
+use sparql::ingest::rdf;
 use sparql::mapping::Mapping;
-use sparql::rdf;
 use sparql::store::Triplestore;
 
 use crate::algo::traversal::sparql::SparqlTraversalStatement;
