@@ -294,7 +294,7 @@ batch finish under 300 ms.
 | Unit | `cargo test -p code` | Each rule of each adapter on inline sources and small trees. |
 | Real repositories | `make fetch`, then `make parity` | Each adapter on its downloaded repository against Archify's graph of it (modules = 1, files = 1, functions ≥ 0.99, imports ≥ 0.98, signals = 1 by `id|kind|severity|title` and the nodes each id names, Jaccard); C and C++, which have no Archify graph, by integrity floors. A missing checkout fails. |
 | Regression | `make repos` | Archify rerun at its pin, our scan beside it: parity and the tenfold time bar. |
-| Integration | `make integration` | Scan, project and draw each repository marked `engine` in the viewer, and project its graph in the wasm core. |
+| Viewer | `make viewer` | Scan, project and draw each repository marked `engine` in the viewer, and project its graph in the wasm core. |
 
 Checkouts live in `tests/resources/repos/` (git-ignored), pinned by commit in `tests/resources/repos.json` and
 downloaded by `tests/resources/fetch.mjs`, their one owner.

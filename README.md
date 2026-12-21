@@ -35,15 +35,21 @@ egraph scan <repo> --out out/ --annotators annotators.toml   # plug annotators i
 
 | Path | What |
 | --- | --- |
-| `crates/kernel` | `kernel`: the graph algorithms and the projection |
+| `crates/kernel` | `kernel`: the graph model, its algorithms (`algo/` by category) and the projection |
+| `crates/content` | `content`: the literal text a node stands for, resolved lazily |
 | `crates/engine` | `engine`: the mechanism every domain runs through |
 | `crates/jobs` | `jobs`: annotator jobs with ids, a store and a worker; `egraph jobs …` |
+| `crates/sdk` | `sdk`: typed annotators plugged into the engine's door |
 | `crates/domains/code` | `code`: the code domain and its language adapters |
+| `crates/drivers/port` | `port`: the contract every driver meets — ingest and retrieve, scope, names |
+| `crates/drivers/cypher` | `cypher`: Neo4j, Memgraph, Ladybug |
+| `crates/drivers/sparql` | `sparql`: Oxigraph, QLever, Jena Fuseki |
 | `crates/cli` | `egraph scan`, `egraph project`, `egraph validate`, `egraph annotate`, `egraph relabel`, `egraph jobs` |
-| `crates/wasm` | the core in WebAssembly, for the renderer's fold and unfold |
+| `crates/wasm` | the kernel in WebAssembly, for the renderer's fold and unfold |
 | `renderer/` | `@edamlabs/egraph-renderer` |
-| `tests/` | `resources/` fixtures, converter and repository registry; `acceptance/` Playwright cases and Archify's code as the parity oracle; `integration/` the driver servers; `bench/` the Python harness |
-| `docs/schemas/` | JSON Schema of the three contracts |
+| `sdk/python` | the Python SDK |
+| `tests/` | `integration/` the integration crate and the driver servers; `acceptance/` Playwright cases and Archify's code as the parity oracle; `bench/` the harness and `arms/`, every engine's algorithms by category; `resources/` fixtures, generators and the repository registry |
+| `docs/schemas/` | JSON Schema of the five contracts |
 | `docs/spec/` | The specification; `10-ENGINE.md` for the engine |
 
 ```sh
@@ -51,7 +57,8 @@ make install      # toolchain, cargo-deny, npm packages, git hooks
 make check        # lint · test · deny · law — what CI runs
 make fetch        # download the pinned repositories of tests/resources/repos.json
 make parity       # each language adapter against its repository and Archify's graph of it
-make integration  # scan, project and draw real repositories in the viewer (Playwright)
+make viewer       # scan, project and draw real repositories in the viewer (Playwright)
+make integration  # the integration crate (cross-crate, process, disk); make affected for a change's own tests
 ```
 
 MIT. Third-party notices: `THIRD_PARTY_NOTICES.md`.

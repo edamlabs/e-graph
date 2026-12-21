@@ -14,7 +14,7 @@
     "demo": "vite -c renderer/vite.config.mjs",
     "build:demo": "vite build -c renderer/vite.config.mjs",
     "predemo": "make wasm synth",
-    "integration": "playwright test -c tests/acceptance/playwright.config.mjs"
+    "viewer": "playwright test -c tests/acceptance/playwright.config.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.66.0",

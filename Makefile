@@ -12,7 +12,7 @@ SHELL := bash
 MAKEFLAGS += --no-print-directory
 
 ##### TARGETS #####
-.PHONY: help install affected wasm synth fmt lint test integration fetch parity repos boundaries duplicates acceptance cascade oracle convert project bench-project bench-data bench bench-test deny law check build run clean sdk drivers-up drivers-down drivers-test sparql-up sparql-down sparql-test ontology
+.PHONY: help install affected wasm synth fmt lint test integration viewer fetch parity repos boundaries duplicates acceptance cascade oracle convert project bench-project bench-data bench bench-test deny law check build run clean sdk drivers-up drivers-down drivers-test sparql-up sparql-down sparql-test ontology
 
 help:
 	@printf "$(BOLD)$(CYAN)e-graph$(RESET) $(GRAY)· cargo · clippy · cargo-deny · e-law · node · vitest · prek$(RESET)\n\n"
@@ -153,7 +153,10 @@ cascade: ## the async work on django: inline = async bytes under every tuning, c
 	@node tests/resources/fetch.mjs django
 	@cargo test -q --release --locked -p integration cli::work::django::django_ -- --ignored --nocapture --test-threads=1 $(ARGS)
 
-integration: wasm synth fetch ## the renderer driven by Playwright: every case, judged by indicator (report in .ergon/reports/acceptance)
+integration: ## the integration crate: every cross-crate, process and disk test (live ones stay ignored; ARGS filters by module)
+	@cargo test --locked -p integration -- $(ARGS)
+
+viewer: wasm synth fetch ## the renderer driven by Playwright: every case, judged by indicator (report in .ergon/reports/acceptance)
 	@cargo build -q --release --locked -p cli
 	@npx playwright test -c tests/acceptance/playwright.config.mjs $(ARGS)
 
