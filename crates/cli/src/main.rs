@@ -19,7 +19,7 @@ use kernel::lookup::Lookup;
 use kernel::model::annotation::Document;
 use kernel::model::graph::Graph;
 use kernel::model::relabel::Relabel;
-use kernel::model::view::{Cut, Preload, View};
+use kernel::model::view::{Cut, Preload, Strategy, View};
 use serde::de::DeserializeOwned;
 
 /// Validate and project egraph documents.
@@ -47,6 +47,9 @@ enum Command {
         view: PathBuf,
         #[arg(long)]
         cut: Option<PathBuf>,
+        /// A strategy that replaces the view's, as its JSON: `{"type":"flow","relations":["next"]}`.
+        #[arg(long, value_parser = strategy)]
+        strategy: Option<Strategy>,
         #[arg(long)]
         out: PathBuf,
         /// Print the time of each phase to stderr.
@@ -112,6 +115,9 @@ enum Command {
         /// An `annotation/0.1` document merged before serving; repeat for several.
         #[arg(long = "doc")]
         docs: Vec<PathBuf>,
+        /// A strategy that replaces the view's, as its JSON: `{"type":"flow","relations":["next"]}`.
+        #[arg(long, value_parser = strategy)]
+        strategy: Option<Strategy>,
         #[arg(long, default_value_t = IpAddr::V4(Ipv4Addr::LOCALHOST))]
         host: IpAddr,
         /// `0` takes any free port; the bound address is the first line on stdout.
@@ -244,10 +250,24 @@ fn scan(job: &Scan<'_>) -> Result<(), Failure> {
     })
 }
 
+/// A `--strategy` argument read by the view contract.
+fn strategy(text: &str) -> Result<Strategy, String> {
+    serde_json::from_str(text).map_err(|e| e.to_string())
+}
+
+/// The view, drawn by the strategy asked when one was.
+fn chosen(view: View, strategy: Option<Strategy>) -> View {
+    match strategy {
+        Some(strategy) => View { strategy, ..view },
+        None => view,
+    }
+}
+
 /// What a door was asked: the graph and its view, the documents merged into it, and what it may run on demand.
 struct Serve<'a> {
     graph: &'a Path,
     view: &'a Path,
+    strategy: Option<Strategy>,
     docs: &'a [PathBuf],
     address: SocketAddr,
     root: Option<&'a Path>,
@@ -259,7 +279,7 @@ fn serve(door: &Serve<'_>) -> Result<(), Failure> {
     let core = |e: kernel::error::Error| Failure(e.code.as_str(), e.message);
     let mut clock = Clock(Instant::now());
     let graph = read::<Graph>(door.graph, &mut clock, false)?;
-    let view = read::<View>(door.view, &mut clock, false)?;
+    let view = chosen(read::<View>(door.view, &mut clock, false)?, door.strategy.clone());
     let docs = door
         .docs
         .iter()
@@ -357,6 +377,7 @@ fn run(command: Command) -> Result<(), Failure> {
             graph,
             view,
             docs,
+            strategy,
             host,
             port,
             root,
@@ -365,6 +386,7 @@ fn run(command: Command) -> Result<(), Failure> {
         } => serve(&Serve {
             graph: &graph,
             view: &view,
+            strategy,
             docs: &docs,
             address: SocketAddr::new(host, port),
             root: root.as_deref(),
@@ -375,6 +397,7 @@ fn run(command: Command) -> Result<(), Failure> {
             graph,
             view,
             cut,
+            strategy,
             out,
             timing,
         } => {
@@ -384,7 +407,7 @@ fn run(command: Command) -> Result<(), Failure> {
                 .transpose()?
                 .unwrap_or_default();
             let graph = read::<Graph>(&graph, &mut clock, timing)?;
-            let view = read::<View>(&view, &mut clock, false)?;
+            let view = chosen(read::<View>(&view, &mut clock, false)?, strategy);
             let projection = kernel::project(&graph, &view, &cut).map_err(core)?;
             clock.lap(timing, "core");
             let written = write(&projection, &out);

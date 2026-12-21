@@ -106,6 +106,17 @@ fn the_projection_is_the_one_project_writes() {
 }
 
 #[test]
+fn the_projection_draws_the_strategy_asked_over_the_views() {
+    let door = Door::over(
+        &contracts("graph.json"),
+        &contracts("view.json"),
+        &[OsStr::new("--strategy"), OsStr::new(r#"{"type":"containment"}"#)],
+    );
+    let (code, projection) = door.json("/projection");
+    assert_eq!((code, &projection["strategy"]), (200, &json!("containment")));
+}
+
+#[test]
 fn the_projection_leaves_out_what_the_view_does_not_preload() {
     let (_, projection) = Door::open().json("/projection");
     assert!(projection.get("annotations").is_none());
