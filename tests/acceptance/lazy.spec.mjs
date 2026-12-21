@@ -141,7 +141,7 @@ test.describe('intrinsics at once, extrinsics on demand', { tag: '@interaction' 
     const want = readFileSync(join(CORE, uri)).subarray(range.start, range.end).toString('utf8');
     await page.evaluate((i) => window.egraph.select({ type: 'element', index: i }), index);
     await expect(page.locator('[data-egraph-content]')).toHaveAttribute('data-egraph-content', 'ready');
-    const block = page.locator('.egraph-side pre.code');
+    const block = page.locator('.egraph-side pre.egraph-code');
     await expect(block).toHaveCount(1);
     expect(await block.textContent()).toBe(want);
     await page.evaluate(() => window.egraph.select(null));
@@ -159,7 +159,7 @@ test.describe('intrinsics at once, extrinsics on demand', { tag: '@interaction' 
     const index = p.elements.findIndex((e) => e.source?.range?.start !== undefined);
     await page.evaluate((i) => window.egraph.select({ type: 'element', index: i }), index);
     await expect(page.locator('[data-egraph-content]')).toHaveAttribute('data-egraph-content', 'failed');
-    await expect(page.locator('.egraph-side pre.code')).toHaveCount(0);
+    await expect(page.locator('.egraph-side pre.egraph-code')).toHaveCount(0);
     await expect(cell(page, 'code', 'kind')).toHaveCount(1);
   });
 
