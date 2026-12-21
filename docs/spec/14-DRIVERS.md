@@ -281,6 +281,42 @@ cargo test -p cypher -p arms    # Ladybug, no server needed
 Ports 45790-45792 sit in the 45xxx family; the host's ephemeral range overlaps it (`32768-60999`), so a start can find
 a port taken by a client socket: `docker run` then fails with `address already in use` and `up.sh` stops.
 
+## Python
+
+`crates/bindings/python` (package `python`, PyO3 0.30, abi3 for CPython ≥ 3.12) builds one extension module and wheel,
+`egraph`, with maturin: both drivers, the retrieval oracle and `relabel`, nothing else of the core. The SDK reaches it
+through its `drivers` extra (`egraph_sdk.clients.store.StoreClient`); the binding itself needs no SDK.
+
+```python
+import egraph
+
+driver = await egraph.cypher("neo4j", "db:7687", scope="code", user="neo4j", password="...")   # or "ladybug", in process
+driver = await egraph.sparql("oxigraph", scope="code")                                         # "qlever", "fuseki": the pinned containers
+await driver.ingest(graph_json)                       # str or bytes, graph/0.1
+await driver.neighbours("m1", "in", "imports")        # frozenset[str]
+await driver.subgraph("m1", hops=2)                   # graph/0.1 JSON text
+oracle = egraph.reference()                           # the same five questions, answered in process from the last ingest
+```
+
+- **What crosses.** A contract document (graph in; node and subgraph out; a relabel map) crosses as JSON text, copied
+  once and parsed on a tokio worker, off the GIL; ids, pairs and paths cross as Python values. A dict walked by
+  `pythonize` costs twice the JSON text at 1k, 10k and 100k nodes (`.ergon/reports/bindings/bench.md`).
+- **Async.** Every store call returns an awaitable (`pyo3-async-runtimes`, tokio). The synchronous stores — the SPARQL
+  driver's `ureq` client and Ladybug — run on tokio's blocking pool: an asyncio ticker kept a 2 ms worst gap during a
+  200 ms blocking call, against 201 ms for a sync method. A driver is held behind an `Arc<RwLock>`: an ingest waits for
+  the questions in flight, questions run together.
+- **Login.** `Provider::open_at` takes an optional `Login`; absent, the test server's (`bank::server`). The server's
+  version is still probed and an unpinned one refused. A wrong password is refused only after `neo4rs` 0.8.1's pool
+  retries with backoff (about 30 s), which the client does not let a caller shorten.
+- **Errors.** A store's refusal is `egraph.DriverError` in the store's words; a word outside its set, a scope outside
+  the naming rule, a reach outside 1-3, a document outside its contract are `ValueError`; a document that is not text,
+  `TypeError`.
+- **Tests.** `make bindings` builds the module in debug and runs the conformance tests: Ladybug and Oxigraph answer
+  every lookup, neighbourhood, label pattern, path and subgraph of the typed fixture as the oracle does. `make bindings
+  ARGS='-m live'` adds Neo4j and Memgraph after `make drivers-up`.
+- **Version.** The wheel carries its own version in `crates/bindings/python/pyproject.toml`, tags `python-vX.Y.Z`;
+  a driver release it embeds moves it by the same rule as the driver's own.
+
 ## Licences
 
 `deny.toml` gains `CDLA-Permissive-2.0` (`webpki-roots`, the Mozilla roots `neo4rs` links for TLS): a permissive data

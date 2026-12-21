@@ -40,7 +40,9 @@ deny = [
     { crate = "neo4rs", wrappers = ["cypher"] },
     { crate = "lbug", wrappers = ["cypher"] },
     # The naming rule belongs to the drivers: nothing else may link it, the core never knows a database identifier.
-    { crate = "port", wrappers = ["arms", "cypher", "sparql", "integration"] },
+    { crate = "port", wrappers = ["arms", "cypher", "sparql", "integration", "python"] },
+    # Python is reached only through the binding: no other crate links the interpreter.
+    { crate = "pyo3", wrappers = ["python", "pyo3-async-runtimes"] },
 ]
 
 ##### SOURCES #####

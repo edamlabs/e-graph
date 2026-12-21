@@ -14,18 +14,22 @@ use crate::engine::bolt::{self, Bolt, Endpoint};
 use crate::error::Result;
 use crate::ingest::flat;
 use crate::mapping::Mapping;
-use crate::model::{Dialect, Engine};
+use crate::model::{Dialect, Engine, Login};
 #[cfg(feature = "raw")]
 use crate::raw::{Cell, Row};
 use port::scope::Scope;
 
 use crate::ingest::counts::Counts;
 
-const fn endpoint(uri: &str) -> Endpoint<'_> {
-    Endpoint {
-        uri,
+fn endpoint<'a>(uri: &'a str, login: Option<Login<'a>>) -> Endpoint<'a> {
+    let login = login.unwrap_or(Login {
         user: server::neo4j::USER,
         password: server::neo4j::PASSWORD,
+    });
+    Endpoint {
+        uri,
+        user: login.user,
+        password: login.password,
         database: server::neo4j::DATABASE,
     }
 }
@@ -45,15 +49,15 @@ impl Neo4jDriver {
     /// # Errors
     /// The server does not answer, or is another version.
     pub async fn connect(dialect: Dialect, mapping: Mapping) -> Result<Self> {
-        Self::connect_at(server::neo4j::URI, dialect, mapping).await
+        Self::connect_at(server::neo4j::URI, None, dialect, mapping).await
     }
 
-    /// Connects like `connect` to a server of the pinned image answering elsewhere: a throwaway one on another port.
+    /// Connects like `connect` to a server of the pinned version answering at `uri`, as `login` or the test login.
     ///
     /// # Errors
-    /// The server does not answer, or is another version.
-    pub async fn connect_at(uri: &str, dialect: Dialect, mapping: Mapping) -> Result<Self> {
-        let bolt = Bolt::connect(endpoint(uri)).await?;
+    /// The server does not answer, refuses the login, or is another version.
+    pub async fn connect_at(uri: &str, login: Option<Login<'_>>, dialect: Dialect, mapping: Mapping) -> Result<Self> {
+        let bolt = Bolt::connect(endpoint(uri, login)).await?;
         let version = bolt.version(&Neo4jStatement::Version.text(dialect)).await?;
         bolt::pinned(Engine::Neo4j, &version, server::neo4j::PINNED)?;
         Ok(Self {

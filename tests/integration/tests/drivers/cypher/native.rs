@@ -159,13 +159,13 @@ async fn memgraph_seeing(dir: &Path) -> (Container, Provider) {
     .unwrap();
     let uri = format!("127.0.0.1:{port}");
     for _ in 0..60 {
-        if let Ok(provider) = Provider::open_at(Engine::Memgraph, Some(&uri), Dialect::Cypher, 1, alpha()).await {
+        if let Ok(provider) = Provider::open_at(Engine::Memgraph, Some(&uri), None, Dialect::Cypher, 1, alpha()).await {
             return (server, provider);
         }
         tokio::time::sleep(std::time::Duration::from_secs(1)).await;
     }
     // ### The last attempt says why it never answered.
-    let provider = Provider::open_at(Engine::Memgraph, Some(&uri), Dialect::Cypher, 1, alpha()).await;
+    let provider = Provider::open_at(Engine::Memgraph, Some(&uri), None, Dialect::Cypher, 1, alpha()).await;
     (server, provider.unwrap())
 }
 

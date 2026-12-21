@@ -1,4 +1,6 @@
 [env]
+### PyO3 links no libpython: the binding is an extension module the interpreter loads (maturin sets it too). It holds no Rust test that embeds Python.
+PYO3_BUILD_EXTENSION_MODULE = "1"
 ### lbug's build script downloads its prebuilt library from the latest Ladybug release unless pinned; keep it the locked crate's.
 LBUG_VERSION = "0.23.1"
 ### Ladybug maps 8 TiB of address space per open database; past sixteen at once in one process the next map fails. The Cypher door's unit tests share one process, so no test run goes wider than twelve.
