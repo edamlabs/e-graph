@@ -323,6 +323,9 @@ mod tests {
                 sizes: sizes.iter().take(n).map(|&s| f64::from(s)).collect(),
                 edges: &edges,
                 first: &first,
+                parent: vec![None; n],
+                depth: vec![0; n],
+                units: vec![0; n],
             };
             prop_assert_eq!(Layers::shape(&ground, true), Layers::shape(&ground, false));
         }
