@@ -7,6 +7,7 @@ pub mod document;
 pub mod driver;
 pub mod open;
 pub mod request;
+pub mod scan;
 pub mod store;
 
 use pyo3::prelude::*;
@@ -23,5 +24,6 @@ fn egraph(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(open::endpoint, module)?)?;
     module.add_function(wrap_pyfunction!(open::reference, module)?)?;
     module.add_function(wrap_pyfunction!(document::relabel, module)?)?;
+    module.add_function(wrap_pyfunction!(scan::scan, module)?)?;
     Ok(())
 }

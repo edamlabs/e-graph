@@ -1,5 +1,7 @@
 //! What reading one file yields.
 
+use std::str::FromStr;
+
 /// How a text file's tokens are counted.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Count {
@@ -18,6 +20,18 @@ impl Count {
             Self::Estimate => "estimate",
             Self::O200k => "o200k",
         }
+    }
+}
+
+impl FromStr for Count {
+    type Err = String;
+
+    /// The count named by `word`, as [`Count::word`] writes it.
+    fn from_str(word: &str) -> Result<Self, String> {
+        [Self::Estimate, Self::O200k]
+            .into_iter()
+            .find(|count| count.word() == word)
+            .ok_or_else(|| format!("unknown token count `{word}`: one of estimate, o200k"))
     }
 }
 
@@ -41,3 +55,6 @@ pub enum Content {
     },
     Binary,
 }
+
+#[cfg(test)]
+mod tests;

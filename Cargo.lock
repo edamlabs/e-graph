@@ -433,6 +433,7 @@ dependencies = [
  "code",
  "content",
  "engine",
+ "filesystem",
  "jobs",
  "kernel",
  "serde",
@@ -2543,6 +2544,8 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "cypher",
+ "engine",
+ "filesystem",
  "kernel",
  "port",
  "pyo3",

@@ -82,3 +82,12 @@ def reference() -> Driver:
 
 def relabel(graph: Document, rules: Document) -> tuple[str, list[str], list[str]]:
     """`graph` renamed by a `relabel/0.1` map: the graph as JSON text, then the node and edge keys that matched nothing."""
+
+def scan(
+    root: str | PathLike[str],
+    *,
+    hidden: bool = False,
+    ignores: bool = False,
+    tokens: Literal["estimate", "o200k"] = "estimate",
+) -> tuple[str, str]:
+    """The tree at `root` through the filesystem domain: its `graph/0.1` and `view/0.1` as JSON text."""
