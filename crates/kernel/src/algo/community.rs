@@ -7,6 +7,10 @@ use crate::algo::Digraph;
 /// against floating-point ties cycling.
 const SWEEPS: usize = 100;
 
+/// The smallest modularity a sweep must gain for a level to go on, and a level for the next one: the tolerance of
+/// Neo4j GDS (`tolerance`, 1e-4), where the pass is deemed stable once the modularity moves by less.
+pub const TOLERANCE: f64 = 1e-4;
+
 /// The graph read undirected: each node's neighbours, ascending, with the summed weight of the edges joining the two
 /// either way; a loop is kept as `(v, v)`.
 type Weighted = Vec<Vec<(usize, f64)>>;
@@ -33,9 +37,9 @@ fn undirected(graph: &Digraph) -> Weighted {
 }
 
 /// One Louvain level: every node, in index order, moves to the neighbouring community with the largest strict gain in
-/// modularity, until a sweep moves none. Returns each node's community, numbered by first appearance, and whether any
-/// node moved.
-fn level(adjacency: &Weighted) -> (Vec<usize>, bool) {
+/// modularity, until a sweep moves none or gains less than `tolerance` of modularity. Returns each node's community,
+/// numbered by first appearance, and the modularity the level gained.
+fn level(adjacency: &Weighted, tolerance: f64) -> (Vec<usize>, f64) {
     let n = adjacency.len();
     let degree: Vec<f64> = adjacency
         .iter()
@@ -45,9 +49,9 @@ fn level(adjacency: &Weighted) -> (Vec<usize>, bool) {
     let mut community: Vec<usize> = (0..n).collect();
     let mut weight_of = degree.clone();
     let mut toward = vec![0.0; n];
-    let mut moved = false;
+    let mut gained = 0.0;
     for _ in 0..SWEEPS {
-        let mut sweep_moved = false;
+        let mut sweep_gain = 0.0;
         for v in (0..n).filter(|_| total > 0.0) {
             let own = community[v];
             let mut touched: Vec<usize> = adjacency[v]
@@ -66,15 +70,16 @@ fn level(adjacency: &Weighted) -> (Vec<usize>, bool) {
                 .iter()
                 .copied()
                 .fold(own, |best, c| if gain(c) > gain(best) { c } else { best });
+            // A move's modularity change is its `gain` difference over half the total weight (the edge count).
+            sweep_gain += 2.0 * (gain(best) - gain(own)) / total;
             weight_of[best] += degree[v];
             community[v] = best;
-            sweep_moved |= best != own;
             for &c in &touched {
                 toward[c] = 0.0;
             }
         }
-        moved |= sweep_moved;
-        if !sweep_moved {
+        gained += sweep_gain;
+        if sweep_gain <= tolerance {
             break;
         }
     }
@@ -86,7 +91,7 @@ fn level(adjacency: &Weighted) -> (Vec<usize>, bool) {
             next += 1;
         }
     }
-    (community.iter().map(|&c| number[c]).collect(), moved)
+    (community.iter().map(|&c| number[c]).collect(), gained)
 }
 
 /// The graph of communities: one node per community, the edges between two communities summed, those inside one kept
@@ -109,19 +114,29 @@ fn aggregate(adjacency: &Weighted, community: &[usize]) -> Weighted {
 /// Communities by Louvain modularity optimisation over the graph read undirected and weighted (Blondel et al. 2008): local moving
 /// in node order, then each community folded into one node, level after level until nothing moves. Deterministic: no
 /// seed, no threads; a tie keeps the current community, else the smallest. Each node is labelled by the smallest node
-/// of its community. O(levels · sweeps · (V + E log E)).
+/// of its community. O(levels · sweeps · (V + E log E)). The levels and sweeps stop when one gains no more than
+/// [`TOLERANCE`] of modularity.
 #[must_use]
 pub fn louvain(graph: &Digraph) -> Vec<usize> {
+    louvain_within(graph, TOLERANCE)
+}
+
+/// [`louvain`] with the modularity a sweep and a level must gain to go on: 0 runs to the fixpoint.
+#[must_use]
+pub fn louvain_within(graph: &Digraph, tolerance: f64) -> Vec<usize> {
     let n = graph.out.len();
     let mut adjacency = undirected(graph);
     let mut group: Vec<usize> = (0..n).collect();
     loop {
-        let (community, moved) = level(&adjacency);
-        if !moved {
+        let (community, gained) = level(&adjacency, tolerance);
+        if gained <= 0.0 {
             break;
         }
         group = group.iter().map(|&g| community[g]).collect();
         adjacency = aggregate(&adjacency, &community);
+        if gained <= tolerance {
+            break;
+        }
     }
     let mut smallest = vec![usize::MAX; n];
     for v in 0..n {
