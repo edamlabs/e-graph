@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   build:
-    name: wheels · manylinux x86_64
+    name: wheels · manylinux_2_34 x86_64
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -28,7 +28,7 @@ jobs:
         with:
           working-directory: crates/bindings/python
           target: x86_64
-          manylinux: "2_28"
+          manylinux: "2_34"
           before-script-linux: dnf install -y openssl-devel
           args: --release --locked --out dist -i python3.12 -i python3.14t
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
