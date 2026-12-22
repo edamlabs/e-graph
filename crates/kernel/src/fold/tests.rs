@@ -178,6 +178,13 @@ fn unit_budget_emits_no_self_link_for_an_edge_inside_an_aggregate() {
 }
 
 #[test]
+fn dependency_layers_lists_a_container_that_only_groups_others() {
+    let layers = view(&json!({ "type": "dependency-layers", "relations": ["r"] }), &json!({}));
+    let p = run(&layers, &Cut::default());
+    assert_eq!(ids(&p), ["R", "A", "A1", "A11", "B", "S"]);
+}
+
+#[test]
 fn unit_budget_none_aggregates_nothing() {
     let p = run(&containment(&json!({})), &Cut::default());
     assert!(p.units.iter().all(|u| !u.aggregated));

@@ -82,7 +82,7 @@ pub fn project(graph: &Graph, view: &View, cut: &Cut) -> Result<Projection, Erro
     let fold = Fold::build(graph, view, &tree, cut)?;
     let strategy = strategy::of(&view.strategy);
     let (relations, tiebreak) = (strategy.relations(), strategy.tiebreak());
-    let catalog = Catalog::build(graph, view, &tree, &fold, relations.is_none());
+    let catalog = Catalog::build(graph, view, &tree, &fold);
     let lift = Lift::build(graph, &tree, &catalog, relations);
     let census = Census::build(graph, view, &tree);
     let rollup = Rollup::build(graph, view, &tree);

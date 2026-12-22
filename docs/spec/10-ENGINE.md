@@ -71,9 +71,7 @@ equal to its `name`):
 - The view cuts at `limits.maxDepth` = 1: only `maxDepth` is set, the budgets stay absent. The cut folds every directory
   into its module, which receives their units, so the first projection is the module projection Archify draws (the
   module's `collapsed` flag and its `totals.containers` apart). `egraph scan --depth N` writes `maxDepth: N`; a view
-  with no `limits` shows every directory that holds files (in `dependency-layers`, containers without units of their
-  own are not tree nodes, so a module that only groups directories is absent from `containers`; signals naming it
-  keep it in `totals` and `worstSeverity` but list no container).
+  with no `limits` shows every directory, a module that only groups directories included).
 
 ### The language contract
 

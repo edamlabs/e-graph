@@ -226,7 +226,6 @@ The cut decides which containers are visible.
 
 Which containers appear in `containers`:
 
-- In `containment`, all visible ones.
-- In `dependency-layers`, only the visible ones that have their own units after the cut. Those that only group others are not tree nodes and are reflected in `path`.
+All the visible ones, in every strategy: a container that only groups others is listed too, so the signals of its own subtree are not left to `totals` alone; its `path` still reflects its ancestors.
 
 Rules 3 and 4 are the initial version. Phase 5 may propose better ones; if it does, this document changes.
