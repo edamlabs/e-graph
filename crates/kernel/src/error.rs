@@ -25,6 +25,7 @@ pub enum Code {
     ReservedNamespace,
     UnknownNode,
     EmptyLabel,
+    ReservedId,
 }
 
 impl Code {
@@ -52,6 +53,7 @@ impl Code {
             Self::ReservedNamespace => "reserved-namespace",
             Self::UnknownNode => "unknown-node",
             Self::EmptyLabel => "empty-label",
+            Self::ReservedId => "reserved-id",
         }
     }
 }

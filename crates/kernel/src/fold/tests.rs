@@ -167,6 +167,17 @@ fn unit_budget_aggregates_the_fullest_containers_first() {
 }
 
 #[test]
+fn unit_budget_emits_no_self_link_for_an_edge_inside_an_aggregate() {
+    let mut graph = nested();
+    graph
+        .edges
+        .push(serde_json::from_value(json!({ "from": "x1", "to": "x2", "label": "r" })).unwrap());
+    let p = crate::project(&graph, &containment(&json!({ "unitBudget": 5 })), &Cut::default()).unwrap();
+    assert!(p.units.iter().any(|u| u.aggregated));
+    assert!(p.links.iter().all(|l| l.from != l.to));
+}
+
+#[test]
 fn unit_budget_none_aggregates_nothing() {
     let p = run(&containment(&json!({})), &Cut::default());
     assert!(p.units.iter().all(|u| !u.aggregated));

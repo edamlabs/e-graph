@@ -18,6 +18,7 @@ mod merge;
 mod relabel;
 mod rollup;
 mod strategy;
+mod synthetic;
 mod totals;
 mod tree;
 

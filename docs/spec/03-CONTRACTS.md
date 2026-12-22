@@ -42,6 +42,7 @@ A labelled property graph. It knows nothing about how it will be drawn.
 Rules:
 
 - `id` is unique across the whole document.
+- No node or signal `id` ends in `#units` or starts with `cycle:` (`reserved-id`): the core mints those for an aggregated unit (`<container id>#units`) and a cycle signal (`cycle:<group>`), so a projection never holds two entries with one id.
 - `parent` expresses containment. It must form a forest: no cycles and a single parent per node.
 - `metrics` accepts numbers only. `props` accepts any value and the core ignores it.
 - `source` is the locator of the node's literal content: `uri`, and where relevant `range` and `hash`. The core copies it as is; [`13-CONTENT.md`](13-CONTENT.md) says what each field means and how it is read back.
@@ -198,7 +199,7 @@ Other fields:
 
 - `units[].aggregated`: true if the unit replaces several because the budget was exceeded.
 - `elements[].signal`: index of the most severe signal naming that element, or -1.
-- `links`: relations between units, already lifted (an edge between elements is lifted to their units). Used for highlighting on selection.
+- `links`: relations between units, already lifted (an edge between elements is lifted to their units). Used for highlighting on selection.  A relation between two units of one aggregate is not a link: an aggregate never links to itself.
 - `threads`: aggregated relations between containers that are not branches.
 - `containers[].rollup` and `units[].rollup`: each key a namespace declares an aggregation for, over the node itself and everything below it in the containment, folded content included. A key with no value anywhere below is absent. `count` is the number of nodes carrying the key, `sum`, `min` and `max` the number, `any` and `all` the boolean, `set` the distinct scalars sorted (null, booleans, numbers, text; an array contributes its members). Elements have no rollup, and an aggregated unit has neither `annotations` nor `rollup`: it stands for many, and the container's rollup carries the real figures.
 - `stats.insideLinks`, `branchLinks`, `threadLinks`: how many `links` fall inside a container, on a branch or on a thread. They must add up to the total weight of `links`.

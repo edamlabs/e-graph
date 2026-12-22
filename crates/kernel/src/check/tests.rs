@@ -52,6 +52,27 @@ fn duplicate_id() {
 }
 
 #[test]
+fn reserved_id() {
+    let g = |id: &str| {
+        graph(
+            &json!([{ "id": id, "label": "C", "name": "c" }]),
+            &json!([]),
+            &json!([]),
+        )
+    };
+    let signal = graph(
+        &base(),
+        &json!([]),
+        &json!([{ "id": "cycle:0", "kind": "k", "severity": "info", "nodes": ["c"] }]),
+    );
+    assert_eq!(
+        [g("a#units"), g("cycle:0"), signal].map(|doc| code(&doc, &view())),
+        [Some(Code::ReservedId); 3]
+    );
+    assert_eq!(code(&g("a#unit"), &view()), None);
+}
+
+#[test]
 fn unknown_parent() {
     let nodes = json!([{ "id": "u", "label": "U", "name": "u", "parent": "nobody" }]);
     assert_eq!(
