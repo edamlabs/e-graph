@@ -35,7 +35,7 @@ impl Domain for Toy {
         }
     }
 
-    fn parse(&self, source: &Source) -> usize {
+    fn parse(&self, source: &Source, _bytes: &[u8]) -> usize {
         source.text.lines().count()
     }
 

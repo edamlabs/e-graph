@@ -80,7 +80,7 @@ impl Domain for Code {
         }
     }
 
-    fn parse(&self, source: &Source) -> Facts {
+    fn parse(&self, source: &Source, _bytes: &[u8]) -> Facts {
         self.parse_language(&source.path)
             .map_or_else(Facts::default, |language| language.parse(source))
     }

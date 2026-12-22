@@ -52,6 +52,7 @@ mod drivers {
 mod engine {
     mod annotate;
     mod stdio;
+    mod walk;
 }
 mod jobs {
     mod local;
