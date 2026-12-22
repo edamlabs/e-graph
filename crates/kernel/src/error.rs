@@ -64,6 +64,34 @@ impl fmt::Display for Code {
     }
 }
 
+/// What a door (the CLI, the browser module) says when it cannot read, parse or write a document: one set, so the
+/// doors cannot drift apart. The core's own failures keep [`Code`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DoorCode {
+    Io,
+    Parse,
+    Serialize,
+}
+
+impl DoorCode {
+    /// The code as written on stderr and in the browser's `code: message`.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Io => "io",
+            Self::Parse => "parse",
+            Self::Serialize => "serialize",
+        }
+    }
+}
+
+impl fmt::Display for DoorCode {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
 /// A failure: its code and a message naming the offending item.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{code}: {message}")]
@@ -80,3 +108,6 @@ impl Error {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

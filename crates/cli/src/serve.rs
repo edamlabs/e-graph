@@ -22,6 +22,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use content::resolver::Resolver;
 use jobs::state::Aim;
+use kernel::error::DoorCode;
 use kernel::lookup::Lookup;
 use kernel::model::annotation::Depth;
 use serde::Deserialize;
@@ -211,7 +212,7 @@ pub fn run(
     work: Work,
     address: SocketAddr,
 ) -> Result<(), Failure> {
-    let io = |e: io::Error| Failure("io", format!("{address}: {e}"));
+    let io = |e: io::Error| Failure(DoorCode::Io.as_str(), format!("{address}: {e}"));
     tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()

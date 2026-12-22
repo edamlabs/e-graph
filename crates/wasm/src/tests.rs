@@ -27,6 +27,12 @@ fn project_text_carries_annotations_and_rollups() {
 }
 
 #[test]
+fn project_text_words_a_parse_failure_with_the_door_code() {
+    let error = crate::project_text("not json", &contracts("view.json"), "{}").unwrap_err();
+    assert!(error.starts_with("parse: graph: "), "{error}");
+}
+
+#[test]
 fn validate_text_refuses_a_value_under_an_undeclared_namespace() {
     let graph = contracts("annotated/graph.json").replace(
         "\"acme.risk\": {\n          \"score\": 4",

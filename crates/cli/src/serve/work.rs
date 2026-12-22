@@ -14,6 +14,7 @@ use engine::tuning::Tuning;
 use jobs::state::{Aim, Spec, Status};
 use jobs::store::Store;
 use jobs::worker::Worker;
+use kernel::error::DoorCode;
 use serde::Serialize;
 use serde_json::json;
 
@@ -52,12 +53,13 @@ impl Work {
         source: &Path,
         merged: bool,
     ) -> Result<Self, Failure> {
-        let io = |path: &Path, e: std::io::Error| Failure("io", format!("{}: {e}", path.display()));
+        let io = |path: &Path, e: std::io::Error| Failure(DoorCode::Io.as_str(), format!("{}: {e}", path.display()));
         let queue = jobs
             .map(|dir| {
                 fs::create_dir_all(&dir).map_err(|e| io(&dir, e))?;
                 let file = if merged {
-                    let bytes = serde_json::to_vec(graph).map_err(|e| Failure("serialize", e.to_string()))?;
+                    let bytes =
+                        serde_json::to_vec(graph).map_err(|e| Failure(DoorCode::Serialize.as_str(), e.to_string()))?;
                     let copy = dir.join(GRAPHS).join(format!("{}.json", kernel::hash::sha256(&bytes)));
                     fs::create_dir_all(dir.join(GRAPHS))
                         .and_then(|()| (!copy.exists()).then(|| fs::write(&copy, &bytes)).transpose().map(drop))
