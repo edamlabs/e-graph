@@ -14,10 +14,12 @@ use crate::adapters::{self, Entry, Kind, Language, Scope, Tree};
 use crate::bank;
 use crate::facts::{Dialect, Facts, Flags, Function};
 use crate::model::directories::Directories;
+use crate::model::ids::Ids;
 use crate::model::locator::Locator;
 use crate::model::traits::Intrinsics;
 
 pub mod directories;
+pub mod ids;
 pub mod locator;
 pub mod traits;
 
@@ -85,25 +87,6 @@ fn model_key(path: &str, boundaries: &HashSet<&str>) -> String {
     match dir {
         "" => format!("file:{path}"),
         _ => lifted.unwrap_or(cut).to_owned(),
-    }
-}
-
-/// The id slug of a module name; the module of a root file is named by its file, without the extension.
-fn model_slug(name: &str, file: bool) -> String {
-    let base = match (file, name.rsplit_once('.')) {
-        (true, Some((stem, _))) => stem,
-        _ => name,
-    };
-    let slug = base
-        .split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
-        .filter(|part| !part.is_empty())
-        .collect::<Vec<_>>()
-        .join("-")
-        .to_lowercase();
-    match slug.chars().next() {
-        None => "module".to_owned(),
-        Some(first) if first.is_ascii_alphanumeric() => slug,
-        Some(_) => format!("module-{slug}"),
     }
 }
 
@@ -279,19 +262,19 @@ impl<'h> Model<'h> {
                 .map(|(_, scope)| scope.as_ref())
         };
         let boundaries = Self::of_boundaries(harvest);
-        let mut modules: BTreeMap<String, Module<'h>> = BTreeMap::new();
-        for entry in harvest.parsed.iter().filter(|(source, _)| {
-            select.kind(&source.path) == Kind::Source && scope(&source.path).is_none_or(|s| s.keeps(&source.path))
-        }) {
-            let (name, label) = Self::of_module(&entry.0.path, scope(&entry.0.path), &boundaries);
-            let slug = model_slug(if name.is_empty() { &label } else { &name }, name.is_empty());
-            let module = modules.entry(slug).or_insert_with(|| Module {
-                name,
-                label,
-                files: Vec::new(),
-            });
-            module.files.push(entry);
-        }
+        let files = harvest
+            .parsed
+            .iter()
+            .filter(|(source, _)| {
+                select.kind(&source.path) == Kind::Source && scope(&source.path).is_none_or(|s| s.keeps(&source.path))
+            })
+            .map(|entry| {
+                let (name, label) = Self::of_module(&entry.0.path, scope(&entry.0.path), &boundaries);
+                let slug = Ids::slug(if name.is_empty() { &label } else { &name }, name.is_empty());
+                ((slug, name, label), entry)
+            })
+            .collect();
+        let mut modules = Ids::of(files);
         Self::of_labels(&mut modules);
         let directories = Self::of_directories(&modules);
         let ordered = modules

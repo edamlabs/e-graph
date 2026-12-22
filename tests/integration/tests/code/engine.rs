@@ -91,6 +91,33 @@ fn module_labels_keep_the_fewest_trailing_segments_no_other_module_shares() {
 }
 
 #[test]
+fn two_modules_that_slug_to_one_id_stay_two_and_the_rest_keep_their_ids() {
+    let graph = scan(
+        "collision",
+        &[("free/core/a.py", ""), ("free-core/b.py", ""), ("plain/c.py", "")],
+    );
+    let ids = graph
+        .nodes
+        .iter()
+        .filter(|n| n.label == "Module")
+        .map(|n| (n.name.clone(), n.id.clone()))
+        .collect::<Vec<_>>();
+    assert_eq!(ids.len(), 3, "{ids:?}");
+    let unique = ids.iter().map(|(_, id)| id).collect::<std::collections::HashSet<_>>();
+    assert_eq!(unique.len(), 3, "{ids:?}");
+    assert!(
+        ids.contains(&("plain".to_owned(), "module:plain".to_owned())),
+        "{ids:?}"
+    );
+    assert!(
+        ids.iter()
+            .filter(|(name, _)| name.starts_with("free"))
+            .all(|(_, id)| id.starts_with("module:free-core-")),
+        "{ids:?}"
+    );
+}
+
+#[test]
 fn tests_and_excluded_trees_stay_out_of_the_graph_but_tests_still_resolve() {
     let graph = scan(
         "kinds",
