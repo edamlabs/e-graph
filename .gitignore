@@ -32,7 +32,7 @@ node_modules/
 # wasm-bindgen output (make wasm)
 /renderer/src/core/pkg/
 /renderer/demo/data/
-/test-results/
+/tests/acceptance/results/
 /playwright-report/
 
 # Pinned checkouts of the repository registry (make fetch)
