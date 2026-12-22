@@ -1,0 +1,81 @@
+name: Python wheel
+
+on:
+  push:
+    tags: ["python-v*"]
+  pull_request:
+    paths:
+      - "crates/bindings/python/**"
+      - ".github/workflows/python.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: wheels · manylinux x86_64
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b  # v1.51.0
+        with:
+          working-directory: crates/bindings/python
+          target: x86_64
+          manylinux: "2_28"
+          before-script-linux: dnf install -y openssl-devel
+          args: --release --locked --out dist -i python3.12 -i python3.14t
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: wheels
+          path: crates/bindings/python/dist/*.whl
+          if-no-files-found: error
+
+  test:
+    name: wheel · ${{ matrix.python }}
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.12", "3.14t"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: wheels
+          path: dist
+      - name: Installed wheel against the conformance tests
+        working-directory: crates/bindings/python
+        env:
+          PYTHON: ${{ matrix.python }}
+        run: |
+          uv sync -q --locked --no-install-project -p "$PYTHON"
+          uv pip install -q --no-index --find-links ../../../dist egraph
+          uv run --no-sync python -c "import egraph, sysconfig; print(egraph.__file__, sysconfig.get_config_var('Py_GIL_DISABLED'))"
+          uv run --no-sync pytest tests/integration
+
+  publish:
+    name: publish · PyPI
+    if: startsWith(github.ref, 'refs/tags/python-v')
+    needs: test
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      id-token: write
+    steps:
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: wheels
+          path: dist
+      - name: Publish
+        run: uv publish --trusted-publishing always dist/*.whl

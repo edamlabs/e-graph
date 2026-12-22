@@ -317,6 +317,12 @@ oracle = egraph.reference()                           # the same five questions,
   ARGS='-m live'` adds Neo4j and Memgraph after `make drivers-up`, and a user's endpoint over a Fuseki the test starts.
 - **Version.** The wheel carries its own version in `crates/bindings/python/pyproject.toml`, tags `python-vX.Y.Z`;
   a driver release it embeds moves it by the same rule as the driver's own.
+- **Wheels.** `.github/workflows/python.yml` builds, on manylinux_2_28 x86_64, an abi3 wheel (CPython ≥ 3.12) and a
+  `cp314t` wheel (free-threaded 3.14: abi3 has no free-threaded form, so PyO3 falls back to the version's own ABI; the
+  module runs with the GIL off). Each wheel is installed in its interpreter and runs the conformance tests. It runs on
+  every PR that touches the binding; it publishes to PyPI (trusted publishing, environment `release`) only on a
+  `python-v*` tag. Ladybug links the system OpenSSL, which the repaired wheel carries. `abi3t` (3.15) and other
+  platforms are not built yet.
 
 ## Licences
 
