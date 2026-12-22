@@ -1,0 +1,6 @@
+{
+  "schema": "view/0.1",
+  "roles": { "C": "container", "U": "unit", "E": "element" },
+  "strategy": { "type": "dependency-layers", "relations": ["r"], "emitCycleSignals": true },
+  "metrics": { "unitSize": "size", "elementSize": "size" }
+}

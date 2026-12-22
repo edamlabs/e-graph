@@ -17,6 +17,7 @@ path = "tests/main.rs"
 code.workspace = true
 content.workspace = true
 engine.workspace = true
+filesystem.workspace = true
 jobs.workspace = true
 kernel.workspace = true
 oxigraph.workspace = true

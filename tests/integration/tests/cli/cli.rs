@@ -145,6 +145,37 @@ fn scan_writes_a_graph_and_a_view_the_binary_then_validates() {
 }
 
 #[test]
+fn scan_of_the_filesystem_domain_writes_what_the_engine_emits_under_the_same_options() {
+    let root = scratch("scan-files");
+    fs::create_dir_all(root.join("src")).unwrap();
+    fs::write(root.join("src/main.rs"), "fn main() {}\n").unwrap();
+    fs::write(root.join(".env"), "KEY=1\n").unwrap();
+    fs::write(root.join("logo.png"), b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR").unwrap();
+    let out = scratch("scan-files-out");
+    let scan = egraph([
+        OsStr::new("scan"),
+        root.as_os_str(),
+        OsStr::new("--domain"),
+        OsStr::new("filesystem"),
+        OsStr::new("--hidden"),
+        OsStr::new("--tokens"),
+        OsStr::new("o200k"),
+        OsStr::new("--out"),
+        out.as_os_str(),
+    ]);
+    assert!(scan.status.success(), "{}", String::from_utf8_lossy(&scan.stderr));
+    let domain = filesystem::engine::Filesystem::default()
+        .with_hidden(true)
+        .with_count(filesystem::facts::Count::O200k);
+    let emit = engine::run(&domain, &root).unwrap();
+    let written: serde_json::Value = serde_json::from_slice(&fs::read(out.join("graph.json")).unwrap()).unwrap();
+    assert_eq!(written, serde_json::to_value(&emit.graph).unwrap());
+    assert!(written.to_string().contains("\"file:.env\""));
+    let view: serde_json::Value = serde_json::from_slice(&fs::read(out.join("view.json")).unwrap()).unwrap();
+    assert_eq!(view, serde_json::to_value(&emit.view).unwrap());
+}
+
+#[test]
 fn scan_of_a_missing_tree_fails_with_the_io_code() {
     let out = egraph(["scan", "/nonexistent/egraph-tree", "--out", "/tmp/egraph-never"]);
     assert!(!out.status.success());

@@ -19,6 +19,7 @@ code.workspace = true
 content.workspace = true
 kernel.workspace = true
 engine.workspace = true
+filesystem.workspace = true
 jobs.workspace = true
 serde.workspace = true
 serde_json.workspace = true

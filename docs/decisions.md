@@ -165,3 +165,23 @@ inside an aggregate became a self-link. A module with no own files dropped out o
 unique by construction (a counter or a hash): a real id could still take the same text. Keeping group-only containers
 out of `dependency-layers`: the spec chose it in phase 2 for no reason beyond the first version of rule 4, and it hid
 their signals.
+
+## 2026-12-22 — The filesystem domain reads with measured libraries; tokens are estimated unless asked
+
+**Decision.** A file is binary when a NUL sits in its first 8 KiB; a binary's format comes from `file-format`; a text's
+lines from `memchr`, its language from `linguist`, its tokens from bytes/3 rounded up, or exactly by `o200k`
+(`tiktoken-rs`) when the caller asks, the method declared on the root's props. The locator keeps SHA-256. The walk is
+`ignore`'s parallel walker, 8 threads, ignore files only on request.
+
+**Evidence.** `.ergon/reports/filesystem/bench/report.md` (linux tree, interleaved, paired): `ignore` parallel at
+0.27–0.37× `walkdir`'s time; the NUL rule agrees with libmagic on 99.1% of files; `file-format` +5.8 pp over `infer`,
+Magika 443× slower; `memchr` 13 GB/s against tokei's 51× slower count; the corpus averages 3.0 bytes a token, bytes/4
+undercounts by a median 23%; `o200k` runs at 25 MB/s and +88 MiB. End to end on linux (97 048 files): 1.44 s estimated,
+20.5 s exact. `linguist` over tokei: tokei 15 links `colored` (MPL-2.0) and `term_size` (unmaintained, RUSTSEC) even as
+a library, `cargo deny` refused both; +9 crates against +67.
+
+**Rejected.** xxh3 for the locator (0.22× the time): the content contract names SHA-256, and a second digest would
+split it. An exact count by default: 14× the time for a number most maps only rank by. bytes/4, the usual rule:
+measured low. tokei's language table: its licence and its advisory, above. Magika: accurate, but 443× the cost of a
+signature table on the same files. `linguist`'s speed is not benched; it reads only the 8 KiB head, and the end-to-end
+time above includes it.

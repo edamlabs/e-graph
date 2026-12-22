@@ -70,7 +70,7 @@ fn level(adjacency: &Weighted, tolerance: f64) -> (Vec<usize>, f64) {
                 .iter()
                 .copied()
                 .fold(own, |best, c| if gain(c) > gain(best) { c } else { best });
-            // A move's modularity change is its `gain` difference over half the total weight (the edge count).
+            // ### A move changes modularity by its `gain` difference over half the total weight.
             sweep_gain += 2.0 * (gain(best) - gain(own)) / total;
             weight_of[best] += degree[v];
             community[v] = best;

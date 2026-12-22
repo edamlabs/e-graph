@@ -5,6 +5,7 @@ const PORT = 45175;
 export default defineConfig({
   testDir: '.',
   testMatch: '*.spec.mjs',
+  outputDir: 'results',
   fullyParallel: true,
   // Two browsers at most: each holds a GPU context, and the machine is shared.
   workers: 2,

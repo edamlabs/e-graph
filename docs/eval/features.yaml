@@ -1,0 +1,28 @@
+# Every feature e-graph gained, one behaviour an entry: the matrix its end-to-end tests are written from.
+# Declarations only. `since`: an e-graph PR (#n) or unknown. `plan`: the step of the plan that delivered it.
+
+features:
+
+  ##### FILESYSTEM #####
+
+  - id: filesystem.tree-as-graph
+    title: "a directory tree reads as directories (containers) and files (units) with facts that agree with the disk"
+    description: >-
+      Every directory entered is a container under its parent, the root named by the title; every file a unit with
+      `bytes`, and for text `lines` (newlines) and `tokens`. A NUL in the first 8 KiB makes a file binary: its format
+      by signature, no lines, no tokens. Language by GitHub Linguist's strategies, none when ambiguous. Hidden entries
+      and ignore files only when asked; tokens estimated at bytes/3 unless o200k is asked, the method declared on the
+      root. Proven by `crates/domains/filesystem/src/*/tests.rs` and `tests/integration/tests/filesystem/engine.rs`
+      (a real tree agrees with the disk file by file).
+    kind: feature
+    since: unknown
+    plan: TODO_filesystem#4
+
+  - id: filesystem.doors
+    title: "egraph scan --domain filesystem and egraph.scan give the same graph for the same tree and options"
+    description: >-
+      The CLI and the Python binding scan a tree with the filesystem domain under the same options (hidden, ignore
+      files, token count) and emit byte-identical graphs. Proven by the CLI and binding tests of step 5.
+    kind: feature
+    since: unknown
+    plan: TODO_filesystem#5

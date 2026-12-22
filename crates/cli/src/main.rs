@@ -14,7 +14,11 @@ use clap::{Parser, Subcommand};
 use code::rules::config::Settings;
 use content::file::FilePort;
 use content::resolver::Resolver;
+use engine::annotator::Registry;
 use engine::config::Config;
+use engine::tuning::Tuning;
+use filesystem::engine::Filesystem;
+use filesystem::facts::Count;
 use kernel::error::DoorCode;
 use kernel::lookup::Lookup;
 use kernel::model::annotation::Document;
@@ -82,7 +86,9 @@ enum Command {
         /// The domain that reads it.
         #[arg(long, default_value = "code")]
         domain: Domain,
-        /// File extensions to read; all the domain knows when none is given.
+        #[command(flatten)]
+        files: Files,
+        /// Code: file extensions to read; all the domain knows when none is given.
         #[arg(long, value_delimiter = ',')]
         language: Vec<String>,
         /// Container levels the view draws before anything is unfolded: 1 is the modules alone.
@@ -146,6 +152,30 @@ const PORT: u16 = 45176;
 #[derive(Debug, Clone, Copy, clap::ValueEnum)]
 enum Domain {
     Code,
+    Filesystem,
+}
+
+/// What the filesystem domain is asked by `scan`.
+#[derive(Debug, clap::Args)]
+struct Files {
+    /// Filesystem: walk hidden entries (a name starting with `.`) too.
+    #[arg(long)]
+    hidden: bool,
+    /// Filesystem: leave out what `.gitignore`, `.ignore` and `.git/info/exclude` exclude.
+    #[arg(long)]
+    ignores: bool,
+    /// Filesystem: how tokens are counted, `estimate` (bytes/3) or `o200k` (exact).
+    #[arg(long, default_value = "estimate")]
+    tokens: Count,
+}
+
+impl Files {
+    fn domain(&self) -> Filesystem {
+        Filesystem::default()
+            .with_hidden(self.hidden)
+            .with_ignores(self.ignores)
+            .with_count(self.tokens)
+    }
 }
 
 /// A failure as printed: stable code, then message.
@@ -191,6 +221,7 @@ fn write<T: serde::Serialize>(projection: &T, out: &Path) -> Result<(), Failure>
 struct Scan<'a> {
     domain: Domain,
     root: &'a Path,
+    files: Filesystem,
     language: &'a [String],
     depth: u32,
     out: &'a Path,
@@ -218,21 +249,18 @@ fn scan(job: &Scan<'_>) -> Result<(), Failure> {
         })
         .transpose()?
         .unwrap_or_default();
-    let code = match job.domain {
-        Domain::Code => code::engine::Code::of(job.language)
-            .with_depth(job.depth)
-            .with_settings(settings),
-    };
-    let mut emit = match registry {
-        None => engine::run(&code, job.root),
-        Some(registry) => engine::run_tuned(
-            &code,
+    let tuning = loaded.as_ref().map_or_else(Default::default, |l| l.tuning);
+    let mut emit = match job.domain {
+        Domain::Code => scan_run(
+            &code::engine::Code::of(job.language)
+                .with_depth(job.depth)
+                .with_settings(settings),
             job.root,
             registry,
-            loaded.as_ref().map_or_else(Default::default, |l| l.tuning),
+            tuning,
         ),
-    }
-    .map_err(|e| Failure(DoorCode::Io.as_str(), format!("{}: {}", e.path.display(), e.source)))?;
+        Domain::Filesystem => scan_run(&job.files, job.root, registry, tuning),
+    }?;
     clock.lap(job.timing, "scan");
     emit.view.annotations = (!job.preload.is_empty()).then(|| Preload {
         preload: job.preload.to_vec(),
@@ -251,6 +279,20 @@ fn scan(job: &Scan<'_>) -> Result<(), Failure> {
         };
         jobs::submit(job.jobs.unwrap_or(job.out), &graph, l, &aim).map(drop)
     })
+}
+
+/// The tree at `root` through `domain`, with the annotators of `registry` when given.
+fn scan_run<D: engine::Domain>(
+    domain: &D,
+    root: &Path,
+    registry: Option<&Registry>,
+    tuning: Tuning,
+) -> Result<engine::Emit, Failure> {
+    match registry {
+        None => engine::run(domain, root),
+        Some(registry) => engine::run_tuned(domain, root, registry, tuning),
+    }
+    .map_err(|e| Failure(DoorCode::Io.as_str(), format!("{}: {}", e.path.display(), e.source)))
 }
 
 /// A `--strategy` argument read by the view contract.
@@ -358,6 +400,7 @@ fn run(command: Command) -> Result<(), Failure> {
         Command::Scan {
             root,
             domain,
+            files,
             language,
             depth,
             out,
@@ -369,6 +412,7 @@ fn run(command: Command) -> Result<(), Failure> {
         } => scan(&Scan {
             domain,
             root: &root,
+            files: files.domain(),
             language: &language,
             depth,
             out: &out,

@@ -1,0 +1,65 @@
+"""`egraph.scan` reads a tree through the filesystem domain and gives the graph and view the CLI writes."""
+
+import json
+import subprocess
+from pathlib import Path
+
+import pytest
+
+import egraph
+
+REPO = Path(__file__).resolve().parents[5]
+PNG = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR"
+
+
+@pytest.fixture(scope="session")
+def cli() -> Path:
+    """The debug CLI, built (a no-op when current) once per session."""
+    subprocess.run(["cargo", "build", "-q", "-p", "cli"], cwd=REPO, check=True)
+    return REPO / "target" / "debug" / "egraph"
+
+
+@pytest.fixture
+def tree(tmp_path: Path) -> Path:
+    """A small tree: a source file, a hidden one, an ignored one and a binary."""
+    root = tmp_path / "tree"
+    (root / "src").mkdir(parents=True)
+    (root / "src" / "main.rs").write_text("fn main() {}\n")
+    (root / ".gitignore").write_text("*.log\n")
+    (root / "build.log").write_text("noise\n")
+    (root / "logo.png").write_bytes(PNG)
+    return root
+
+
+@pytest.mark.parametrize(
+    ("options", "flags"),
+    [
+        ({}, []),
+        ({"hidden": True, "ignores": True, "tokens": "o200k"}, ["--hidden", "--ignores", "--tokens", "o200k"]),
+    ],
+)
+def test_scan_gives_what_the_cli_writes(cli: Path, tree: Path, tmp_path: Path, options: dict, flags: list[str]) -> None:
+    out = tmp_path / "out"
+    subprocess.run(
+        [str(cli), "scan", str(tree), "--domain", "filesystem", *flags, "--out", str(out)],
+        check=True,
+        capture_output=True,
+    )
+    graph, view = egraph.scan(tree, **options)
+    assert json.loads(graph) == json.loads((out / "graph.json").read_text())
+    assert json.loads(view) == json.loads((out / "view.json").read_text())
+
+
+def test_scan_takes_hidden_and_ignored_files_only_when_asked(tree: Path) -> None:
+    ids = lambda text: {node["id"] for node in json.loads(text)["nodes"]}  # noqa: E731
+    quiet = ids(egraph.scan(tree)[0])
+    asked = ids(egraph.scan(str(tree), hidden=True, ignores=True)[0])
+    assert ("file:build.log" in quiet, "file:.gitignore" in quiet) == (True, False)
+    assert ("file:build.log" in asked, "file:.gitignore" in asked) == (False, True)
+
+
+def test_scan_refuses_an_unknown_count_and_a_missing_tree(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="estimate, o200k"):
+        egraph.scan(tmp_path, tokens="cl100k")  # ty: ignore[invalid-argument-type]
+    with pytest.raises(OSError, match="missing"):
+        egraph.scan(tmp_path / "missing")
