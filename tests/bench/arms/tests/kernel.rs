@@ -68,3 +68,32 @@ fn layers_count_the_longest_chain_down_to_a_sink() {
     let (output, _) = arm("layers-small", "layers");
     assert_eq!(output, "10\t1\n20\t0\n30\t0\n40\t1\n50\t0\n60\t0\n");
 }
+
+/// The arm reads what `arms::graphalytics::Dataset` reads, not a reader of its own: a vertex line is its id first
+/// (a further column is a value), and an undirected dataset runs both ways.
+#[test]
+fn the_arm_reads_the_dataset_the_way_the_harness_does() {
+    let name = "shared-reader";
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join(format!("{name}.v")), "10 a\n20 b\n30 c\n").unwrap();
+    fs::write(dir.join(format!("{name}.e")), "10 20\n20 30\n").unwrap();
+    fs::write(
+        dir.join(format!("{name}.properties")),
+        format!("graph.{name}.directed = false\ngraph.{name}.bfs.source-vertex = 30\n"),
+    )
+    .unwrap();
+    let out = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}-out"));
+    let status = Command::new(env!("CARGO_BIN_EXE_kernel-arm"))
+        .arg("--dataset")
+        .arg(&dir)
+        .args(["--algorithm", "bfs", "--out"])
+        .arg(&out)
+        .status()
+        .unwrap();
+    assert!(status.success());
+    assert_eq!(
+        fs::read_to_string(out.join("output.tsv")).unwrap(),
+        "10\t2\n20\t1\n30\t0\n"
+    );
+}

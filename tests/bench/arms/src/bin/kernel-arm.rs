@@ -11,6 +11,8 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 use arms::arm::{OUTPUT, Report, SCHEMA};
+use arms::graphalytics::Dataset;
+use arms::model::Params;
 use clap::Parser;
 use kernel::algo::centrality::pagerank;
 use kernel::algo::clustering::lcc;
@@ -20,10 +22,6 @@ use kernel::algo::layers::heights;
 use kernel::algo::paths::sssp;
 use kernel::algo::traversal::depths;
 use kernel::algo::{Algorithm, Digraph};
-
-/// The damping and the round count when a dataset's properties name none: the bench contract's defaults.
-const DAMPING: f64 = 0.85;
-const ROUNDS: u32 = 20;
 
 /// What Graphalytics prints for a vertex a BFS never reaches.
 const UNREACHED: &str = "9223372036854775807";
@@ -51,96 +49,55 @@ struct Arm {
     threads: usize,
 }
 
-/// The dataset as read: vertex ids in file order, edges as positions into them with their weight (1 when the file
-/// has none), the source vertex's position, and the rounds and damping its properties give.
+/// The dataset as the core reads it: vertex ids in file order, edges as positions into them with their weight, the
+/// source vertex's position, and the damping and rounds its properties give.
 struct Loaded {
     ids: Vec<u64>,
     edges: Vec<(usize, usize, f64)>,
     source: Option<usize>,
-    damping: f64,
-    pagerank_rounds: u32,
-    cdlp_rounds: u32,
+    params: Params,
 }
 
 fn io(path: &Path, e: &dyn std::fmt::Display) -> Failure {
     Failure("io", format!("{}: {e}", path.display()))
 }
 
-fn bad(path: &Path, line: &str) -> Failure {
-    Failure("parse", format!("{}: {line:?}", path.display()))
-}
-
-/// The value of `graph.<name>.<key>` in a Graphalytics properties file.
-fn property<'a>(text: &'a str, name: &str, key: &str) -> Option<&'a str> {
-    let wanted = format!("graph.{name}.{key}");
-    text.lines()
-        .filter_map(|line| line.split_once('='))
-        .find(|(k, _)| k.trim() == wanted)
-        .map(|(_, v)| v.trim())
-}
-
-fn load(dir: &Path) -> Result<Loaded, Failure> {
-    let name = dir.file_name().and_then(|n| n.to_str()).unwrap_or_default();
-    let read = |ext: &str| {
-        let path = dir.join(format!("{name}.{ext}"));
-        fs::read_to_string(&path).map_err(|e| io(&path, &e))
-    };
-    let properties = read("properties")?;
-    let directed = property(&properties, name, "directed").is_none_or(|v| v == "true");
-    let vertex_path = dir.join(format!("{name}.v"));
-    let ids = read("v")?
-        .split_ascii_whitespace()
-        .map(|t| t.parse::<u64>().map_err(|_| bad(&vertex_path, t)))
+/// The dataset of `dir` through the one reader of the bench, `arms::graphalytics::Dataset`.
+fn load(dir: &Path, algorithm: Algorithm, threads: usize) -> Result<Loaded, Failure> {
+    let dataset = Dataset::read(dir).map_err(|e| Failure("dataset", e.to_string()))?;
+    let params = dataset.params(algorithm, threads);
+    let bad = |what: &str| Failure("parse", format!("{}: {what:?}", dir.display()));
+    let ids = dataset
+        .graph
+        .nodes
+        .iter()
+        .map(|node| node.id.parse::<u64>().map_err(|_| bad(&node.id)))
         .collect::<Result<Vec<u64>, Failure>>()?;
-    let index: HashMap<u64, usize> = ids.iter().enumerate().map(|(i, &id)| (id, i)).collect();
-    let edge_path = dir.join(format!("{name}.e"));
-    let at = |t: &str, line: &str| {
-        t.parse::<u64>()
-            .ok()
-            .and_then(|id| index.get(&id).copied())
-            .ok_or_else(|| bad(&edge_path, line))
-    };
-    let edges = read("e")?
-        .lines()
-        .filter(|line| !line.trim().is_empty())
-        .map(|line| {
-            let mut tokens = line.split_ascii_whitespace();
-            let (from, to) = (
-                at(tokens.next().unwrap_or_default(), line)?,
-                at(tokens.next().unwrap_or_default(), line)?,
-            );
-            let weight = tokens
-                .next()
-                .map(|t| t.parse::<f64>().map_err(|_| bad(&edge_path, line)))
-                .transpose()?
-                .unwrap_or(1.0);
-            Ok((from, to, weight))
-        })
+    let index: HashMap<&str, usize> = dataset
+        .graph
+        .nodes
+        .iter()
+        .enumerate()
+        .map(|(i, node)| (node.id.as_str(), i))
+        .collect();
+    let at = |id: &str| index.get(id).copied().ok_or_else(|| bad(id));
+    let edges = dataset
+        .graph
+        .edges
+        .iter()
+        .map(|edge| Ok((at(&edge.from)?, at(&edge.to)?, edge.weight)))
         .collect::<Result<Vec<(usize, usize, f64)>, Failure>>()?;
-    let edges = if directed {
+    let edges = if dataset.directed {
         edges
     } else {
         edges.iter().flat_map(|&(a, b, w)| [(a, b, w), (b, a, w)]).collect()
     };
-    let number = |key: &str| property(&properties, name, key);
-    let source = ["bfs", "sssp"]
-        .iter()
-        .find_map(|algorithm| property(&properties, name, &format!("{algorithm}.source-vertex")))
-        .and_then(|v| v.parse::<u64>().ok())
-        .and_then(|id| index.get(&id).copied());
+    let source = params.source.as_deref().and_then(|id| index.get(id).copied());
     Ok(Loaded {
         ids,
         edges,
         source,
-        damping: number("pr.damping-factor")
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(DAMPING),
-        pagerank_rounds: number("pr.num-iterations")
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(ROUNDS),
-        cdlp_rounds: number("cdlp.max-iterations")
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(ROUNDS),
+        params,
     })
 }
 
@@ -182,8 +139,8 @@ fn run(algorithm: Algorithm, graph: &Digraph, loaded: &Loaded) -> Result<Vec<Str
                 .collect()
         }),
         Algorithm::Sssp => source().map(|s| text(sssp(graph, s))),
-        Algorithm::Pagerank => Ok(text(pagerank(graph, loaded.damping, loaded.pagerank_rounds))),
-        Algorithm::Cdlp => Ok(ids(cdlp(graph, loaded.cdlp_rounds))),
+        Algorithm::Pagerank => Ok(text(pagerank(graph, loaded.params.damping, loaded.params.iterations))),
+        Algorithm::Cdlp => Ok(ids(cdlp(graph, loaded.params.iterations))),
         Algorithm::Lcc => Ok(text(lcc(graph))),
         Algorithm::Louvain => Ok(ids(louvain(graph))),
     }
@@ -199,7 +156,7 @@ impl Arm {
             .unwrap_or_default()
             .to_owned();
         let started = Instant::now();
-        let loaded = load(&self.dataset)?;
+        let loaded = load(&self.dataset, self.algorithm, self.threads)?;
         let load_ms = ms(started);
         let started = Instant::now();
         let graph = Digraph::weighted(loaded.ids.len(), loaded.edges.iter().copied());
