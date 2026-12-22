@@ -11,7 +11,7 @@ use crate::bank::{
     DATA_GRAPH, FUSEKI_CONTAINER, FUSEKI_IMAGE, FUSEKI_LOADER, FUSEKI_PORT, LOADER_CLASS, LOADER_CLASSPATH,
 };
 use crate::engine::docker::Container;
-use crate::engine::http::Endpoint;
+use crate::engine::http::{Endpoint, graph_url};
 use crate::error::{Error, Result};
 use crate::store::{Row, Triples, Triplestore};
 
@@ -156,11 +156,7 @@ impl Triplestore for FusekiStore {
     /// The Graph Store protocol's `PUT` is a replace of that graph alone: what `DROP SILENT GRAPH` then load would do,
     /// in one request.
     fn replace(&mut self, graph: GraphName, triples: Triples<'_>) -> Result<()> {
-        let url = match &graph {
-            GraphName::NamedNode(name) => format!("{}?graph={}", self.base, name.as_str()),
-            _ => format!("{}?default", self.base),
-        };
-        self.endpoint.put_ntriples(&url, triples)
+        self.endpoint.put_ntriples(&graph_url(&self.base, &graph), triples)
     }
 
     fn select(&self, statement: &str) -> Result<Vec<Row>> {

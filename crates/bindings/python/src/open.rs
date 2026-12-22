@@ -7,6 +7,7 @@ use ::cypher::mapping::Mapping as CypherMapping;
 use ::cypher::model::{Dialect, Engine as CypherEngine, Login};
 use ::cypher::provider::Provider as CypherProvider;
 use ::sparql::bank::Engine as SparqlEngine;
+use ::sparql::engine::remote::{Login as SparqlLogin, Remote};
 use ::sparql::mapping::Mapping as SparqlMapping;
 use ::sparql::provider::Provider as SparqlProvider;
 use clap::ValueEnum;
@@ -33,6 +34,31 @@ fn word<T: ValueEnum>(word: &str, what: &str) -> PyResult<T> {
 fn parsed<T: FromStr<Err: ToString>>(text: &str) -> PyResult<T> {
     text.parse()
         .map_err(|error: T::Err| PyValueError::new_err(error.to_string()))
+}
+
+/// A user and a password, both or neither.
+///
+/// # Errors
+/// One without the other.
+fn login(user: Option<String>, password: Option<String>) -> PyResult<Option<(String, String)>> {
+    match (user, password) {
+        (Some(user), Some(password)) => Ok(Some((user, password))),
+        (None, None) => Ok(None),
+        _ => Err(PyValueError::new_err(
+            "a login is a user and a password: give both or neither",
+        )),
+    }
+}
+
+/// The mapping of a triple store: `mode`, IRIs under `base` (the driver's own when absent), and `scope`.
+///
+/// # Errors
+/// A mode out of its set, a scope out of the naming rule.
+fn triples(mode: &str, base: Option<String>, scope: Option<&str>) -> PyResult<SparqlMapping> {
+    let mut mapping = SparqlMapping::new(parsed::<Mode>(mode)?);
+    mapping.base = base.unwrap_or(mapping.base);
+    mapping.scope = scope.map(parsed::<Scope>).transpose()?;
+    Ok(mapping)
 }
 
 /// Opens a Cypher engine: `neo4j` or `memgraph` at `uri` (`host:port`, the test server's when absent) as `user` and
@@ -62,15 +88,7 @@ pub fn cypher<'py>(
         prefix,
         scope: scope.map(parsed::<Scope>).transpose()?,
     };
-    let login = match (user, password) {
-        (Some(user), Some(password)) => Some((user, password)),
-        (None, None) => None,
-        _ => {
-            return Err(PyValueError::new_err(
-                "a login is a user and a password: give both or neither",
-            ));
-        }
-    };
+    let login = login(user, password)?;
     let blocking = engine == CypherEngine::Ladybug;
     awaitable(py, blocking, async move {
         let login = login.as_ref().map(|(user, password)| Login { user, password });
@@ -98,14 +116,41 @@ pub fn sparql<'py>(
     scope: Option<&str>,
 ) -> PyResult<Bound<'py, PyAny>> {
     let engine: SparqlEngine = word(engine, "a SPARQL engine")?;
-    let mut mapping = SparqlMapping::new(parsed::<Mode>(mode)?);
-    mapping.base = base.unwrap_or(mapping.base);
-    mapping.scope = scope.map(parsed::<Scope>).transpose()?;
+    let mapping = triples(mode, base, scope)?;
     let work = work.unwrap_or_else(|| std::env::temp_dir().join("egraph-sparql"));
     awaitable(py, true, async move {
         let provider =
             SparqlProvider::open(engine, &work, mapping).map_err(|error| DriverError::new_err(error.to_string()))?;
         Ok(Driver::new(Store::Sparql(provider), engine.name(), true))
+    })
+}
+
+/// Opens a user's own SPARQL 1.1 endpoint: SELECTs at `query`, writes by the Graph Store protocol at `store`, as
+/// `user` and `password` (HTTP basic, both or neither). The driver starts and removes nothing; a typed ingest replaces
+/// its `scope`'s named graph alone.
+///
+/// # Errors
+/// A login without one half, a mode out of its set, a scope out of the naming rule.
+#[pyfunction]
+#[pyo3(signature = (query, store, *, mode = "typed", base = None, scope = None, user = None, password = None))]
+#[expect(clippy::too_many_arguments, reason = "the Python signature: keywords with defaults")]
+pub fn endpoint<'py>(
+    py: Python<'py>,
+    query: String,
+    store: String,
+    mode: &str,
+    base: Option<String>,
+    scope: Option<&str>,
+    user: Option<String>,
+    password: Option<String>,
+) -> PyResult<Bound<'py, PyAny>> {
+    let login = login(user, password)?.map(|(user, password)| SparqlLogin { user, password });
+    let mapping = triples(mode, base, scope)?;
+    let remote = Remote { query, store, login };
+    awaitable(py, true, async move {
+        let provider =
+            SparqlProvider::remote(remote, mapping).map_err(|error| DriverError::new_err(error.to_string()))?;
+        Ok(Driver::new(Store::Sparql(provider), "remote", true))
     })
 }
 

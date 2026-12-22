@@ -292,6 +292,7 @@ import egraph
 
 driver = await egraph.cypher("neo4j", "db:7687", scope="code", user="neo4j", password="...")   # or "ladybug", in process
 driver = await egraph.sparql("oxigraph", scope="code")                                         # "qlever", "fuseki": the pinned containers
+driver = await egraph.endpoint("https://host/ds/sparql", "https://host/ds/data", scope="code") # a user's own SPARQL 1.1 server
 await driver.ingest(graph_json)                       # str or bytes, graph/0.1
 await driver.neighbours("m1", "in", "imports")        # frozenset[str]
 await driver.subgraph("m1", hops=2)                   # graph/0.1 JSON text
@@ -313,7 +314,7 @@ oracle = egraph.reference()                           # the same five questions,
   `TypeError`.
 - **Tests.** `make bindings` builds the module in debug and runs the conformance tests: Ladybug and Oxigraph answer
   every lookup, neighbourhood, label pattern, path and subgraph of the typed fixture as the oracle does. `make bindings
-  ARGS='-m live'` adds Neo4j and Memgraph after `make drivers-up`.
+  ARGS='-m live'` adds Neo4j and Memgraph after `make drivers-up`, and a user's endpoint over a Fuseki the test starts.
 - **Version.** The wheel carries its own version in `crates/bindings/python/pyproject.toml`, tags `python-vX.Y.Z`;
   a driver release it embeds moves it by the same rule as the driver's own.
 

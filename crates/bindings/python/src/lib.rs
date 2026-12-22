@@ -20,6 +20,7 @@ fn egraph(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add("DriverError", module.py().get_type::<DriverError>())?;
     module.add_function(wrap_pyfunction!(open::cypher, module)?)?;
     module.add_function(wrap_pyfunction!(open::sparql, module)?)?;
+    module.add_function(wrap_pyfunction!(open::endpoint, module)?)?;
     module.add_function(wrap_pyfunction!(open::reference, module)?)?;
     module.add_function(wrap_pyfunction!(document::relabel, module)?)?;
     Ok(())

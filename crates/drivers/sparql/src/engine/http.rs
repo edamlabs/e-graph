@@ -4,9 +4,11 @@ use std::io::{self, Read, Write};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
 use oxigraph::model::GraphName;
 use serde_json::Value;
-use ureq::{Agent, SendBody};
+use ureq::{Agent, RequestBuilder, SendBody};
 
 use crate::bank::Statement;
 use crate::error::{Error, Result};
@@ -18,10 +20,11 @@ const QUERY_TIMEOUT: Duration = Duration::from_mins(15);
 /// are more than that.
 const RESULT_LIMIT: u64 = 2 << 30;
 
-/// A SPARQL endpoint on localhost.
+/// A SPARQL endpoint, and the login it is asked with when it wants one.
 pub struct Endpoint {
     agent: Agent,
     url: String,
+    authorization: Option<String>,
 }
 
 impl Endpoint {
@@ -33,7 +36,33 @@ impl Endpoint {
             .timeout_global(Some(QUERY_TIMEOUT))
             .build()
             .into();
-        Self { agent, url }
+        Self {
+            agent,
+            url,
+            authorization: None,
+        }
+    }
+
+    /// The same endpoint, every request sent with `user` and `password` as HTTP basic authentication.
+    #[must_use]
+    pub fn login(self, user: &str, password: &str) -> Self {
+        Self {
+            authorization: Some(format!("Basic {}", STANDARD.encode(format!("{user}:{password}")))),
+            ..self
+        }
+    }
+
+    /// The query URL.
+    #[must_use]
+    pub fn url(&self) -> &str {
+        &self.url
+    }
+
+    fn signed<B>(&self, request: RequestBuilder<B>) -> RequestBuilder<B> {
+        match &self.authorization {
+            Some(value) => request.header("Authorization", value),
+            None => request,
+        }
     }
 
     /// Run a SELECT.
@@ -42,8 +71,7 @@ impl Endpoint {
     /// The server is unreachable, answers an error status, or answers something that is not SPARQL JSON.
     pub fn select(&self, statement: &str) -> Result<Vec<Row>> {
         let mut response = self
-            .agent
-            .post(&self.url)
+            .signed(self.agent.post(&self.url))
             .header("Accept", RESULTS)
             .send_form([("query", statement)])
             .map_err(|e| Error::Http(e.to_string()))?;
@@ -71,8 +99,7 @@ impl Endpoint {
     pub fn put_ntriples(&self, url: &str, triples: Triples<'_>) -> Result<()> {
         let mut body = NTriples::new(triples);
         let sent = self
-            .agent
-            .put(url)
+            .signed(self.agent.put(url))
             .header("Content-Type", "application/n-triples")
             .send(SendBody::from_reader(&mut body));
         // ### A triple that failed ends the body with an I/O error: the triple's error is the cause, the client's the symptom.
@@ -101,6 +128,16 @@ impl Endpoint {
                 Err(_) => sleep(Duration::from_millis(250)),
             }
         }
+    }
+}
+
+/// The Graph Store protocol's address of `graph` under the service at `base`: `?graph=<iri>` or `?default`. The driver's
+/// IRIs are built from its own namespace and checked names, so none carries a character the query would need escaped.
+#[must_use]
+pub fn graph_url(base: &str, graph: &GraphName) -> String {
+    match graph {
+        GraphName::NamedNode(name) => format!("{base}?graph={}", name.as_str()),
+        _ => format!("{base}?default"),
     }
 }
 

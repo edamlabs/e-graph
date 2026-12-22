@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import socket
 import time
 from collections.abc import Callable
 
@@ -124,11 +125,21 @@ async def test_a_document_out_of_the_contract_is_a_value_error() -> None:
         lambda: egraph.cypher("ladybug", scope="-x"),
         lambda: egraph.cypher("neo4j", user="neo4j"),
         lambda: egraph.sparql("virtuoso"),  # ty: ignore[invalid-argument-type]
+        lambda: egraph.endpoint("http://127.0.0.1:1/sparql", "http://127.0.0.1:1/data", password="x"),
+        lambda: egraph.endpoint("http://127.0.0.1:1/sparql", "http://127.0.0.1:1/data", scope="-x"),
     ],
 )
 def test_a_door_refuses_a_word_out_of_its_set(open_: Callable[[], object]) -> None:
     with pytest.raises(ValueError):  # noqa: PT011
         open_()
+
+
+async def test_an_endpoint_nothing_answers_is_refused_at_open() -> None:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    with pytest.raises(egraph.DriverError, match="http"):
+        await egraph.endpoint(f"http://127.0.0.1:{port}/sparql", f"http://127.0.0.1:{port}/data", scope="alpha")
 
 
 async def test_the_event_loop_runs_while_a_store_ingests(typed: bytes) -> None:

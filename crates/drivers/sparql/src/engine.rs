@@ -6,6 +6,7 @@ pub mod fuseki;
 pub mod http;
 pub mod memory;
 pub mod qlever;
+pub mod remote;
 pub mod resource;
 
 use std::path::Path;

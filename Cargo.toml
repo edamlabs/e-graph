@@ -47,6 +47,7 @@ proc-macro2 = { version = "1", features = ["span-locations"] }
 petgraph = { version = "0.8.3", default-features = false, features = ["std"] }
 proptest = "1.12.0"
 quote = "1"
+base64 = "0.23.1"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["preserve_order"] }
 sha2 = { version = "0.11.3", default-features = false }

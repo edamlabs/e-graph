@@ -13,11 +13,18 @@ the process (two of the three engines run in containers).
 | Oxigraph | embedded, in memory (`default-features = false`: no RocksDB) | `BulkLoader` + `commit()` |
 | QLever | Docker `adfreiburg/qlever`, `qlever-index` then `qlever-server` | N-Triples file, index build, server start |
 | Apache Jena Fuseki | Docker `secoresearch/fuseki` (**TDB1** + text index) | Graph Store `PUT` of N-Triples into a named graph |
+| A user's own endpoint | any SPARQL 1.1 server the user runs, reached by URL (`Provider::remote`) | Graph Store `PUT` of N-Triples into the scope's named graph |
 
 The image serves TDB1 (`tdb:DatasetTDB` in its assembler), not TDB2 as this document said before: a database built with
 `tdb2.tdbloader` is refused by the server, so the native loader below is `tdb.tdbloader`.
 
 Versions, standards and measured deviations: `crates/drivers/sparql/compat.toml` (below).
+
+A user's endpoint (`engine::remote`) is two URLs — the query service and the Graph Store service — and an optional login
+sent as HTTP basic authentication. Opening asks it `SELECT * WHERE {}` once, so a wrong URL or login fails at open. The
+driver starts and removes nothing there: a typed ingest replaces its scope's named graph and no other, and every read
+names that graph with `FROM`. Its version reads `remote <query URL>`; its memory is not the driver's to read (0). Its
+live conformance runs against a Fuseki the test starts, reached by URL alone.
 
 ### Versions and compatibility
 
@@ -31,7 +38,7 @@ Oxigraph is the crate, 0.5.14. `cargo test -p integration drivers::sparql::compa
 names, the Makefile's `docker pull`, `Cargo.lock`, `graph::SCHEMA` and the `<engine>_...` live tests. Release tag:
 `sparql-vX.Y.Z`.
 
-Containers are named `egraph-bench-qlever` / `egraph-bench-fuseki`, on host ports 45701 / 45702 bound to 127.0.0.1.
+Containers are named `egraph-bench-qlever` / `egraph-bench-fuseki`, on host ports 45701 / 45703 bound to 127.0.0.1.
 The driver starts them and removes them by id when its handle drops; the id is recorded in
 `<work>/records/<name>.cid`, which `make sparql-down` reads to remove what a crashed run left. Nothing else is touched.
 
