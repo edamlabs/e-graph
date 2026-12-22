@@ -90,6 +90,15 @@ test('theme resolution keeps the built-in palette and honours overrides', () => 
   expect(resolveTheme({ name: 'blossom', palette: { bark: '#000000' } }).palette.haze).toBe('#f1c9d4');
 });
 
+test('a second built-in theme changes the look by its name alone', () => {
+  const [blossom, moss] = [resolveTheme({ name: 'blossom' }), resolveTheme({ name: 'moss' })];
+  expect(moss.name).toBe('moss');
+  expect(Object.keys(moss.palette)).toEqual(Object.keys(blossom.palette));
+  expect(Object.keys(moss.severities)).toEqual(Object.keys(blossom.severities));
+  expect(Object.keys(moss.palette).filter((key) => moss.palette[key] === blossom.palette[key])).toEqual([]);
+  expect(moss.background).not.toBe(blossom.background);
+});
+
 const heavy = (sizes) => ({
   containers: [
     { name: 't', path: 't', label: 'Module', rank: 0, treeParent: -1, trunk: true, reach: 1, branchWeight: 0, totals: { units: 1, elements: 0, size: 1 } },

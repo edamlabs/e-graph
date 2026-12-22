@@ -124,10 +124,10 @@ export const layout = (projection, config) => {
   const C = L.crownUnit;
   containers.forEach((_, m) => {
     if (m === trunk || !nodes[m]) return;
-    const files = unitsOf[m].slice().sort((a, b) => units[b].size - units[a].size);
+    const crown = unitsOf[m].slice().sort((a, b) => units[b].size - units[a].size);
     const R = blobR(m);
-    const n = files.length;
-    files.forEach((u, k) => {
+    const n = crown.length;
+    crown.forEach((u, k) => {
       const t = n === 1 ? 0 : (k + 0.5) / n;
       const phi = Math.acos(1 - 2 * t);
       const th = k * C.spiral;

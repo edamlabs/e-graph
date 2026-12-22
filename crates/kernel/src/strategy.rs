@@ -85,3 +85,6 @@ pub(crate) fn of(spec: &view::Strategy) -> Box<dyn Strategy + '_> {
         view::Strategy::Communities { relations } => Box::new(Communities { relations }),
     }
 }
+
+#[cfg(test)]
+mod tests;

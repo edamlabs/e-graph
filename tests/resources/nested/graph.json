@@ -1,0 +1,30 @@
+{
+  "schema": "graph/0.1",
+  "title": "nested",
+  "nodes": [
+    { "id": "R", "label": "C", "name": "r" },
+    { "id": "A", "label": "C", "name": "a", "parent": "R" },
+    { "id": "A1", "label": "C", "name": "a1", "parent": "A" },
+    { "id": "A11", "label": "C", "name": "a11", "parent": "A1" },
+    { "id": "B", "label": "C", "name": "b", "parent": "R" },
+    { "id": "S", "label": "C", "name": "s" },
+    { "id": "a1", "label": "U", "name": "a1", "parent": "A", "metrics": { "size": 1 } },
+    { "id": "a2", "label": "U", "name": "a2", "parent": "A", "metrics": { "size": 2 } },
+    { "id": "x1", "label": "U", "name": "x1", "parent": "A1", "metrics": { "size": 10 } },
+    { "id": "x2", "label": "U", "name": "x2", "parent": "A1", "metrics": { "size": 20 } },
+    { "id": "x3", "label": "U", "name": "x3", "parent": "A1", "metrics": { "size": 30 } },
+    { "id": "y1", "label": "U", "name": "y1", "parent": "A11", "metrics": { "size": 100 } },
+    { "id": "b1", "label": "U", "name": "b1", "parent": "B", "metrics": { "size": 5 } },
+    { "id": "s1", "label": "U", "name": "s1", "parent": "S", "metrics": { "size": 7 } },
+    { "id": "e1", "label": "E", "name": "e1", "parent": "x1", "metrics": { "size": 3 } },
+    { "id": "e2", "label": "E", "name": "e2", "parent": "y1", "metrics": { "size": 4 } }
+  ],
+  "edges": [
+    { "from": "x1", "to": "b1", "label": "r" },
+    { "from": "y1", "to": "s1", "label": "r" },
+    { "from": "b1", "to": "s1", "label": "r" },
+    { "from": "a1", "to": "y1", "label": "r", "weight": 2 },
+    { "from": "x2", "to": "a2", "label": "r", "weight": 2 },
+    { "from": "s1", "to": "x3", "label": "r" }
+  ]
+}

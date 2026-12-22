@@ -29,7 +29,7 @@ export const createPanel = ({ root, projection, unitNames, t, theme, consistent,
   const signalList = (list) => (list.length ? [heading(t('signals'), fmt(list.length)), ...list.map(signalRow)] : [heading(t('signals')), el('p', { class: 'egraph-note', text: t('noSignals') })]);
   const sourceOf = (item) => {
     const uri = item.source?.uri;
-    return uri ? [heading(t('source')), SAFE_URI.test(uri) ? el('a', { class: 'egraph-loc', href: uri, target: '_blank', rel: 'noopener', text: uri }) : el('p', { class: 'egraph-loc', text: uri })] : [];
+    return uri ? [heading(t('source')), SAFE_URI.test(uri) ? el('a', { class: 'egraph-uri', href: uri, target: '_blank', rel: 'noopener', text: uri }) : el('p', { class: 'egraph-uri', text: uri })] : [];
   };
   const REFUSED = Object.freeze({ stale: 'contentStale', missing: 'contentMissing' });
   const contentOf = ({ content }) => {

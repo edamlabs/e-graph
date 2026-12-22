@@ -11,7 +11,7 @@ crates/kernel            kernel     the graph algorithms; reads graph.json + vie
 crates/engine          engine   trait Domain + the generic runner run(): walk, parallel parse, emit; the annotator door
 crates/content         content  the literal content of a node: locators resolved by uri scheme, hash checked
 crates/jobs            jobs     annotator jobs: ids, store, worker, async Jobs (tokio; a plain scan never links it)
-crates/domains/<name>  egraph-<name>   one domain: its facts, adapters, model, rules, view, bank
+crates/domains/<name>  <name>   one domain: its facts, adapters, model, rules, view, bank (`code`, `filesystem`)
 crates/cli             cli      the only crate that names every domain
 crates/wasm            wasm     the core for the viewer
 ```
@@ -91,10 +91,11 @@ registry of repositories is `tests/resources/repos.json`; checkouts live under `
 
 ## Adding a domain
 
-1. `crates/domains/<name>/` with the required modules; `egraph-<name>` in the workspace `Cargo.toml`.
-2. `facts` first, then `model` and `view`, test-first in `tests/engine.rs`.
+1. `crates/domains/<name>/` with the required modules; `<name>` in the workspace `Cargo.toml` (no prefix).
+2. `facts` first, then `model` and `view`, test-first beside each module; the run end to end in
+   `tests/integration/tests/<name>/`.
 3. `engine.rs`: `impl Domain`. Neither the core nor the renderer changes: the domain speaks `graph/0.1` and `view/0.1`.
-4. One subcommand row in `cli`.
+4. One `Domain` row in `cli` (`egraph scan --domain <name>`), and its door in the Python binding when harnesses need it.
 5. Its libraries in `deny.toml` with the domain as sole wrapper.
 
 ## Adding an entity kind

@@ -1,0 +1,6 @@
+{
+  "schema": "view/0.1",
+  "roles": { "C": "container", "U": "unit", "E": "element" },
+  "strategy": { "type": "containment" },
+  "metrics": { "unitSize": "size", "elementSize": "size" }
+}

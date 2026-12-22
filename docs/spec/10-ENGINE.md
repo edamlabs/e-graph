@@ -27,13 +27,18 @@ pub trait Domain: Sync {
     type Facts: Send;
     fn enters(&self, dir: &str) -> bool;          // walk into this directory?
     fn wants(&self, path: &str) -> Want;          // Parse, Note (keep its text: a manifest) or Skip
-    fn parse(&self, source: &Source) -> Self::Facts;   // pure; runs in parallel
+    fn ignores(&self) -> bool { false }           // honour .gitignore, .ignore and .git/info/exclude?
+    fn reads(&self) -> Reading { Reading::Text }  // Text (decoded into the source) or Bytes (raw only)
+    fn parse(&self, source: &Source, bytes: &[u8]) -> Self::Facts;  // pure; runs in parallel
     fn emit(&self, harvest: Harvest<Self::Facts>) -> Emit;  // the model, then graph + view
 }
 pub fn run<D: Domain>(domain: &D, root: &Path) -> Result<Emit, Error>;
 ```
 
-Dispatch is static (`run` is generic over the domain). `.gitignore` is never read; a domain selects by its own globs.
+Dispatch is static (`run` is generic over the domain). The walk is `ignore`'s parallel walker (up to 8 threads; serial
+on one), never following links; ignore files are read only when the domain's `ignores()` says so, never the global
+excludes. `Harvest` hands the domain every directory entered (`""` the root, depth-first) and the parsed sources in path
+order, whatever the threads.
 
 ## Domain taxonomy
 
@@ -128,6 +133,25 @@ Each language keeps the gaps its adapter documents in its module comment. The ma
 One adapter file, one row in `LANGUAGES`, its dependency lines (the parser is banned outside `code` in
 `deny.toml`), its literals in `bank/<language>.rs`, its facts in `facts/<language>.rs` when the common ones do not suffice, its unit tests, one row in `tests/repos.rs` and one in
 `tests/resources/repos.json`. A language that needs more than that says why, in its commit.
+
+## The filesystem domain
+
+A directory tree as it is on disk: every directory a container under its parent, the root named by the title; every
+file a unit, sized by `bytes`; no elements, no edges. Ids: `dir:<path>` (the root `dir:`), `file:<path>`, `%` and `#`
+escaped. View: `containment`, theme `moss`. Options, on the CLI and in Python alike: hidden entries, ignore files, the
+token count.
+
+| Fact | How | Why this one |
+| --- | --- | --- |
+| text or binary | a NUL in the first 8 KiB | git's and ripgrep's rule; 99.1% agreement with libmagic on the bench corpus |
+| `format` (binary) | `file-format`, by signature | +5.8 pp over `infer`; Magika 443× slower |
+| `lines` (text) | `memchr`, newlines (as `wc -l`) | 13 GB/s; tokei's counter 51× slower |
+| `tokens` (text) | bytes/3 rounded up; `o200k` by `tiktoken-rs` when asked, declared on the root's props | the corpus median is 3.0 bytes a token, bytes/4 undercounts 23%; the exact count runs at 25 MB/s |
+| `language` (text) | `linguist`: name, modeline, shebang, heuristics over the head; none when ambiguous | GitHub Linguist's strategies; tokei's table brings an MPL-2.0 crate and an unmaintained one |
+| locator | `{uri, hash}`, SHA-256 of the bytes | the content door's contract (`13-CONTENT.md`) |
+
+No `mtime`: the graph of a tree is the same on every machine. Evidence: `.ergon/reports/filesystem/bench/report.md`
+and the decision of 2026-12-22. Linux (97 048 files): 1.44 s estimated, 20.5 s exact.
 
 ## Annotators
 
@@ -336,4 +360,4 @@ unused: the engine runs in the process. Not read: parse errors do not leave a fi
 
 - Rules not ported: the partial-init candidate message for Python symbols.
 - Annotators: the contract, the mechanism, the stdio binding and the jobs are built (above). Not built: a PyO3 binding (a Python annotator already plugs in over stdio with no Rust), progress finer than the stage, an annotator knowing a deadline in process, and a driver that keeps annotations across runs. The engine holds no analysis logic: annotators live in the tools that plug in.
-- Other domains (documents, ontologies, episodic memory) and drivers (`08-FUTURE-ENGINES.md`).
+- Other domains (documents, ontologies, episodic memory) and drivers (`08-FUTURE-ENGINES.md`). Built: code, filesystem.

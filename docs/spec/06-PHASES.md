@@ -120,6 +120,12 @@ If at some point exact parity forces reproducing an accidental tie-break of the 
 - An automated search in `crates/` and `renderer/src/` finds none of the words `module`, `file`, `function`, `import`, `finding`, `loc` or `complexity` as identifiers or interface text. The test is part of continuous integration. Justified exceptions (for example, `import` as a language keyword) are listed explicitly.
 - The two Archify fixtures still meet the parity of phases 2 and 3.
 
+**Status (2026-12-22).** Met. Task 2 is a real domain, not a converter: `crates/domains/filesystem` (`egraph scan
+--domain filesystem`, `egraph.scan` in Python). The fixture is drawn by `tests/acceptance/filesystem.spec.mjs` under the
+`moss` theme; the synthetic case is `tests/resources/nested`, held by `kernel::strategy::tests` and drawn under both
+strategies; the scan is `tests/vocabulary` (vitest, part of `make check`), its exceptions listed in the scanner;
+`make parity` unchanged.
+
 ---
 
 ## Phase 5. Collapse, filter and WebAssembly

@@ -51,8 +51,8 @@ pub const ROLLUP: [(&str, Aggregation); 3] = [
     (LANGUAGE, Aggregation::Set),
 ];
 
-/// The theme the view asks the renderer for.
-pub const THEME: &str = "blossom";
+/// The theme the view asks the renderer for: not the code domain's, so a tree of folders looks like one.
+pub const THEME: &str = "moss";
 
 /// Bytes a binary sniff reads: a NUL among them makes the file binary, as git and ripgrep decide.
 pub const HEAD: usize = 8192;

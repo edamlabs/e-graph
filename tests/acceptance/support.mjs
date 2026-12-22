@@ -8,12 +8,12 @@ export const SYNTH = '/renderer/demo/data/synth/graph.json';
 
 export const projectionUrl = (name) => `/tests/resources/archify/${name}/projection.json`;
 
-/** Open the demo on a projection (`src`) or a graph through the wasm core (`graph`), and wait for the first draw. */
-export const open = async (page, { src, graph, depth, locale } = {}) => {
+/** Open the demo on a projection (`src`) or a graph through the wasm core (`graph`, its `view` beside it unless given), and wait for the first draw. */
+export const open = async (page, { src, graph, view, depth, locale } = {}) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && !/favicon/.test(m.text()) && errors.push(m.text()));
-  const q = new URLSearchParams({ ...(src && { src }), ...(graph && { graph }), ...(depth && { depth: String(depth) }), ...(locale && { locale }) });
+  const q = new URLSearchParams({ ...(src && { src }), ...(graph && { graph }), ...(view && { view }), ...(depth && { depth: String(depth) }), ...(locale && { locale }) });
   await page.goto(`/renderer/demo/index.html?${q}`);
   await expect(page.locator('[data-egraph-consistent]')).toHaveAttribute('data-egraph-consistent', /true|false/, { timeout: 45_000 });
   return { errors };
