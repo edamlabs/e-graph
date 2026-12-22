@@ -51,6 +51,8 @@ pub const MARKERS: &[&str] = &["package.json", "pyproject.toml", "__init__.py"];
 
 /// Directory segments a module key keeps.
 pub const DEPTH: usize = 2;
+/// The prop of a file node whose bytes were not UTF-8: its facts were read from replaced text.
+pub const LOSSY: &str = "lossy";
 /// The hex digits of the hash that tells apart modules whose id slugs collide.
 pub const COLLISION: usize = 8;
 

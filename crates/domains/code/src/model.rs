@@ -423,7 +423,7 @@ impl<'h> Model<'h> {
                             .map_or_else(|| Self::module_id(slug), |path| Directories::id(slug, path)),
                     ),
                     metrics: model_metrics(&[(bank::LOC, facts.loc)]),
-                    props: None,
+                    props: source.lossy.then(|| json!({ bank::LOSSY: true })),
                     source: Some(Locator::file(source)),
                     traits: Intrinsics::file(&source.path, facts),
                 })

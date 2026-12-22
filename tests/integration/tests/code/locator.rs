@@ -134,6 +134,25 @@ fn a_file_that_is_not_utf8_keeps_its_hash_and_its_functions_get_no_range() {
 }
 
 #[test]
+fn a_file_read_lossily_says_so_on_its_node_and_a_clean_one_says_nothing() {
+    let graph = scan(
+        "lossy-prop",
+        &[("bad.py", b"x = '\xff'\n"), ("good.py", "x = 'é'\n".as_bytes())],
+    );
+    let props = |path: &str| {
+        graph
+            .nodes
+            .iter()
+            .find(|n| n.label == "File" && n.name == path)
+            .unwrap()
+            .props
+            .clone()
+    };
+    assert_eq!(props("bad.py").unwrap()["lossy"], true);
+    assert!(props("good.py").is_none());
+}
+
+#[test]
 fn every_function_of_a_file_slices_to_its_own_text_nested_and_crlf_alike() {
     let python =
         "class A:\n    def m(self):\n        def inner(): pass\n        return inner\n\n@d\nasync def f(): pass\n";
