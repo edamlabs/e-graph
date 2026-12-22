@@ -1,5 +1,6 @@
 //! Browser door of the core: JSON text in, JSON text out, failures as `code: message`.
 
+use kernel::error::DoorCode;
 use kernel::model::graph::Graph;
 use kernel::model::view::{Cut, View};
 use serde::de::DeserializeOwned;
@@ -7,7 +8,7 @@ use wasm_bindgen::prelude::*;
 
 /// Document parsed, a failure worded `parse: <name>: <detail>`.
 fn parse<T: DeserializeOwned>(name: &str, text: &str) -> Result<T, String> {
-    serde_json::from_str(text).map_err(|e| format!("parse: {name}: {e}"))
+    serde_json::from_str(text).map_err(|e| format!("{}: {name}: {e}", DoorCode::Parse))
 }
 
 fn core(e: &kernel::error::Error) -> String {
@@ -33,7 +34,7 @@ pub fn project_text(graph: &str, view: &str, cut: &str) -> Result<String, String
         &parse::<Cut>("cut", cut)?,
     )
     .map_err(|e| core(&e))?;
-    let text = serde_json::to_string_pretty(&projection).map_err(|e| format!("serialize: {e}"))?;
+    let text = serde_json::to_string_pretty(&projection).map_err(|e| format!("{}: {e}", DoorCode::Serialize))?;
     Ok(format!("{text}\n"))
 }
 

@@ -2,7 +2,7 @@
 
 use crate::algo::centrality::pagerank;
 use crate::algo::clustering::lcc;
-use crate::algo::community::{cdlp, louvain, modularity};
+use crate::algo::community::{TOLERANCE, cdlp, louvain, louvain_within, modularity};
 use crate::algo::components::{scc, wcc};
 use crate::algo::layers::heights;
 use crate::algo::paths::sssp;
@@ -166,4 +166,32 @@ fn a_weighted_graph_sums_a_repeated_edge_and_louvain_follows_the_weight() {
     let graph = Digraph::weighted(4, [(0, 1, 1.0), (0, 1, 4.0), (2, 3, 5.0), (1, 2, 1.0), (1, 2, 0.5)]);
     assert_eq!(sssp(&graph, 0), [0.0, 5.0, 6.5, 11.5]);
     assert_eq!(louvain(&graph), [0, 0, 2, 2]);
+}
+
+/// A ring of `count` four-cliques, each joined to the next by one edge both ways.
+fn ring(count: usize) -> Digraph {
+    let clique =
+        |base: usize| (0..4).flat_map(move |a| (0..4).filter(move |&b| b != a).map(move |b| (base + a, base + b)));
+    let joins = (0..count).flat_map(move |c| {
+        let (from, to) = (4 * c + 3, 4 * ((c + 1) % count));
+        [(from, to), (to, from)]
+    });
+    Digraph::new(4 * count, (0..count).flat_map(|c| clique(4 * c)).chain(joins))
+}
+
+#[test]
+fn louvain_tolerance_stops_a_level_before_its_fixpoint() {
+    let graph = ring(8);
+    let exact = louvain_within(&graph, 0.0);
+    let early = louvain_within(&graph, f64::INFINITY);
+    assert_ne!(early, exact);
+    assert!(modularity(&graph, &early) < modularity(&graph, &exact));
+}
+
+#[test]
+fn louvain_default_tolerance_keeps_the_modularity_of_the_fixpoint() {
+    for graph in [barbell(), ring(8), ring(40)] {
+        let (kept, exact) = (louvain(&graph), louvain_within(&graph, 0.0));
+        assert!(modularity(&graph, &kept) >= modularity(&graph, &exact) - TOLERANCE);
+    }
 }

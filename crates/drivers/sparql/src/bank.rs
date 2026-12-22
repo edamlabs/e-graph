@@ -124,6 +124,8 @@ pub enum Statement {
     Edges,
     /// How many triples the store holds.
     Count,
+    /// The cheapest statement a store answers: one empty solution, whatever it holds.
+    Probe,
     /// The ids joined by the predicate in `{kind}` between instances of the classes in `{from}` and `{to}`: IRIs.
     Linked,
     /// How many instances the class in `{class}` has.
@@ -173,6 +175,7 @@ impl Statement {
                  ?f eg:id ?from . ?t eg:id ?to . OPTIONAL { ?e eg:props ?props } } ORDER BY ?index"
             }
             Self::Count => "SELECT (COUNT(*) AS ?count) WHERE { ?s ?p ?o }",
+            Self::Probe => "SELECT * WHERE {}",
             Self::Linked => {
                 "SELECT DISTINCT ?from ?to {dataset}WHERE { ?f a <{from}> ; eg:id ?from . ?f <{kind}> ?t . \
                  ?t a <{to}> ; eg:id ?to }"
@@ -336,7 +339,7 @@ pub const FUSEKI_IMAGE: &str =
 /// The host port `QLever` answers on; 45xxx is this project's range.
 pub const QLEVER_PORT: u16 = 45701;
 /// The host port Fuseki answers on.
-pub const FUSEKI_PORT: u16 = 45702;
+pub const FUSEKI_PORT: u16 = 45703;
 /// Container names: the only ones this driver ever touches.
 pub const QLEVER_CONTAINER: &str = "egraph-bench-qlever";
 /// Container name of `QLever`'s index builder.

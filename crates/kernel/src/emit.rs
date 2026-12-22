@@ -10,6 +10,7 @@ use crate::model::projection::{self, Container, Element, Link, Projection, Signa
 use crate::model::view::View;
 use crate::rollup::Rollup;
 use crate::strategy::Shape;
+use crate::synthetic::Synthetic;
 use crate::totals::Census;
 use crate::tree::Tree;
 
@@ -100,10 +101,7 @@ impl Emit<'_> {
             .iter()
             .zip(&self.catalog.aggregate)
             .map(|(&u, aggregate)| Unit {
-                id: aggregate.map_or_else(
-                    || self.node(u).id.clone(),
-                    |a| format!("{}#units", self.node(a.owner).id),
-                ),
+                id: aggregate.map_or_else(|| self.node(u).id.clone(), |a| Synthetic::units(&self.node(a.owner).id)),
                 name: aggregate.map_or_else(|| self.node(u).name.clone(), |a| format!("{} units", a.count)),
                 label: aggregate.map_or_else(|| self.node(u).label.clone(), |_| AGGREGATE_LABEL.into()),
                 container: self.tree.parent[u]

@@ -19,7 +19,7 @@ class Driver:
 
     @property
     def engine(self) -> str:
-        """The engine's name: `neo4j`, `memgraph`, `ladybug`, `oxigraph`, `qlever`, `fuseki` or `reference`."""
+        """The engine's name: `neo4j`, `memgraph`, `ladybug`, `oxigraph`, `qlever`, `fuseki`, `remote` or `reference`."""
 
     def ingest(self, graph: Document) -> Awaitable[None]:
         """Ingest a `graph/0.1` document into the store's scope, replacing what the scope held and nothing else."""
@@ -64,6 +64,18 @@ def sparql(
     scope: str | None = None,
 ) -> Awaitable[Driver]:
     """Open a triple store: Oxigraph in process, or QLever and Fuseki in the pinned containers the driver starts."""
+
+def endpoint(
+    query: str,
+    store: str,
+    *,
+    mode: Literal["typed", "flat"] = "typed",
+    base: str | None = None,
+    scope: str | None = None,
+    user: str | None = None,
+    password: str | None = None,
+) -> Awaitable[Driver]:
+    """Open a user's own SPARQL 1.1 endpoint: SELECTs at `query`, Graph Store protocol writes at `store`."""
 
 def reference() -> Driver:
     """The oracle as a driver: it answers from the last graph ingested, in process, as every driver must."""

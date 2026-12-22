@@ -36,10 +36,16 @@ impl Lift {
         let mut inside = 0.0;
         graph.edges.iter().zip(&tree.ends).for_each(|(edge, &(from, to))| {
             let unit = catalog.unit[from].zip(catalog.unit[to]);
-            if let Some((a, b)) = unit {
+            // ### An edge inside one aggregate is no link, so the stats leave it out too: their split sums the links.
+            let folded = unit.is_some_and(|(a, b)| from != to && a == b && catalog.aggregate[a].is_some());
+            if let Some((a, b)) = unit.filter(|_| !folded) {
                 raw.push((a, b, edge.label.as_str(), edge.weight));
             }
-            match (orders(&edge.label), catalog.container[from], catalog.container[to]) {
+            match (
+                orders(&edge.label) && !folded,
+                catalog.container[from],
+                catalog.container[to],
+            ) {
                 (true, Some(a), Some(b)) if a == b => inside += edge.weight,
                 (true, Some(a), Some(b)) => {
                     ordered.push(Relation {

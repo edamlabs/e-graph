@@ -15,6 +15,7 @@ use code::rules::config::Settings;
 use content::file::FilePort;
 use content::resolver::Resolver;
 use engine::config::Config;
+use kernel::error::DoorCode;
 use kernel::lookup::Lookup;
 use kernel::model::annotation::Document;
 use kernel::model::graph::Graph;
@@ -164,22 +165,23 @@ impl Clock {
 }
 
 fn read<T: DeserializeOwned>(path: &Path, clock: &mut Clock, timing: bool) -> Result<T, Failure> {
-    let bytes = fs::read(path).map_err(|e| Failure("io", format!("{}: {e}", path.display())))?;
+    let bytes = fs::read(path).map_err(|e| Failure(DoorCode::Io.as_str(), format!("{}: {e}", path.display())))?;
     clock.lap(timing, "read");
-    let value = serde_json::from_slice(&bytes).map_err(|e| Failure("parse", format!("{}: {e}", path.display())));
+    let value = serde_json::from_slice(&bytes)
+        .map_err(|e| Failure(DoorCode::Parse.as_str(), format!("{}: {e}", path.display())));
     clock.lap(timing, "parse");
     value
 }
 
 /// The projection as pretty JSON and a newline, streamed to `out` (no 100 MB intermediate buffer).
 fn write<T: serde::Serialize>(projection: &T, out: &Path) -> Result<(), Failure> {
-    let io = |e: &dyn std::fmt::Display| Failure("io", format!("{}: {e}", out.display()));
+    let io = |e: &dyn std::fmt::Display| Failure(DoorCode::Io.as_str(), format!("{}: {e}", out.display()));
     let mut file = BufWriter::new(File::create(out).map_err(|e| io(&e))?);
     serde_json::to_writer_pretty(&mut file, projection).map_err(|e| {
         if e.is_io() {
             io(&e)
         } else {
-            Failure("serialize", e.to_string())
+            Failure(DoorCode::Serialize.as_str(), e.to_string())
         }
     })?;
     file.write_all(b"\n").and_then(|()| file.flush()).map_err(|e| io(&e))
@@ -211,7 +213,7 @@ fn scan(job: &Scan<'_>) -> Result<(), Failure> {
         .config
         .map(|path| {
             fs::read_to_string(path)
-                .map_err(|e| Failure("io", format!("{}: {e}", path.display())))
+                .map_err(|e| Failure(DoorCode::Io.as_str(), format!("{}: {e}", path.display())))
                 .and_then(|text| Settings::parse(&text).map_err(|e| Failure("config", e.to_string())))
         })
         .transpose()?
@@ -230,18 +232,19 @@ fn scan(job: &Scan<'_>) -> Result<(), Failure> {
             loaded.as_ref().map_or_else(Default::default, |l| l.tuning),
         ),
     }
-    .map_err(|e| Failure("io", format!("{}: {}", e.path.display(), e.source)))?;
+    .map_err(|e| Failure(DoorCode::Io.as_str(), format!("{}: {}", e.path.display(), e.source)))?;
     clock.lap(job.timing, "scan");
     emit.view.annotations = (!job.preload.is_empty()).then(|| Preload {
         preload: job.preload.to_vec(),
     });
-    fs::create_dir_all(job.out).map_err(|e| Failure("io", format!("{}: {e}", job.out.display())))?;
+    fs::create_dir_all(job.out).map_err(|e| Failure(DoorCode::Io.as_str(), format!("{}: {e}", job.out.display())))?;
     let graph = job.out.join("graph.json");
     write(&emit.graph, &graph)?;
     write(&emit.view, &job.out.join("view.json"))?;
     clock.lap(job.timing, "write");
     loaded.iter().try_for_each(|l| {
-        let root = fs::canonicalize(job.root).map_err(|e| Failure("io", format!("{}: {e}", job.root.display())))?;
+        let root = fs::canonicalize(job.root)
+            .map_err(|e| Failure(DoorCode::Io.as_str(), format!("{}: {e}", job.root.display())))?;
         let aim = ::jobs::state::Aim {
             root: Some(root),
             ..::jobs::state::Aim::default()
@@ -287,7 +290,8 @@ fn serve(door: &Serve<'_>) -> Result<(), Failure> {
         .collect::<Result<Vec<_>, _>>()?;
     let graph = kernel::merge(graph, &docs).map_err(core)?;
     let projection = kernel::project(&graph, &view, &Cut::default()).map_err(core)?;
-    let mut bytes = serde_json::to_vec_pretty(&projection).map_err(|e| Failure("serialize", e.to_string()))?;
+    let mut bytes =
+        serde_json::to_vec_pretty(&projection).map_err(|e| Failure(DoorCode::Serialize.as_str(), e.to_string()))?;
     bytes.push(b'\n');
     let lookup = Lookup::build(graph, &view).map_err(core)?;
     let resolver = door
@@ -295,7 +299,7 @@ fn serve(door: &Serve<'_>) -> Result<(), Failure> {
         .map(|root| {
             FilePort::rooted(root)
                 .map(|port| Resolver::new().with(content::bank::FILE, port))
-                .map_err(|e| Failure("io", format!("{}: {e}", root.display())))
+                .map_err(|e| Failure(DoorCode::Io.as_str(), format!("{}: {e}", root.display())))
         })
         .transpose()?;
     let loaded = door
@@ -305,7 +309,9 @@ fn serve(door: &Serve<'_>) -> Result<(), Failure> {
         .map_err(|e| Failure("annotators", e.to_string()))?;
     let root = door
         .root
-        .map(|root| fs::canonicalize(root).map_err(|e| Failure("io", format!("{}: {e}", root.display()))))
+        .map(|root| {
+            fs::canonicalize(root).map_err(|e| Failure(DoorCode::Io.as_str(), format!("{}: {e}", root.display())))
+        })
         .transpose()?;
     let work = serve::Work::open(
         loaded,

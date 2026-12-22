@@ -7,7 +7,9 @@ use kernel::model::graph::Graph;
 use port::driver::Driver;
 use port::retrieve::{Reference, Retrieve};
 use port::scope::Scope;
-use sparql::bank::Engine;
+use sparql::bank::{Engine, FUSEKI_PORT};
+use sparql::engine::fuseki::FusekiStore;
+use sparql::engine::remote::Remote;
 use sparql::mapping::Mapping;
 use sparql::provider::Provider;
 use std::path::{Path, PathBuf};
@@ -17,13 +19,19 @@ fn typed() -> Graph {
     serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
 }
 
-fn provider(engine: Engine) -> Provider {
-    let mapping = Mapping {
+fn mapping() -> Mapping {
+    Mapping {
         scope: Some("driver".parse::<Scope>().unwrap()),
         ..Mapping::default()
-    };
-    let work = Path::new(env!("CARGO_TARGET_TMPDIR")).join("sparql-driver");
-    Provider::open(engine, &work, mapping).unwrap()
+    }
+}
+
+fn work() -> PathBuf {
+    Path::new(env!("CARGO_TARGET_TMPDIR")).join("sparql-driver")
+}
+
+fn provider(engine: Engine) -> Provider {
+    Provider::open(engine, &work(), mapping()).unwrap()
 }
 
 /// Ingests the typed fixture through the trait alone, then asks a lookup, a path and an absent id: each answer is the
@@ -64,4 +72,18 @@ async fn fuseki_driver_conforms() {
 #[ignore = "needs Docker and the adfreiburg/qlever image: make sparql-test"]
 async fn qlever_driver_conforms() {
     conforms(provider(Engine::Qlever)).await;
+}
+
+/// A user's own endpoint: a Fuseki this test starts stands for it, and the driver reaches it by URL alone.
+#[tokio::test]
+#[ignore = "needs Docker and the secoresearch/fuseki image: make sparql-test"]
+async fn remote_driver_conforms() {
+    let _server = FusekiStore::open(&work().join("records")).unwrap();
+    let base = format!("http://127.0.0.1:{FUSEKI_PORT}/ds");
+    let remote = Remote {
+        query: format!("{base}/sparql"),
+        store: format!("{base}/data"),
+        login: None,
+    };
+    conforms(Provider::remote(remote, mapping()).unwrap()).await;
 }

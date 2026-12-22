@@ -6,6 +6,7 @@ use crate::model::number::{Number, Slot};
 use crate::model::projection::{Projection, Signal, Totals};
 use crate::model::view::{Role, View};
 use crate::strategy::Shape;
+use crate::synthetic::Synthetic;
 use crate::tree::Tree;
 
 /// Per graph node, the figures of everything below it.
@@ -143,7 +144,7 @@ pub(crate) fn cycles(shape: &Shape) -> Vec<Signal> {
         .enumerate()
         .filter(|(_, containers)| containers.len() > 1)
         .map(|(group, containers)| Signal {
-            id: format!("cycle:{group}"),
+            id: Synthetic::cycle(group),
             kind: "graph/cycle".into(),
             severity: Severity::Info,
             message: Some(format!("{} containers lean on each other", containers.len())),

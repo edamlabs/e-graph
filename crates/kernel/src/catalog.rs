@@ -99,18 +99,13 @@ impl Catalog {
         )
     }
 
-    /// The catalog of a validated graph cut by `fold`. `all` lists every visible container; otherwise only those
-    /// with units of their own once the folded ones have handed theirs up.
-    pub fn build(graph: &Graph, view: &View, tree: &Tree, fold: &Fold, all: bool) -> Self {
+    /// The catalog of a validated graph cut by `fold`; every visible container is listed, a container that only
+    /// groups others included, so what its subtree carries is not left to the totals alone.
+    pub fn build(graph: &Graph, view: &View, tree: &Tree, fold: &Fold) -> Self {
         let n = graph.nodes.len();
         let unit_size = view.metrics.unit_size.as_deref();
         let holder = |u: usize| tree.parent[u].and_then(|p| fold.near[p]);
-        let mut owns = vec![false; n];
-        (0..n)
-            .filter(|&u| tree.role[u] == Role::Unit)
-            .filter_map(holder)
-            .for_each(|c| owns[c] = true);
-        let containers = Self::order_containers(graph, tree, |c| fold.near[c] == Some(c) && (all || owns[c]));
+        let containers = Self::order_containers(graph, tree, |c| fold.near[c] == Some(c));
         let mut slot = vec![None; n];
         containers.iter().enumerate().for_each(|(i, &c)| slot[c] = Some(i));
         let sorted = Self::order_units(graph, tree, fold, &slot);

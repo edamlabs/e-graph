@@ -10,6 +10,7 @@ use engine::config::{Config, Loaded};
 use jobs::state::{Aim, JobId, Spec, Status};
 use jobs::store::Store;
 use jobs::worker::Worker;
+use kernel::error::DoorCode;
 use kernel::model::annotation::Depth;
 use kernel::model::graph::Graph;
 use serde::Serialize;
@@ -81,8 +82,8 @@ pub enum Jobs {
 }
 
 fn say(value: &impl Serialize) -> Result<(), Failure> {
-    let line = serde_json::to_string(value).map_err(|e| Failure("serialize", e.to_string()))?;
-    writeln!(io::stdout(), "{line}").map_err(|e| Failure("io", e.to_string()))
+    let line = serde_json::to_string(value).map_err(|e| Failure(DoorCode::Serialize.as_str(), e.to_string()))?;
+    writeln!(io::stdout(), "{line}").map_err(|e| Failure(DoorCode::Io.as_str(), e.to_string()))
 }
 
 fn job(error: &jobs::store::Error) -> Failure {
@@ -91,13 +92,15 @@ fn job(error: &jobs::store::Error) -> Failure {
 
 /// Submit every job-mode annotator of `loaded` over the graph at `graph`, start a worker for each new one, print them.
 pub fn submit(dir: &Path, graph: &Path, loaded: &Loaded, aim: &Aim) -> Result<Vec<Status>, Failure> {
-    let path = fs::canonicalize(graph).map_err(|e| Failure("io", format!("{}: {e}", graph.display())))?;
-    let bytes = fs::read(&path).map_err(|e| Failure("io", format!("{}: {e}", path.display())))?;
+    let path =
+        fs::canonicalize(graph).map_err(|e| Failure(DoorCode::Io.as_str(), format!("{}: {e}", graph.display())))?;
+    let bytes = fs::read(&path).map_err(|e| Failure(DoorCode::Io.as_str(), format!("{}: {e}", path.display())))?;
     let digest = kernel::digest(
-        &serde_json::from_slice::<Graph>(&bytes).map_err(|e| Failure("parse", format!("{}: {e}", path.display())))?,
+        &serde_json::from_slice::<Graph>(&bytes)
+            .map_err(|e| Failure(DoorCode::Parse.as_str(), format!("{}: {e}", path.display())))?,
     );
     let store = Store::new(dir);
-    let exe = std::env::current_exe().map_err(|e| Failure("io", e.to_string()))?;
+    let exe = std::env::current_exe().map_err(|e| Failure(DoorCode::Io.as_str(), e.to_string()))?;
     loaded
         .registry
         .entries()
@@ -139,7 +142,10 @@ impl Jobs {
                     .map_err(|e| Failure("annotators", e.to_string()))?
                     .registry();
                 let root = root
-                    .map(|root| fs::canonicalize(&root).map_err(|e| Failure("io", format!("{}: {e}", root.display()))))
+                    .map(|root| {
+                        fs::canonicalize(&root)
+                            .map_err(|e| Failure(DoorCode::Io.as_str(), format!("{}: {e}", root.display())))
+                    })
                     .transpose()?;
                 let aim = Aim {
                     node,

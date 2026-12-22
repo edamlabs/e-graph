@@ -8,6 +8,7 @@ use crate::check::Check;
 use crate::error::{Code, Error};
 use crate::model::graph::{self, Graph};
 use crate::model::view::{self, Role, View};
+use crate::synthetic::Synthetic;
 
 /// Node index by id; `foldhash` because `SipHash` dominated the O(E) endpoint lookups.
 pub(crate) type Ids<'g> = HashMap<&'g str, usize, RandomState>;
@@ -37,6 +38,15 @@ impl<'g> Tree<'g> {
                 Err(Error::new(Code::DuplicateId, format!("node id `{}` repeats", node.id)))
             })
         })?;
+        (graph.nodes.iter().map(|node| &node.id))
+            .chain(graph.signals.iter().map(|signal| &signal.id))
+            .find(|id| Synthetic::reserves(id))
+            .map_or(Ok(()), |id| {
+                Err(Error::new(
+                    Code::ReservedId,
+                    format!("id `{id}` has the shape of an id the core mints (`*#units`, `cycle:*`)"),
+                ))
+            })?;
         Ok(index)
     }
 

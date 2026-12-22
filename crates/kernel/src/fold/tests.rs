@@ -167,6 +167,28 @@ fn unit_budget_aggregates_the_fullest_containers_first() {
 }
 
 #[test]
+fn unit_budget_emits_no_self_link_for_an_edge_inside_an_aggregate() {
+    let mut graph = nested();
+    graph
+        .edges
+        .push(serde_json::from_value(json!({ "from": "x1", "to": "x2", "label": "r" })).unwrap());
+    let p = crate::project(&graph, &containment(&json!({ "unitBudget": 5 })), &Cut::default()).unwrap();
+    assert!(p.units.iter().any(|u| u.aggregated));
+    assert!(p.links.iter().all(|l| l.from != l.to));
+    let s = &p.stats;
+    let split = s.inside_links.0 + s.branch_links.0 + s.thread_links.0;
+    let drawn: f64 = p.links.iter().map(|l| l.weight.0).sum();
+    assert!((split - drawn).abs() < 1e-9, "stats {split} vs links {drawn}");
+}
+
+#[test]
+fn dependency_layers_lists_a_container_that_only_groups_others() {
+    let layers = view(&json!({ "type": "dependency-layers", "relations": ["r"] }), &json!({}));
+    let p = run(&layers, &Cut::default());
+    assert_eq!(ids(&p), ["R", "A", "A1", "A11", "B", "S"]);
+}
+
+#[test]
 fn unit_budget_none_aggregates_nothing() {
     let p = run(&containment(&json!({})), &Cut::default());
     assert!(p.units.iter().all(|u| !u.aggregated));

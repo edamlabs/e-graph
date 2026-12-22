@@ -9,6 +9,7 @@ use port::retrieve::{Answer, Retrieve};
 
 use crate::bank::Engine;
 use crate::engine::open;
+use crate::engine::remote::{Remote, RemoteStore};
 use crate::error::{Error, Result};
 use crate::ingest::rdf;
 use crate::mapping::Mapping;
@@ -28,6 +29,14 @@ impl Provider {
     /// The engine could not start.
     pub fn open(kind: Engine, work: &Path, mapping: Mapping) -> Result<Self> {
         Ok(Self::of(open(kind, work)?, mapping))
+    }
+
+    /// The store at a user's endpoint, under `mapping`.
+    ///
+    /// # Errors
+    /// The endpoint is unreachable or refuses the login.
+    pub fn remote(remote: Remote, mapping: Mapping) -> Result<Self> {
+        Ok(Self::of(Box::new(RemoteStore::open(remote)?), mapping))
     }
 
     /// A store already open, under `mapping`.

@@ -149,3 +149,19 @@ dict 1.8–2.0× slower, paired. An asyncio ticker during a 200 ms blocking call
 caller's event loop for the whole store call. One wheel per driver: two builds and two versions for what one feature
 flag per driver already separates. uniffi: ctypes and an IDL layer, free-threading unverified — not benched, the gap
 declared in the report. The SDK importing the binding: every SDK user would build Rust, C++ (Ladybug) and Oxigraph.
+
+## 2026-12-22 — The ids the core mints are reserved; every strategy lists group-only containers
+
+**Decision.** A graph whose node or signal id ends in `#units` or starts with `cycle:` is refused (`reserved-id`): those
+are the shapes the core mints for an aggregated unit and a cycle signal (`kernel::synthetic`). A link between two units
+of one aggregate is not emitted. In `dependency-layers`, a container that only groups others is listed in `containers`,
+as `containment` already did.
+
+**Evidence.** Before, a real `a#units` or `cycle:0` projected next to the minted one under the same id, and an edge
+inside an aggregate became a self-link. A module with no own files dropped out of the deep view, its signals left to
+`totals`. Archify's parity suite and the committed projections stay byte-exact after both changes (kernel 133 tests).
+
+**Rejected.** A reserved character for every minted id: it would refuse legitimate ids (URIs, `file:x`). Minting ids
+unique by construction (a counter or a hash): a real id could still take the same text. Keeping group-only containers
+out of `dependency-layers`: the spec chose it in phase 2 for no reason beyond the first version of rule 4, and it hid
+their signals.
