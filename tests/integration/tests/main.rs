@@ -54,6 +54,9 @@ mod engine {
     mod stdio;
     mod walk;
 }
+mod filesystem {
+    mod engine;
+}
 mod jobs {
     mod local;
     mod slice;

@@ -34,6 +34,10 @@ deny = [
     { crate = "oxc_parser", wrappers = ["code", "cpd-tokenizer"] },
     { crate = "tree-sitter-java", wrappers = ["code"] },
     { crate = "cpd-tokenizer", wrappers = ["code"] },
+    # A file's format, language and exact tokens are read only by the filesystem domain.
+    { crate = "file-format", wrappers = ["filesystem"] },
+    { crate = "linguist", wrappers = ["filesystem"] },
+    { crate = "tiktoken-rs", wrappers = ["filesystem"] },
     # The triple stores' client and RDF parsers are reachable only through their driver.
     { crate = "oxigraph", wrappers = ["sparql", "integration"] },
     { crate = "ureq", wrappers = ["sparql"] },
