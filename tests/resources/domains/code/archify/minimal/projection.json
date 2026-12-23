@@ -196,7 +196,8 @@
     "hasCycles": false,
     "insideLinks": 0,
     "branchLinks": 2,
-    "threadLinks": 1
+    "threadLinks": 1,
+    "otherLinks": 0
   },
   "theme": {
     "name": "blossom"

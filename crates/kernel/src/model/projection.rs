@@ -180,4 +180,6 @@ pub struct Stats {
     pub inside_links: Number,
     pub branch_links: Number,
     pub thread_links: Number,
+    /// Weight of the links that do not order: a label outside the strategy's relations.
+    pub other_links: Number,
 }
