@@ -27,5 +27,9 @@ serde_json.workspace = true
 sparql.workspace = true
 tokio.workspace = true
 
+[features]
+default = ["reason"]
+reason = ["ontology/reason"]
+
 [lints]
 workspace = true

@@ -14,8 +14,13 @@ kernel.workspace = true
 oxrdf.workspace = true
 oxrdfio.workspace = true
 purrdf-shapes.workspace = true
-rustdl.workspace = true
+rustdl = { workspace = true, optional = true }
 serde_json.workspace = true
+
+[features]
+default = ["reason"]
+### The OWL 2 DL reasoner: rustdl, and horned-owl (LGPL-3.0) through it. Off, neither is fetched nor built.
+reason = ["dep:rustdl"]
 
 [lints]
 workspace = true

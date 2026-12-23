@@ -5,7 +5,6 @@ use kernel::model::view::{Cut, Strategy};
 
 use crate::adapters::RdfAdapter;
 use crate::engine::Ontology;
-use crate::facts::Facts;
 use crate::model::tests::ontologies;
 use crate::model::{Entry, Ontologies};
 use crate::view::{self, Reading};
@@ -175,6 +174,7 @@ fn the_corpus_cycle_is_found_in_dublin_core() {
 }
 
 #[test]
+#[cfg(feature = "reason")]
 fn reasoning_is_opt_in_and_names_pizzas_empty_classes() {
     let bytes = std::fs::read(
         std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -194,7 +194,7 @@ fn reasoning_is_opt_in_and_names_pizzas_empty_classes() {
     );
     assert_eq!(reasoned.unreasoned, None);
     assert_eq!(
-        Facts {
+        crate::facts::Facts {
             unsatisfiable: Vec::new(),
             ..reasoned
         },
@@ -203,6 +203,7 @@ fn reasoning_is_opt_in_and_names_pizzas_empty_classes() {
 }
 
 #[test]
+#[cfg(feature = "reason")]
 fn a_file_the_reasoner_cannot_read_keeps_its_facts_and_says_why() {
     let source = engine::Source::new("o.ofn", "");
     let facts = Ontology::default()
@@ -260,9 +261,20 @@ const PREFIXES: &str = "@prefix : <http://x/> . @prefix owl: <http://www.w3.org/
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> . @prefix sh: <http://www.w3.org/ns/shacl#> . \
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n";
 
+#[cfg(feature = "reason")]
+fn reasoning(reason: bool) -> Ontology {
+    Ontology::default().with_reason(reason)
+}
+
+#[cfg(not(feature = "reason"))]
+fn reasoning(reason: bool) -> Ontology {
+    assert!(!reason, "a test that reasons is built with `reason` only");
+    Ontology::default()
+}
+
 /// Every signal of inline Turtle files, reasoned when asked, after checking the graph holds each signal's node once.
 fn signals_of(files: &[&str], reason: bool) -> Vec<kernel::model::graph::Signal> {
-    let domain = Ontology::default().with_reason(reason);
+    let domain = reasoning(reason);
     let ontologies = Ontologies {
         title: "t".to_owned(),
         files: (files.iter().enumerate())
@@ -301,6 +313,7 @@ fn signals_of(files: &[&str], reason: bool) -> Vec<kernel::model::graph::Signal>
 }
 
 #[test]
+#[cfg(feature = "reason")]
 fn a_cardinality_past_the_cap_is_not_reasoned_and_the_scan_lives() {
     let signals = signals_of(
         &[

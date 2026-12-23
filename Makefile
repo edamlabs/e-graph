@@ -31,9 +31,12 @@ fmt: ## format every Rust file
 lint: ## rustfmt check and clippy with the house lints
 	@cargo fmt --all -- --check
 	@cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+	@cargo clippy -p ontology -p cli -p python --all-targets --no-default-features --locked -- -D warnings
+	@! cargo tree -p cli -p python --no-default-features -e normal --locked | grep -E 'rustdl|horned' || { echo 'a build without `reason` still pulls the reasoner'; exit 1; }
 
 test: wasm ## every test: Rust workspace, then the oracle and the renderer (vitest)
 	@cargo test --workspace --all-targets --all-features --locked --no-fail-fast $(ARGS)
+	@cargo test -p ontology -p cli --all-targets --no-default-features --locked --no-fail-fast $(ARGS)
 	@npx vitest run -c renderer/vitest.config.mjs
 
 affected: ## the tests a change reaches: touched crates and their dependents, their integration modules, vitest if JS moved (BASE=origin/main, DRY=1)

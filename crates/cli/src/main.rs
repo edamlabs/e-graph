@@ -186,10 +186,26 @@ impl Files {
             .with_count(self.tokens)
     }
 
-    fn ontology(&self) -> Ontology {
-        Ontology::default().with_reading(self.reading).with_reason(self.reason)
+    #[cfg(feature = "reason")]
+    #[expect(
+        clippy::unnecessary_wraps,
+        reason = "the build without `reason` refuses; one signature for both"
+    )]
+    fn ontology(&self) -> Result<Ontology, Failure> {
+        Ok(Ontology::default().with_reading(self.reading).with_reason(self.reason))
+    }
+
+    #[cfg(not(feature = "reason"))]
+    fn ontology(&self) -> Result<Ontology, Failure> {
+        (!self.reason)
+            .then(|| Ontology::default().with_reading(self.reading))
+            .ok_or_else(|| Failure("reason", UNREASONED.to_owned()))
     }
 }
+
+/// Why `--reason` is refused by a build without the OWL 2 DL reasoner.
+#[cfg(not(feature = "reason"))]
+const UNREASONED: &str = "this egraph was built without the `reason` feature: rebuild with `--features reason`";
 
 /// A failure as printed: stable code, then message.
 pub struct Failure(&'static str, String);
@@ -428,7 +444,7 @@ fn run(command: Command) -> Result<(), Failure> {
             domain,
             root: &root,
             files: files.domain(),
-            terms: files.ontology(),
+            terms: files.ontology()?,
             language: &language,
             depth,
             out: &out,
@@ -492,3 +508,6 @@ fn main() -> ExitCode {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;
