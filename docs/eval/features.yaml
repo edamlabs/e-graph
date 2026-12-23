@@ -38,3 +38,12 @@ features:
     kind: feature
     since: unknown
     plan: TODO_ontology#5
+
+  - id: ontology.doors
+    title: "egraph scan --domain ontology and egraph.scan(domain=\"ontology\") give the same graph for the same tree and reading"
+    description: >-
+      The CLI and the Python binding scan a tree of ontologies under `containment` or `layers` and emit identical graph
+      and view documents. Proven by the binding's integration test on a corpus tree under both readings.
+    kind: feature
+    since: unknown
+    plan: TODO_ontology#8
