@@ -7,7 +7,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { HOME, REGISTRY, checkout, git } from '../../resources/fetch.mjs';
+import { HOME, REGISTRY, checkout, git } from '../../resources/domains/code/fetch.mjs';
 
 const RULE = 'redundancy/duplicate-block';
 const CONFIGS = join(HOME, 'tests/acceptance/repos/duplicates');

@@ -72,7 +72,7 @@ fn registry(count: usize) -> Registry {
 
 fn root() -> PathBuf {
     let repos = std::env::var_os("EGRAPH_REPOS").map_or_else(
-        || PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/resources/repos"),
+        || PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/resources/domains/code/repos"),
         PathBuf::from,
     );
     let at = repos.join("django");

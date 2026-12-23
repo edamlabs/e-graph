@@ -11,7 +11,7 @@ import { open } from './support.mjs';
 const HOME = fileURLToPath(new URL('../../', import.meta.url));
 const CLI = join(HOME, 'target/release/egraph');
 const PROBES = join(HOME, 'tests/resources/annotators');
-const GIN = join(process.env.EGRAPH_REPOS ?? join(HOME, 'tests/resources/repos'), 'gin');
+const GIN = join(process.env.EGRAPH_REPOS ?? join(HOME, 'tests/resources/domains/code/repos'), 'gin');
 const DEMO = 'renderer/demo/data/annotators';
 const WORK = join(HOME, DEMO);
 const TAG = `acc${process.pid}`;

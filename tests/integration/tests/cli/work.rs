@@ -556,7 +556,7 @@ mod django {
     impl Django {
         fn scan() -> Self {
             let repos = std::env::var_os("EGRAPH_REPOS").map_or_else(
-                || Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/resources/repos"),
+                || Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/resources/domains/code/repos"),
                 PathBuf::from,
             );
             let checkout = repos.join("django");

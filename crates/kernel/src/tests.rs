@@ -15,7 +15,7 @@ use crate::model::view::{Cut, View};
 use serde_json::Value;
 
 fn root() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/resources/archify")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/resources/domains/code/archify")
 }
 
 /// Every dataset directory, sorted: a new one is tested by being there.

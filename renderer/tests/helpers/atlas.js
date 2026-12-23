@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { load, particles, run } from '../../../tests/acceptance/oracle/oracle.mjs';
 
-export const ARCHIFY = fileURLToPath(new URL('../../../tests/resources/archify/', import.meta.url));
+export const ARCHIFY = fileURLToPath(new URL('../../../tests/resources/domains/code/archify/', import.meta.url));
 export const CONTRACTS = fileURLToPath(new URL('../../../tests/resources/contracts/', import.meta.url));
 export const DATASETS = readdirSync(ARCHIFY, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
 export const hasProjection = (name) => existsSync(join(ARCHIFY, name, 'projection.json'));

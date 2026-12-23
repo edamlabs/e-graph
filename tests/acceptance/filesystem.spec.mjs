@@ -10,7 +10,7 @@ import { open, state } from './support.mjs';
 
 const HOME = fileURLToPath(new URL('../../', import.meta.url));
 const CLI = join(HOME, 'target/release/egraph');
-const FIXTURE = 'tests/resources/filesystem';
+const FIXTURE = 'tests/resources/domains/filesystem';
 const OUT = 'renderer/demo/data/filesystem';
 const NESTED = '/tests/resources/nested';
 const FILES = 7;

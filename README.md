@@ -55,7 +55,7 @@ egraph scan <repo> --out out/ --annotators annotators.toml   # plug annotators i
 ```sh
 make install      # toolchain, cargo-deny, npm packages, git hooks
 make check        # lint · test · deny · law — what CI runs
-make fetch        # download the pinned repositories of tests/resources/repos.json
+make fetch        # download the pinned repositories of tests/resources/domains/code/repos.json
 make parity       # each language adapter against its repository and Archify's graph of it
 make viewer       # scan, project and draw real repositories in the viewer (Playwright)
 make integration  # the integration crate (cross-crate, process, disk); make affected for a change's own tests

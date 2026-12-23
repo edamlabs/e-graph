@@ -100,11 +100,10 @@ egraph/
   tests/                     unit tests live inside their module (src/<path>/tests.rs); integration and bench tests live here
     resources/
       contracts/             minimal example of each contract
-      archify/<dataset>/     Archify sample data converted to graph.json
-      repos/                 pinned checkouts of the registry repositories (git-ignored; make fetch)
-      repos.json             the registry of real repositories
-      fetch.mjs              the registry's checkouts, their one owner
-      convert/               archify.mjs: converter from Archify data to graph.json
+      domains/code/          the code domain's data: archify/<dataset>/ (Archify sample data converted to graph.json),
+                             convert/ (archify.mjs: converter from Archify data to graph.json), repos.json (the registry
+                             of real repositories), repos/ (pinned checkouts, git-ignored; make fetch), fetch.mjs (their one owner)
+      domains/filesystem/    the filesystem domain's fixed multi-level tree
       synth/                 generator of large synthetic graphs
     acceptance/              Playwright cases
       support/               indicators, bars and the Playwright reporter

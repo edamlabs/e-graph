@@ -8,7 +8,7 @@ import { loadCore } from '../src/core/index.js';
 
 const RESOURCES = fileURLToPath(new URL('../../tests/resources/', import.meta.url));
 const WASM = fileURLToPath(new URL('../src/core/pkg/wasm_bg.wasm', import.meta.url));
-const ARCHIFY = join(RESOURCES, 'archify');
+const ARCHIFY = join(RESOURCES, 'domains/code/archify');
 
 const datasets = [
   ...readdirSync(ARCHIFY, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => join(ARCHIFY, d.name)),

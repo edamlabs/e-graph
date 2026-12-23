@@ -40,14 +40,14 @@ SOFTWARE.
 
 ## Django (BSD-3-Clause)
 
-`tests/resources/archify/django/` is Archify's analysis (`code-analysis prepare --language py`, Archify @ 694919b, its
+`tests/resources/domains/code/archify/django/` is Archify's analysis (`code-analysis prepare --language py`, Archify @ 694919b, its
 `build-data.mjs`) of [django/django](https://github.com/django/django) at `7045038d1c888baf7efa694770e04b04fbfbce6b`:
 module, file and function names, sizes, imports and findings, no source text. Django is BSD-3-Clause, Copyright (c)
 Django Software Foundation and individual contributors. Test data only.
 
 ## gin, gson, hono
 
-`tests/resources/archify/{gin,gson,hono}/` are Archify's analyses, made the same way, of
+`tests/resources/domains/code/archify/{gin,gson,hono}/` are Archify's analyses, made the same way, of
 [gin-gonic/gin](https://github.com/gin-gonic/gin) at `c46982bef4e631cd6e8af239a581325625c73dcc` (MIT),
 [google/gson](https://github.com/google/gson) at `e44a74aa314719656369f5f6773fe0d358f8a8cd` (Apache-2.0) and
 [honojs/hono](https://github.com/honojs/hono) at `aa9467bcdbb4fc82e2b94c12d6d7cf2692c432d6` (MIT): names, sizes,
@@ -56,7 +56,7 @@ redis and nlohmann/json, are downloaded by `make fetch` into a git-ignored direc
 
 ## Archify repository notice (Apache-2.0)
 
-The datasets under `tests/resources/archify/archify/` and `tests/resources/archify/langchain-core/` come from
+The datasets under `tests/resources/domains/code/archify/archify/` and `tests/resources/domains/code/archify/langchain-core/` come from
 `experiments/atlas-3d/` of the same commit, which carries the repository licence, Apache-2.0
 (<https://www.apache.org/licenses/LICENSE-2.0>). They are test data only. `langchain-core` is Archify's analysis of a
 third-party project: [langchain-ai/langchain](https://github.com/langchain-ai/langchain) `libs/core` at `2775506` (MIT).

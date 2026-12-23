@@ -3,11 +3,11 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Ajv2020 from 'ajv/dist/2020.js';
 import { describe, expect, test } from 'vitest';
-import { load } from '../../../acceptance/oracle/oracle.mjs';
+import { load } from '../../../../../acceptance/oracle/oracle.mjs';
 import { DATASETS, documents, ROOT } from '../archify.mjs';
 
-const SCHEMAS = fileURLToPath(new URL('../../../../docs/schemas/', import.meta.url));
-const CONTRACTS = fileURLToPath(new URL('../../contracts/', import.meta.url));
+const SCHEMAS = fileURLToPath(new URL('../../../../../../docs/schemas/', import.meta.url));
+const CONTRACTS = fileURLToPath(new URL('../../../../contracts/', import.meta.url));
 const ajv = new Ajv2020({ allErrors: true, strict: false });
 const schema = (name) => ajv.compile(JSON.parse(readFileSync(join(SCHEMAS, `${name}.schema.json`), 'utf8')));
 const VALIDATE = Object.freeze({ graph: schema('graph'), view: schema('view'), projection: schema('projection'), annotation: schema('annotation') });

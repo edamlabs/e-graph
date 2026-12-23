@@ -1,6 +1,6 @@
 //! Each adapter against a real repository: our scan of the pinned checkout against Archify's graph of it.
 //!
-//! The checkouts are downloaded, never committed (`make fetch` → `tests/resources/repos/`, or `EGRAPH_REPOS`), so
+//! The checkouts are downloaded, never committed (`make fetch` → `tests/resources/domains/code/repos/`, or `EGRAPH_REPOS`), so
 //! every test here is ignored by default and run by `make parity`. A missing checkout fails; it never passes.
 
 #![allow(
@@ -28,7 +28,8 @@ fn home() -> PathBuf {
 }
 
 fn checkout(name: &str) -> PathBuf {
-    let root = std::env::var_os("EGRAPH_REPOS").map_or_else(|| home().join("tests/resources/repos"), PathBuf::from);
+    let root = std::env::var_os("EGRAPH_REPOS")
+        .map_or_else(|| home().join("tests/resources/domains/code/repos"), PathBuf::from);
     let at = root.join(name);
     assert!(at.is_dir(), "{} is missing: run `make fetch`", at.display());
     at
@@ -200,7 +201,13 @@ fn parity(repo: &str, scope: &str, language: &str) {
     let emit = engine::run(&Code::of(&extensions), &checkout(repo).join(scope)).unwrap();
     kernel::validate(&emit.graph, &emit.view).unwrap();
     let theirs: Graph = serde_json::from_str(
-        &fs::read_to_string(home().join("tests/resources/archify").join(repo).join("graph.json")).unwrap(),
+        &fs::read_to_string(
+            home()
+                .join("tests/resources/domains/code/archify")
+                .join(repo)
+                .join("graph.json"),
+        )
+        .unwrap(),
     )
     .unwrap();
     let findings = signals_short(&emit.graph, &theirs);
