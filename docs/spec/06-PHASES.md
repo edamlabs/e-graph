@@ -42,8 +42,8 @@ Phases 2 and 3 may partly overlap: the renderer can start against `tests/resourc
 **Tasks**
 
 1. Place the schemas in `docs/schemas/` and the examples in `tests/resources/contracts/`. Add a test that validates each example against its schema.
-2. Write `tests/resources/convert/archify.mjs`: converts an Archify dataset (the format of `overlay/atlas.mjs`) into `graph.json` and its `view.json`. Modules become containers, files units, functions elements, dependencies between files `imports` edges, findings signals.
-3. Generate `tests/resources/archify/<dataset>/` with the two converted datasets.
+2. Write `tests/resources/domains/code/convert/archify.mjs`: converts an Archify dataset (the format of `overlay/atlas.mjs`) into `graph.json` and its `view.json`. Modules become containers, files units, functions elements, dependencies between files `imports` edges, findings signals.
+3. Generate `tests/resources/domains/code/archify/<dataset>/` with the two converted datasets.
 4. Review the contracts with a critical eye. If something in the real data does not fit, propose the change before touching the schema.
 
 **Acceptance criteria**
@@ -108,8 +108,8 @@ If at some point exact parity forces reproducing an accidental tie-break of the 
 **Tasks**
 
 1. `containment` strategy in the core.
-2. `tests/resources/convert/filesystem.mjs`: walks a folder and produces `graph.json` with folders as containers and files as units (size in bytes), no elements and no edges, with its `view.json`. It must allow including or omitting hidden files.
-3. `tests/resources/filesystem/` with a fixed multi-level tree included in the repository.
+2. `tests/resources/domains/filesystem/convert/filesystem.mjs`: walks a folder and produces `graph.json` with folders as containers and files as units (size in bytes), no elements and no edges, with its `view.json`. It must allow including or omitting hidden files.
+3. `tests/resources/domains/filesystem/` with a fixed multi-level tree included in the repository.
 4. A theme other than `blossom` for that fixture, to check that the look changes without touching code.
 5. Clean up any leftover domain vocabulary.
 

@@ -12,7 +12,7 @@ import { measure, open, state } from './support.mjs';
 const HOME = fileURLToPath(new URL('../../', import.meta.url));
 const CLI = join(HOME, 'target/release/egraph');
 const OUT = 'renderer/demo/data/engine';
-const SCANNED = JSON.parse(readFileSync(new URL('../resources/repos.json', import.meta.url), 'utf8')).repos.filter((r) => r.engine);
+const SCANNED = JSON.parse(readFileSync(new URL('../resources/domains/code/repos.json', import.meta.url), 'utf8')).repos.filter((r) => r.engine);
 const FIRST_DRAW = { direction: 'upper', threshold: 3000 };
 
 const egraph = (...args) => {
@@ -30,7 +30,7 @@ test.describe('a repository scanned by our engine is projected and drawn', { tag
     const read = (file) => JSON.parse(readFileSync(join(HOME, dir, file), 'utf8'));
 
     test(`${repo.name} @ ${repo.commit.slice(0, 7)}: scan and project`, () => {
-      const src = join(HOME, 'tests/resources/repos', repo.name, repo.scope ?? '');
+      const src = join(HOME, 'tests/resources/domains/code/repos', repo.name, repo.scope ?? '');
       expect(existsSync(src), `${src} is missing: run make fetch`).toBe(true);
       mkdirSync(join(HOME, dir), { recursive: true });
       egraph('scan', src, '--language', repo.extensions ?? repo.language, '--out', join(HOME, dir));
@@ -43,7 +43,7 @@ test.describe('a repository scanned by our engine is projected and drawn', { tag
     });
 
     test(`${repo.name}: what Archify draws, ours draws`, () => {
-      const fixture = join(HOME, 'tests/resources/archify', repo.name);
+      const fixture = join(HOME, 'tests/resources/domains/code/archify', repo.name);
       test.skip(!existsSync(join(fixture, 'projection.json')), 'no Archify reference for this repository');
       const theirs = JSON.parse(readFileSync(join(fixture, 'projection.json'), 'utf8'));
       const ours = read('projection.json');

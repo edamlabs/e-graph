@@ -49,7 +49,7 @@ whose bytes a test pins to the hash above.
 
 ## Archify data format
 
-What `atlas3d.js` reads (and what `tests/resources/convert/archify.mjs` converts):
+What `atlas3d.js` reads (and what `tests/resources/domains/code/convert/archify.mjs` converts):
 
 ```
 modules   [{ id, label, path, rootGroup, fanIn, fanOut }]
@@ -75,7 +75,7 @@ These figures are the ones the experiment's README declares. Check them when con
 `BufferGeometry`, wraps the slice in a function, and runs it in a `node:vm` context against a minimal three.js r128
 shim (`three.mjs`). No line of Archify is rewritten.
 
-Per dataset under `tests/resources/archify/<name>/`:
+Per dataset under `tests/resources/domains/code/archify/<name>/`:
 
 | File | Content |
 | --- | --- |
@@ -96,7 +96,7 @@ the oracle, and `digest.json` pins them.
 | `aivo` | `build-data.mjs` on findr/aivo-agents | 12 | 332 | 1,593 | 28 | 7-module cycle |
 | `django` | `code-analysis prepare` + `build-data.mjs` on django/django `7045038` (BSD-3) | 21 | 921 | 9,376 | 307 | trunk `conf`; largest module 55,244 lines |
 
-The real repositories behind these fixtures are listed with their pinned commit in `tests/resources/repos.json`.
+The real repositories behind these fixtures are listed with their pinned commit in `tests/resources/domains/code/repos.json`.
 `make repos` checks each one out, reruns Archify at its pin where the fixture can be regenerated (`regenerate: true`),
 checks every committed file still comes out byte for byte, and times each stage. The report goes to
 `.ergon/reports/repos/<stamp>/`. The integration tier draws every repository of the list (`repos.spec.mjs`).

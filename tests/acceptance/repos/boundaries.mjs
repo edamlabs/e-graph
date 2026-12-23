@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { HOME, REGISTRY, checkout, git } from '../../resources/fetch.mjs';
+import { HOME, REGISTRY, checkout, git } from '../../resources/domains/code/fetch.mjs';
 
 const RULE = 'architecture/boundary';
 const CONFIGS = join(HOME, 'tests/acceptance/repos/boundaries');

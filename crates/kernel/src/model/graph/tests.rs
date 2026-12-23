@@ -13,7 +13,9 @@ use crate::model::graph::Graph;
 
 fn graphs() -> Vec<(String, String)> {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/resources");
-    let datasets = fs::read_dir(root.join("archify")).unwrap().map(|e| e.unwrap().path());
+    let datasets = fs::read_dir(root.join("domains/code/archify"))
+        .unwrap()
+        .map(|e| e.unwrap().path());
     let contracts = std::iter::once(root.join("contracts"));
     let mut found: Vec<_> = datasets
         .chain(contracts)

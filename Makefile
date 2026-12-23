@@ -39,15 +39,15 @@ test: wasm ## every test: Rust workspace, then the oracle and the renderer (vite
 affected: ## the tests a change reaches: touched crates and their dependents, their integration modules, vitest if JS moved (BASE=origin/main, DRY=1)
 	@python3 -I tests/affected.py
 
-oracle: ## regenerate the oracle documents under tests/resources/archify
+oracle: ## regenerate the oracle documents under tests/resources/domains/code/archify
 	@node tests/acceptance/oracle/all.mjs
 
 convert: ## regenerate graph.json and view.json of every Archify dataset
-	@node tests/resources/convert/archify.mjs
+	@node tests/resources/domains/code/convert/archify.mjs
 
 project: ## regenerate projection.json of every Archify dataset with the release CLI
 	@cargo build -q --release --locked -p cli
-	@for d in tests/resources/archify/*/; do ./target/release/egraph project --graph $$d/graph.json --view $$d/view.json --out $$d/projection.json; done
+	@for d in tests/resources/domains/code/archify/*/; do ./target/release/egraph project --graph $$d/graph.json --view $$d/view.json --out $$d/projection.json; done
 
 bench-project: ## time `egraph project` in release on a synthetic 10k containers / 200k units graph: core apart from I/O
 	@node tests/resources/synth/synth.mjs target/bench --seed=1 --containers=10000 --units=200000 --elements=200000 --edges=400000 --signals=100
@@ -68,10 +68,10 @@ else
 	@cd tests/bench && uv sync -q
 	@cargo build -q --release --locked -p cli
 	@PYTHONPATH=tests/bench/src $(BENCH_PY) -m ebench.fetch $(BENCH_DATA) >/dev/null
-	@for r in $(BENCH_REPOS); do n=$${r%%:*}; l=$${r##*:}; if [ -d tests/resources/repos/$$n ]; then \
-		./target/release/egraph scan tests/resources/repos/$$n --language $$l --out $(BENCH_DATA)/_scans/$$n && \
+	@for r in $(BENCH_REPOS); do n=$${r%%:*}; l=$${r##*:}; if [ -d tests/resources/domains/code/repos/$$n ]; then \
+		./target/release/egraph scan tests/resources/domains/code/repos/$$n --language $$l --out $(BENCH_DATA)/_scans/$$n && \
 		PYTHONPATH=tests/bench/src $(BENCH_PY) -m ebench.convert $(BENCH_DATA)/_scans/$$n/graph.json $(BENCH_DATA)/$$n-imports; \
-		else echo "bench-data: tests/resources/repos/$$n is absent, run make fetch first"; fi; done
+		else echo "bench-data: tests/resources/domains/code/repos/$$n is absent, run make fetch first"; fi; done
 endif
 
 bench: ## arms interleaved over datasets and algorithms, outputs validated, report in .ergon/reports/bench: make bench ARMS=egraph,rustworkx DATASETS=wiki-Talk ALGORITHMS=scc,bfs [THREADS=4] [ROUNDS=n]
@@ -125,13 +125,13 @@ check: lint test deny law ## the full gate, as CI runs it
 synth: ## a deep synthetic code base for the demo and the integration tests (renderer/demo/data/synth, git-ignored)
 	@node tests/resources/synth/synth.mjs renderer/demo/data/synth --containers=3000 --units=60000 --elements=120000 --edges=120000 --signals=200 --levels=7 --roots=5 --back=0.0005
 
-fetch: ## download the pinned repositories of the registry into tests/resources/repos (git-ignored)
-	@node tests/resources/fetch.mjs $(ARGS)
+fetch: ## download the pinned repositories of the registry into tests/resources/domains/code/repos (git-ignored)
+	@node tests/resources/domains/code/fetch.mjs $(ARGS)
 
 parity: ## each language adapter against its downloaded repository and Archify's graph of it (make fetch first)
 	@cargo test -q --release --locked -p integration -- --ignored $(or $(ARGS),code::repos::)
 
-repos: ## regression over the real repositories of tests/resources/repos.json: reanalyse, compare, time (report in .ergon/reports/repos)
+repos: ## regression over the real repositories of tests/resources/domains/code/repos.json: reanalyse, compare, time (report in .ergon/reports/repos)
 	@cargo build -q --release --locked -p cli
 	@node tests/acceptance/repos/regress.mjs $(ARGS)
 
@@ -153,7 +153,7 @@ acceptance: fetch ## end to end on every registry repository: adapters at parity
 	@$(MAKE) --no-print-directory cascade
 
 cascade: ## the async work on django: inline = async bytes under every tuning, cancel leaves no process, over the limit is refused, cost per tuning (report in .ergon/reports/cascade)
-	@node tests/resources/fetch.mjs django
+	@node tests/resources/domains/code/fetch.mjs django
 	@cargo test -q --release --locked -p integration cli::work::django::django_ -- --ignored --nocapture --test-threads=1 $(ARGS)
 
 integration: ## the integration crate: every cross-crate, process and disk test (live ones stay ignored; ARGS filters by module)

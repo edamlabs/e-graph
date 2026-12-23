@@ -132,7 +132,7 @@ Each language keeps the gaps its adapter documents in its module comment. The ma
 
 One adapter file, one row in `LANGUAGES`, its dependency lines (the parser is banned outside `code` in
 `deny.toml`), its literals in `bank/<language>.rs`, its facts in `facts/<language>.rs` when the common ones do not suffice, its unit tests, one row in `tests/repos.rs` and one in
-`tests/resources/repos.json`. A language that needs more than that says why, in its commit.
+`tests/resources/domains/code/repos.json`. A language that needs more than that says why, in its commit.
 
 ## The filesystem domain
 
@@ -318,8 +318,8 @@ batch finish under 300 ms.
 | Regression | `make repos` | Archify rerun at its pin, our scan beside it: parity and the tenfold time bar. |
 | Viewer | `make viewer` | Scan, project and draw each repository marked `engine` in the viewer, and project its graph in the wasm core. |
 
-Checkouts live in `tests/resources/repos/` (git-ignored), pinned by commit in `tests/resources/repos.json` and
-downloaded by `tests/resources/fetch.mjs`, their one owner.
+Checkouts live in `tests/resources/domains/code/repos/` (git-ignored), pinned by commit in `tests/resources/domains/code/repos.json` and
+downloaded by `tests/resources/domains/code/fetch.mjs`, their one owner.
 
 ### Rules
 

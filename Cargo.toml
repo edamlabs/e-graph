@@ -3,7 +3,7 @@
 resolver = "3"
 members = ["crates/bindings/*", "crates/cli", "crates/content", "crates/kernel", "crates/domains/*", "crates/drivers/*", "crates/engine", "crates/jobs", "crates/sdk", "crates/wasm", "tests/bench/arms", "tests/integration"]
 ### Downloaded repositories carry their own manifests; cargo must never take them for members.
-exclude = ["tests/resources/repos"]
+exclude = ["tests/resources/domains/code/repos"]
 
 [workspace.package]
 version = "0.1.0"

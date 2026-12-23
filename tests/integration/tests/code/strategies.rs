@@ -23,7 +23,7 @@ fn home() -> PathBuf {
 
 /// Every Archify dataset of the registry, sorted by name, then our own scan of `crates/kernel`.
 fn cases() -> Vec<(String, Graph, View)> {
-    let root = home().join("tests/resources/archify");
+    let root = home().join("tests/resources/domains/code/archify");
     let mut names: Vec<String> = fs::read_dir(&root)
         .unwrap()
         .map(|e| e.unwrap())

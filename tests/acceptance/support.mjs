@@ -2,11 +2,11 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
-/** The real repositories under regression (tests/resources/repos.json). */
-export const REPOS = JSON.parse(readFileSync(new URL('../resources/repos.json', import.meta.url), 'utf8')).repos.filter((r) => r.dataset !== false);
+/** The real repositories under regression (tests/resources/domains/code/repos.json). */
+export const REPOS = JSON.parse(readFileSync(new URL('../resources/domains/code/repos.json', import.meta.url), 'utf8')).repos.filter((r) => r.dataset !== false);
 export const SYNTH = '/renderer/demo/data/synth/graph.json';
 
-export const projectionUrl = (name) => `/tests/resources/archify/${name}/projection.json`;
+export const projectionUrl = (name) => `/tests/resources/domains/code/archify/${name}/projection.json`;
 
 /** Open the demo on a projection (`src`) or a graph through the wasm core (`graph`, its `view` beside it unless given), and wait for the first draw. */
 export const open = async (page, { src, graph, view, depth, locale } = {}) => {

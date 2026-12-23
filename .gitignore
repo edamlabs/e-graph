@@ -36,5 +36,5 @@ node_modules/
 /playwright-report/
 
 # Pinned checkouts of the repository registry (make fetch)
-/tests/resources/repos/
+/tests/resources/domains/code/repos/
 __pycache__/

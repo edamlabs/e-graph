@@ -33,7 +33,7 @@ synth.type = 'button';
 synth.textContent = 'synth · fold';
 synth.setAttribute('aria-pressed', String(params.has('graph')));
 synth.addEventListener('click', () => (location.search = `graph=${SYNTH}`));
-bar.append(link('contract example', EXAMPLE), ...DATASETS.map((name) => link(name, `/tests/resources/archify/${name}/projection.json`)), synth, status);
+bar.append(link('contract example', EXAMPLE), ...DATASETS.map((name) => link(name, `/tests/resources/domains/code/archify/${name}/projection.json`)), synth, status);
 
 const status0 = (p) => `${p.containers.length} containers · ${p.units.length} units · ${p.elements.length} elements`;
 const load = async (url) => {

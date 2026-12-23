@@ -24,7 +24,7 @@ MODULES = {
     "sparql": "drivers::sparql::",
 }
 INTEGRATION = Path("tests/integration/tests")
-RENDERER = ("renderer/", "tests/acceptance/", "tests/resources/convert/", "tests/resources/synth/", "docs/schemas/")
+RENDERER = ("renderer/", "tests/acceptance/", "tests/resources/domains/code/convert/", "tests/resources/synth/", "docs/schemas/")
 
 
 def git(*args: str) -> list[str]:
