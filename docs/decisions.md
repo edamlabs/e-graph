@@ -217,6 +217,13 @@ time above includes it.
 - **Allianz catalogue (RL, `allianz.md`):** `reasonable` 0.4.4 reproduces its ABox closure in 20 s, where the
   previous run took more than 40 min.
 
+**Open.**
+- The CLI and the Python wheel link horned-owl's LGPL-3.0 crates statically. The source of everything else is
+  public under MIT, so a recipient can relink against a modified horned-owl. Before any wheel or binary is published,
+  confirm that this meets LGPL-3.0 §4: Damien's call. Nothing is published yet.
+- `rustdl` is unbounded in time, by choice, because a clock would make the result non-deterministic. Cardinalities
+  above 1000 are refused before classification: a bound of 10^6 made it ask for 4 TB and abort.
+
 **Rejected.**
 - A lenient parse: it accepts invalid input.
 - sophia: JSON-LD is 3.2× slower, and it mis-reads a Turtle escape.

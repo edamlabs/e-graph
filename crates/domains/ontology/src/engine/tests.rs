@@ -255,3 +255,101 @@ fn data_without_shapes_is_not_validated() {
     assert_eq!(data.shacl(), None);
     assert_eq!(shacl_signals(&data), []);
 }
+
+const PREFIXES: &str = "@prefix : <http://x/> . @prefix owl: <http://www.w3.org/2002/07/owl#> . \
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> . @prefix sh: <http://www.w3.org/ns/shacl#> . \
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n";
+
+/// Every signal of inline Turtle files, reasoned when asked, after checking the graph holds each signal's node once.
+fn signals_of(files: &[&str], reason: bool) -> Vec<kernel::model::graph::Signal> {
+    let domain = Ontology::default().with_reason(reason);
+    let ontologies = Ontologies {
+        title: "t".to_owned(),
+        files: (files.iter().enumerate())
+            .map(|(i, body)| Entry {
+                path: format!("f{i}.ttl"),
+                hash: "h".to_owned(),
+                facts: domain.parse(
+                    &engine::Source::new(format!("f{i}.ttl"), ""),
+                    format!("{PREFIXES}{body}").as_bytes(),
+                ),
+            })
+            .collect(),
+        cap: 10,
+    };
+    let graph = ontologies.graph();
+    let found = ontologies.shacl().map(|s| crate::adapters::ShaclAdapter.violations(&s));
+    let signals: Vec<_> = crate::rules::run(&ontologies)
+        .into_iter()
+        .chain(crate::rules::shacl(&ontologies, found.as_ref(), &graph))
+        .collect();
+    let ids: std::collections::HashSet<&str> = graph.nodes.iter().map(|n| n.id.as_str()).collect();
+    let dangling: Vec<&String> = signals
+        .iter()
+        .flat_map(|s| &s.nodes)
+        .filter(|n| !ids.contains(n.as_str()))
+        .collect();
+    assert_eq!(dangling, Vec::<&String>::new());
+    let unique: std::collections::HashSet<&str> = signals.iter().map(|s| s.id.as_str()).collect();
+    assert_eq!(
+        unique.len(),
+        signals.len(),
+        "{:?}",
+        signals.iter().map(|s| &s.id).collect::<Vec<_>>()
+    );
+    signals
+}
+
+#[test]
+fn a_cardinality_past_the_cap_is_not_reasoned_and_the_scan_lives() {
+    let signals = signals_of(
+        &[
+            ":A a owl:Class ; rdfs:subClassOf [ a owl:Restriction ; owl:onProperty :p ; \
+           owl:minCardinality \"1000000\"^^xsd:nonNegativeInteger ] .",
+        ],
+        true,
+    );
+    let why: Vec<&str> = signals
+        .iter()
+        .filter(|s| s.kind == "unreasoned")
+        .filter_map(|s| s.message.as_deref())
+        .collect();
+    assert_eq!(why.len(), 1);
+    assert!(why[0].contains("1000000 exceeds the reasoner's cap of 1000"), "{why:?}");
+}
+
+#[test]
+fn a_deprecated_filler_never_declared_is_drawn_and_signalled() {
+    let signals = signals_of(
+        &[
+            ":D a owl:Class ; rdfs:subClassOf [ a owl:Restriction ; owl:onProperty :p ; owl:someValuesFrom :F ] . \
+           :F owl:deprecated true .",
+        ],
+        false,
+    );
+    assert!(signals.iter().any(|s| s.id == "deprecated-in-use:http://x/F"));
+}
+
+#[test]
+fn a_class_in_a_cycle_and_its_own_superclass_is_one_signal() {
+    let signals = signals_of(&[":A rdfs:subClassOf :A , :B . :B rdfs:subClassOf :A ."], false);
+    let cycles: Vec<&str> = signals
+        .iter()
+        .filter(|s| s.kind == "subclass-cycle")
+        .map(|s| s.id.as_str())
+        .collect();
+    assert_eq!(cycles, ["subclass-cycle:http://x/A"]);
+}
+
+#[test]
+fn blank_foci_are_counted_and_blank_typed_data_is_validated() {
+    let shape = ":C a owl:Class . :S a sh:NodeShape ; sh:targetClass :C ; sh:property [ sh:path :p ; sh:minCount 1 ] .";
+    let signals = signals_of(&[shape, "[ a :C ] . [ a :C ] ."], false);
+    let found: Vec<&str> = signals
+        .iter()
+        .filter(|s| s.kind == "shacl-violation")
+        .filter_map(|s| s.message.as_deref())
+        .collect();
+    assert_eq!(found.len(), 1);
+    assert!(found[0].contains("(2 results"), "{found:?}");
+}

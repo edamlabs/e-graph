@@ -87,6 +87,18 @@ pub const OWL_DEPRECATED_CLASS: &str = "http://www.w3.org/2002/07/owl#Deprecated
 pub const OWL_DEPRECATED_PROPERTY: &str = "http://www.w3.org/2002/07/owl#DeprecatedProperty";
 pub const OWL_ON_PROPERTY: &str = "http://www.w3.org/2002/07/owl#onProperty";
 pub const OWL_SOME_VALUES_FROM: &str = "http://www.w3.org/2002/07/owl#someValuesFrom";
+/// The cardinality restrictions, qualified or not: a tableau builds one successor per unit of their bound.
+pub const OWL_CARDINALITIES: [&str; 6] = [
+    "http://www.w3.org/2002/07/owl#cardinality",
+    "http://www.w3.org/2002/07/owl#minCardinality",
+    "http://www.w3.org/2002/07/owl#maxCardinality",
+    "http://www.w3.org/2002/07/owl#qualifiedCardinality",
+    "http://www.w3.org/2002/07/owl#minQualifiedCardinality",
+    "http://www.w3.org/2002/07/owl#maxQualifiedCardinality",
+];
+/// The largest cardinality the reasoner is handed: rustdl allocates per unit of a bound, and 10^6 aborts the process
+/// (4 TB asked) where no unwind can catch it, so a file above the cap is not classified and says why.
+pub const CARDINALITY_CAP: u64 = 1000;
 pub const RDFS_CLASS: &str = "http://www.w3.org/2000/01/rdf-schema#Class";
 pub const RDFS_SUB_CLASS_OF: &str = "http://www.w3.org/2000/01/rdf-schema#subClassOf";
 /// The SHACL namespace: a file stating any of its terms holds shapes.

@@ -47,6 +47,8 @@ struct Collected {
     blank_supers: Vec<(String, String)>,
     on: HashMap<String, String>,
     some: HashMap<String, String>,
+    /// Some subject, named or blank, is typed by a class that is not vocabulary: the file holds instance data.
+    instances: bool,
 }
 
 impl Collected {
@@ -77,7 +79,10 @@ impl Collected {
                 return;
             }
             _ if bank::VOCABULARIES.iter().any(|ns| object.starts_with(ns)) => return,
-            _ => return self.facts.individuals.push((subject.to_owned(), object.to_owned())),
+            _ => {
+                self.instances = true;
+                return self.facts.individuals.push((subject.to_owned(), object.to_owned()));
+            }
         };
         self.kinds.push((subject.to_owned(), kind));
     }
@@ -94,6 +99,12 @@ impl Collected {
         match (subject, object) {
             (NamedOrBlankNode::NamedNode(s), Term::NamedNode(o)) if predicate == rdf::TYPE.as_str() => {
                 self.read_type(s.as_str(), o.as_str());
+            }
+            (NamedOrBlankNode::BlankNode(_), Term::NamedNode(o)) if predicate == rdf::TYPE.as_str() => {
+                let object = o.as_str();
+                self.facts.shapes |= object.starts_with(bank::SH);
+                self.instances |=
+                    !bank::VOCABULARIES.iter().any(|ns| object.starts_with(ns)) && !object.starts_with(bank::SH);
             }
             (NamedOrBlankNode::NamedNode(s), Term::NamedNode(o)) if predicate == rdfs::SUB_CLASS_OF.as_str() => {
                 self.read_class(s.as_str());
@@ -130,6 +141,7 @@ impl Collected {
         }
     }
 
+    /// The collected statements as facts: restrictions built, a filler registered as the class its place makes it.
     fn fold(mut self) -> Facts {
         let restrictions: Vec<Option<Restriction>> = (self.blank_supers.iter())
             .map(|(class, blank)| {
@@ -145,6 +157,11 @@ impl Collected {
             .collect();
         self.facts.dropped = restrictions.iter().filter(|r| r.is_none()).count();
         self.facts.restrictions = restrictions.into_iter().flatten().collect();
+        let fresh: Vec<String> = (self.facts.restrictions.iter())
+            .filter(|r| self.classes.insert(r.filler.clone()))
+            .map(|r| r.filler.clone())
+            .collect();
+        self.facts.classes.extend(fresh);
         let mut seen = HashSet::new();
         self.facts.properties = (self.kinds.into_iter())
             .filter(|(iri, _)| seen.insert(iri.clone()))
@@ -210,8 +227,9 @@ impl RdfAdapter {
             }
             Err(e) => Some(e.to_string()),
         });
+        let keep = collected.facts.shapes || collected.instances;
         let facts = collected.fold();
-        let statements = (facts.shapes || !facts.individuals.is_empty()).then(|| body.to_vec());
+        let statements = keep.then(|| body.to_vec());
         Facts {
             error,
             statements,
@@ -273,16 +291,44 @@ impl DlAdapter {
         xml.finish().map(Cow::Owned).map_err(|e| e.to_string())
     }
 
+    /// Refuses a file whose cardinality restrictions exceed what the reasoner can hold.
+    fn bounded(bytes: &[u8]) -> Result<(), String> {
+        let Syntax::Rdf(format) = RdfAdapter::sniff(bytes) else {
+            return Ok(());
+        };
+        let body = bytes.strip_prefix(bank::BOM).unwrap_or(bytes);
+        let over = RdfParser::from_format(format)
+            .for_slice(body)
+            .map_while(Result::ok)
+            .filter(|q| bank::OWL_CARDINALITIES.contains(&q.predicate.as_str()))
+            .find_map(|q| match q.object {
+                Term::Literal(l) => l
+                    .value()
+                    .parse::<u64>()
+                    .map_or(Some(u64::MAX), |n| (n > bank::CARDINALITY_CAP).then_some(n)),
+                _ => None,
+            });
+        over.map_or(Ok(()), |n| {
+            Err(format!(
+                "a cardinality of {n} exceeds the reasoner's cap of {}",
+                bank::CARDINALITY_CAP
+            ))
+        })
+    }
+
     /// The file's named classes proved empty, sorted, `owl:Nothing` aside; why it could not be classified otherwise.
     ///
     /// # Errors
     /// The file is not RDF, does not parse, or holds a construct the reasoner does not support.
     pub fn unsatisfiable(self, bytes: &[u8]) -> Result<Vec<String>, String> {
+        Self::bounded(bytes)?;
         let xml = Self::xml(bytes)?;
         let (rdf, _): (ConcreteRcRDFOntology, _) =
             read(&mut xml.as_ref(), ParserConfiguration::default().into()).map_err(|e| e.to_string())?;
         let ontology: SetOntology<RcStr> = rdf.into();
-        let classified = rustdl::classify(&ontology).map_err(|e| e.to_string())?;
+        let classified = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| rustdl::classify(&ontology)))
+            .map_err(|_| "the reasoner panicked".to_owned())?
+            .map_err(|e| e.to_string())?;
         Ok(classified
             .unsatisfiable_classes()
             .into_iter()
@@ -332,7 +378,6 @@ impl ShaclAdapter {
             })
             .collect();
         violations.sort();
-        violations.dedup();
         Ok(violations)
     }
 }

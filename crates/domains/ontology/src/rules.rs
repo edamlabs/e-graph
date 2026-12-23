@@ -59,10 +59,11 @@ fn cycles(ontologies: &Ontologies, classes: &Classes<'_>) -> Vec<Signal> {
         .filter(|(sub, sup)| sub == sup)
         .filter_map(|(sub, _)| classes.index.get(sub.as_str()).copied())
         .collect();
-    let groups = scc(&graph)
-        .cycles()
+    let cycles = scc(&graph).cycles();
+    let grouped: HashSet<usize> = cycles.iter().flatten().copied().collect();
+    let groups = cycles
         .into_iter()
-        .chain(selves.into_iter().map(|c| vec![c]));
+        .chain(selves.into_iter().filter(|c| !grouped.contains(c)).map(|c| vec![c]));
     groups
         .map(|members| {
             let iris: Vec<&str> = members.iter().map(|&m| classes.order[m]).collect();
@@ -137,18 +138,23 @@ fn deprecated_in_use(ontologies: &Ontologies) -> Vec<Signal> {
 }
 
 /// Classes the reasoner proves empty, each once, in file order.
-fn unsatisfiable(ontologies: &Ontologies) -> Vec<Signal> {
+fn unsatisfiable(ontologies: &Ontologies, classes: &Classes<'_>) -> Vec<Signal> {
     let mut seen = HashSet::new();
     (ontologies.files.iter())
-        .flat_map(|e| &e.facts.unsatisfiable)
-        .filter(|c| seen.insert(c.as_str()))
-        .map(|c| {
+        .flat_map(|e| e.facts.unsatisfiable.iter().map(move |c| (e, c)))
+        .filter(|(_, c)| seen.insert(c.as_str()))
+        .map(|(e, c)| {
+            let node = if classes.index.contains_key(c.as_str()) {
+                class_id(c)
+            } else {
+                Ontologies::graph_id(bank::ONTOLOGY_ID, &e.path)
+            };
             signal(
                 bank::UNSATISFIABLE,
                 c,
                 Severity::Error,
                 format!("{} {c}", bank::TITLE_UNSATISFIABLE),
-                vec![class_id(c)],
+                vec![node],
             )
         })
         .collect()
@@ -203,7 +209,8 @@ pub fn shacl(ontologies: &Ontologies, found: Option<&Result<Vec<Violation>, Stri
             .or_else(|| stated(focus))
             .unwrap_or_else(root)
     };
-    let mut seen = HashSet::new();
+    let mut counted: Vec<(String, &Violation, usize)> = Vec::new();
+    let mut at: HashMap<String, usize> = HashMap::new();
     match found {
         None => Vec::new(),
         Some(Err(why)) => vec![signal(
@@ -225,13 +232,22 @@ pub fn shacl(ontologies: &Ontologies, found: Option<&Result<Vec<Violation>, Stri
                 .join("|");
                 (key, v)
             })
-            .filter(|(key, _)| seen.insert(key.clone()))
-            .map(|(key, v)| {
+            .fold(&mut counted, |counted, (key, v)| {
+                let slot = *at.entry(key.clone()).or_insert_with(|| {
+                    counted.push((key, v, 0));
+                    counted.len() - 1
+                });
+                counted[slot].2 += 1;
+                counted
+            })
+            .iter()
+            .map(|(key, v, n)| {
+                let many = (*n > 1).then(|| format!(" ({n} results: blank foci are not named)"));
                 signal(
                     bank::SHACL_VIOLATION,
-                    &key,
+                    key,
                     v.severity,
-                    shacl_message(v),
+                    shacl_message(v) + &many.unwrap_or_default(),
                     vec![place(&v.focus)],
                 )
             })
@@ -247,7 +263,7 @@ pub fn run(ontologies: &Ontologies) -> Vec<Signal> {
         .into_iter()
         .chain(unlabelled(ontologies, &classes))
         .chain(deprecated_in_use(ontologies))
-        .chain(unsatisfiable(ontologies))
+        .chain(unsatisfiable(ontologies, &classes))
         .chain(unreasoned(ontologies))
         .collect()
 }
