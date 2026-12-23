@@ -153,6 +153,43 @@ token count.
 No `mtime`: the graph of a tree is the same on every machine. Evidence: `.ergon/reports/filesystem/bench/report.md`
 and the decision of 2026-12-22. Linux (97 048 files): 1.44 s estimated, 20.5 s exact.
 
+## The ontology domain
+
+A tree of OWL, RDFS and SKOS files. Every file is an `Ontology` container under the `Tree` root. Every named class is
+a `Class` container that nests under its primary superclass (the first one asserted), or under its ontology when it
+has none. Each class holds one `Term` unit, and every relation runs between Term units:
+- `subclass` for every named superclass;
+- one edge per `∃ property . filler` restriction, labelled by the property;
+- `type` for an individual's extra classes;
+- `imports` between Ontology containers whose import is in the tree.
+
+A `Property` is an element of its domain's Term, or of its ontology's `Properties` unit when it has no domain. An
+`Individual` is an element of its first class's Term. Each class draws at most 500 individuals and counts the rest as
+`hidden`. Deprecated classes are kept, marked `deprecated`. Ids are `<kind>:<IRI or path>`, with `%` and `#` escaped.
+View: `containment` (default, the class tree) or `layers` (`dependency-layers` over `subclass`), theme `blossom`.
+
+| Fact | How | Why this one |
+| --- | --- | --- |
+| syntax | sniffed from the bytes, never the extension: RDF/XML, JSON-LD, Turtle (N-Triples within it); functional, Manchester, OWL/XML and OBO named and not read | the corpus holds functional syntax in `.owl` and Turtle in `.rdf` |
+| triples | `oxrdfio` 0.2.8, strict; a fault keeps what came before it, beside the `error` | 547/549 W3C syntax tests, GO 733 ms / 3 MB; `lenient()` accepted 12 negative tests; sophia and horned-owl slower |
+| `unsatisfiable` | `rustdl` 0.8.0 (OWL 2 DL), per file, only with `--reason` / `reason=True`; other syntaxes rewritten to RDF/XML for its reader | exact on subclass and unsat over 12 cases against HermiT and ELK; GO 9.6 s |
+| `shacl-violation` | `purrdf-shapes` 5.1.2, when a file states SHACL terms: the files with shapes or individuals, minus `owl:imports`, plus every named superclass, as one data-and-shapes graph | 98/98 W3C SHACL Core; faster than `shacl` 0.3.50 with a quarter of its dependencies |
+
+Signals:
+- `subclass-cycle`: the core's SCC, and self-loops.
+- `unlabelled`: a live class with no `rdfs:label` or `skos:prefLabel`.
+- `deprecated-in-use`: a deprecated class still used as a superclass or a filler.
+- `unsatisfiable`: error.
+- `unreasoned`: the reasoner could not classify the file.
+- `shacl-violation`: lands on the class or the drawn individual, otherwise on the file stating it, otherwise on the
+  tree.
+- `unvalidated`: the validator refused to run.
+
+Evidence:
+- `.ergon/reports/ontology/bench/` (parse, reason, allianz) and `.ergon/reports/ontology/sparql.md`.
+- The decision of 2026-12-23.
+- GO (51 986 classes) scans in 2.0 s / 268 MB.
+
 ## Annotators
 
 The door, not a tool. The engine holds no analysis: an annotator is whatever a tool plugs in to write values onto the
@@ -360,4 +397,10 @@ unused: the engine runs in the process. Not read: parse errors do not leave a fi
 
 - Rules not ported: the partial-init candidate message for Python symbols.
 - Annotators: the contract, the mechanism, the stdio binding and the jobs are built (above). Not built: a PyO3 binding (a Python annotator already plugs in over stdio with no Rust), progress finer than the stage, an annotator knowing a deadline in process, and a driver that keeps annotations across runs. The engine holds no analysis logic: annotators live in the tools that plug in.
-- Other domains (documents, ontologies, episodic memory) and drivers (`08-FUTURE-ENGINES.md`). Built: code, filesystem.
+- Other domains (documents, episodic memory) and drivers (`08-FUTURE-ENGINES.md`). Built: code, filesystem, ontology.
+- Ontology:
+  - an OBO adapter (`fastobo`, the bench's pick);
+  - the functional, Manchester and OWL/XML syntaxes;
+  - reasoning across `owl:imports`;
+  - one property under two kinds: the first is kept;
+  - incremental reasoning.
