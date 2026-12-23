@@ -197,6 +197,9 @@ time above includes it.
 - Imports resolve inside the tree only.
 - Each class draws at most 500 individuals.
 - Reasoning is opt-in (`--reason`) by `rustdl`, per file.
+- The reasoner is the Cargo feature `reason` (`dep:rustdl`), on by default in `ontology`, the CLI and the wheel
+  (2026-12-23). Built without it, rustdl and horned-owl are neither fetched nor compiled, `with_reason` does not
+  exist, and `--reason` / `reason=True` fail typed. `make lint` and `make test` hold that build.
 - SHACL runs by `purrdf-shapes` whenever the tree holds shapes.
 - `horned-owl`, `horned-catalog` and `horned-pretty-rdf` (LGPL-3.0, under rustdl), `purrdf-hash` (CC-BY-4.0) and
   `purrdf-lex` (ICU) are named `deny.toml` exceptions. Both libraries are banned outside the ontology domain.
@@ -220,7 +223,8 @@ time above includes it.
 **Open.**
 - The CLI and the Python wheel link horned-owl's LGPL-3.0 crates statically. The source of everything else is
   public under MIT, so a recipient can relink against a modified horned-owl. Before any wheel or binary is published,
-  confirm that this meets LGPL-3.0 §4: Damien's call. Nothing is published yet.
+  confirm that this meets LGPL-3.0 §4: Damien's call. Nothing is published yet. A build with
+  `--no-default-features` links no LGPL code.
 - `rustdl` is unbounded in time, by choice, because a clock would make the result non-deterministic. Cardinalities
   above 1000 are refused before classification: a bound of 10^6 made it ask for 4 TB and abort.
 
@@ -233,5 +237,6 @@ time above includes it.
 - `reasonable` for the domain: RL cannot prove a class empty.
 - `whelk-el`: exact for EL, but the domain needs DL's unsatisfiable classes.
 - Reasoning by default: GO's scan would go from 2 s to 10 s.
+- A second package or wheel for the reasoner: one library, the feature off or on.
 - A clock-bounded classification: it would not be deterministic.
 - Drawing restriction fillers that are not named classes: counted as `dropped` instead.

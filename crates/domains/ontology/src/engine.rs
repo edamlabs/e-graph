@@ -2,28 +2,34 @@
 
 use engine::{Domain, Emit, Harvest, Reading, Source, Want};
 
-use crate::adapters::{DlAdapter, RdfAdapter, ShaclAdapter};
+#[cfg(feature = "reason")]
+use crate::adapters::dl::DlAdapter;
+use crate::adapters::{RdfAdapter, ShaclAdapter};
 use crate::bank;
 use crate::facts::Facts;
 use crate::model::{Entry, Ontologies};
 use crate::rules;
 use crate::view;
 
-/// The ontology domain: how its classes are read, and whether each file is classified by the OWL 2 DL reasoner.
+/// The ontology domain: how its classes are read, and — built with `reason` — whether each file is classified by the
+/// OWL 2 DL reasoner.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Ontology {
     reading: view::Reading,
+    #[cfg(feature = "reason")]
     reason: bool,
 }
 
 impl Ontology {
     /// The same domain, drawing its classes by `reading`.
     #[must_use]
-    pub fn with_reading(self, reading: view::Reading) -> Self {
-        Self { reading, ..self }
+    pub fn with_reading(mut self, reading: view::Reading) -> Self {
+        self.reading = reading;
+        self
     }
 
     /// The same domain, classifying each file by the OWL 2 DL reasoner when `reason` holds: opt-in, it is the cost.
+    #[cfg(feature = "reason")]
     #[must_use]
     pub fn with_reason(self, reason: bool) -> Self {
         Self { reason, ..self }
@@ -52,6 +58,12 @@ impl Domain for Ontology {
         Reading::Bytes
     }
 
+    #[cfg(not(feature = "reason"))]
+    fn parse(&self, _source: &Source, bytes: &[u8]) -> Facts {
+        RdfAdapter.read(bytes)
+    }
+
+    #[cfg(feature = "reason")]
     fn parse(&self, _source: &Source, bytes: &[u8]) -> Facts {
         let facts = RdfAdapter.read(bytes);
         match self.reason.then(|| DlAdapter.unsatisfiable(bytes)) {

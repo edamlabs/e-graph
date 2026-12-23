@@ -172,7 +172,7 @@ View: `containment` (default, the class tree) or `layers` (`dependency-layers` o
 | --- | --- | --- |
 | syntax | sniffed from the bytes, never the extension: RDF/XML, JSON-LD, Turtle (N-Triples within it); functional, Manchester, OWL/XML and OBO named and not read | the corpus holds functional syntax in `.owl` and Turtle in `.rdf` |
 | triples | `oxrdfio` 0.2.8, strict; a fault keeps what came before it, beside the `error` | 547/549 W3C syntax tests, GO 733 ms / 3 MB; `lenient()` accepted 12 negative tests; sophia and horned-owl slower |
-| `unsatisfiable` | `rustdl` 0.8.0 (OWL 2 DL), per file, only with `--reason` / `reason=True`; other syntaxes rewritten to RDF/XML for its reader | exact on subclass and unsat over 12 cases against HermiT and ELK; GO 9.6 s |
+| `unsatisfiable` | `rustdl` 0.8.0 (OWL 2 DL), per file, only with `--reason` / `reason=True` and in a build with the `reason` feature (default); other syntaxes rewritten to RDF/XML for its reader | exact on subclass and unsat over 12 cases against HermiT and ELK; GO 9.6 s |
 | `shacl-violation` | `purrdf-shapes` 5.1.2, when a file states SHACL terms: the files with shapes or individuals, minus `owl:imports`, plus every named superclass, as one data-and-shapes graph | 98/98 W3C SHACL Core; faster than `shacl` 0.3.50 with a quarter of its dependencies |
 
 Signals:

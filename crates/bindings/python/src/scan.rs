@@ -15,10 +15,30 @@ use crate::document::text;
 const FILESYSTEM: &str = "filesystem";
 const ONTOLOGY: &str = "ontology";
 
+/// Why `reason=True` is refused by a build without the OWL 2 DL reasoner.
+#[cfg(not(feature = "reason"))]
+const UNREASONED: &str = "egraph was built without the `reason` feature: `reason=True` is not available";
+
 fn scan_run<D: engine::Domain>(domain: &D, root: &Path) -> PyResult<(String, String)> {
     let emit = engine::run(domain, root)
         .map_err(|error| PyOSError::new_err(format!("{}: {}", error.path.display(), error.source)))?;
     Ok((text(&emit.graph)?, text(&emit.view)?))
+}
+
+#[cfg(feature = "reason")]
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "the build without `reason` refuses; one signature for both"
+)]
+fn ontology(reading: Reading, reason: bool) -> PyResult<Ontology> {
+    Ok(Ontology::default().with_reading(reading).with_reason(reason))
+}
+
+#[cfg(not(feature = "reason"))]
+fn ontology(reading: Reading, reason: bool) -> PyResult<Ontology> {
+    (!reason)
+        .then(|| Ontology::default().with_reading(reading))
+        .ok_or_else(|| PyValueError::new_err(UNREASONED))
 }
 
 /// The tree at `root` through `domain` as `graph/0.1` and `view/0.1` JSON text. Filesystem: hidden entries and what
@@ -26,7 +46,8 @@ fn scan_run<D: engine::Domain>(domain: &D, root: &Path) -> PyResult<(String, Str
 /// `reading` (`containment` or `layers`), each file classified by the OWL 2 DL reasoner when `reason`. Runs off the GIL.
 ///
 /// # Errors
-/// An unknown domain, token count or reading, or a tree that cannot be walked or read.
+/// An unknown domain, token count or reading, `reason` on a build without the reasoner, or a tree that cannot be
+/// walked or read.
 #[pyfunction]
 #[expect(clippy::too_many_arguments, reason = "the Python signature: keywords with defaults")]
 #[pyo3(signature = (root, *, domain = FILESYSTEM, hidden = false, ignores = false, tokens = "estimate", reading = "containment", reason = false))]
@@ -51,7 +72,7 @@ pub fn scan(
         }
         ONTOLOGY => {
             let reading = reading.parse::<Reading>().map_err(PyValueError::new_err)?;
-            let domain = Ontology::default().with_reading(reading).with_reason(reason);
+            let domain = ontology(reading, reason)?;
             py.detach(move || scan_run(&domain, &root))
         }
         _ => Err(PyValueError::new_err(format!(

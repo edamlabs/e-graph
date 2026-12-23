@@ -24,7 +24,7 @@ port = { path = "crates/drivers/port", version = "0.1.0" }
 cypher = { path = "crates/drivers/cypher", version = "0.1.0" }
 sparql = { path = "crates/drivers/sparql", version = "0.1.0" }
 code = { path = "crates/domains/code", version = "0.1.0" }
-ontology = { path = "crates/domains/ontology", version = "0.1.0" }
+ontology = { path = "crates/domains/ontology", version = "0.1.0", default-features = false }
 ### jscpd 5.4.3 as its lockfile resolved it: its tokenizer and the detection beneath it, pinned so the tokens never drift.
 cpd-core = "=0.1.23"
 cpd-tokenizer = "=0.1.22"
