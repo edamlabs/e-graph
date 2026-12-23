@@ -99,12 +99,13 @@ pub const VOCABULARIES: [&str; 3] = [
 /// The UTF-8 byte order mark, skipped before a file's syntax is read.
 pub const BOM: &[u8] = b"\xEF\xBB\xBF";
 /// How each syntax the domain does not read as RDF begins, and the word it is named by in `error`.
-pub const FOREIGN: [(&str, &str); 6] = [
+pub const FOREIGN: [(&str, &str); 7] = [
     ("Prefix(", "OWL functional syntax"),
     ("Ontology(", "OWL functional syntax"),
     ("Prefix:", "Manchester syntax"),
     ("Ontology:", "Manchester syntax"),
     ("format-version:", "OBO"),
+    ("ontology:", "OBO"),
     ("<Ontology", "OWL/XML"),
 ];
 /// How RDF/XML and JSON-LD begin; anything else is read as Turtle, which N-Triples is a subset of.

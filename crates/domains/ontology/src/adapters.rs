@@ -182,7 +182,7 @@ impl RdfAdapter {
         };
         let body = bytes.strip_prefix(bank::BOM).unwrap_or(bytes);
         let mut collected = Collected::default();
-        let mut quads = RdfParser::from_format(format).lenient().for_slice(body);
+        let mut quads = RdfParser::from_format(format).for_slice(body);
         let error = quads.find_map(|quad| match quad {
             Ok(quad) => {
                 collected.read(quad.subject, quad.predicate.as_str(), quad.object);

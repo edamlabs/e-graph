@@ -13,7 +13,7 @@ fn corpus(path: &str) -> Vec<u8> {
 
 #[test]
 fn sniff_reads_the_syntax_from_the_bytes_not_the_extension() {
-    let cases: [(&[u8], Syntax); 7] = [
+    let cases: [(&[u8], Syntax); 8] = [
         (
             b"<?xml version=\"1.0\"?>\n<rdf:RDF xmlns:rdf=\"x\">",
             Syntax::Rdf(RdfFormat::RdfXml),
@@ -26,6 +26,7 @@ fn sniff_reads_the_syntax_from_the_bytes_not_the_extension() {
         ),
         (b"Prefix: : <http://x/>", Syntax::Foreign("Manchester syntax")),
         (b"format-version: 1.2", Syntax::Foreign("OBO")),
+        (b"ontology: go\nimport: x", Syntax::Foreign("OBO")),
         (
             b"<?xml version=\"1.0\"?>\n<Ontology xmlns=\"http://www.w3.org/2002/07/owl#\">",
             Syntax::Foreign("OWL/XML"),

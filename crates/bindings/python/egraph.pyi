@@ -86,8 +86,10 @@ def relabel(graph: Document, rules: Document) -> tuple[str, list[str], list[str]
 def scan(
     root: str | PathLike[str],
     *,
+    domain: Literal["filesystem", "ontology"] = "filesystem",
     hidden: bool = False,
     ignores: bool = False,
     tokens: Literal["estimate", "o200k"] = "estimate",
+    reading: Literal["containment", "layers"] = "containment",
 ) -> tuple[str, str]:
-    """The tree at `root` through the filesystem domain: its `graph/0.1` and `view/0.1` as JSON text."""
+    """The tree at `root` through `domain`: its `graph/0.1` and `view/0.1` as JSON text."""

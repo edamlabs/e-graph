@@ -17,6 +17,7 @@ clap.workspace = true
 cypher.workspace = true
 engine.workspace = true
 filesystem.workspace = true
+ontology.workspace = true
 kernel.workspace = true
 port.workspace = true
 pyo3.workspace = true

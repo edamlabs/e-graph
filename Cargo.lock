@@ -2559,6 +2559,7 @@ dependencies = [
  "engine",
  "filesystem",
  "kernel",
+ "ontology",
  "port",
  "pyo3",
  "pyo3-async-runtimes",

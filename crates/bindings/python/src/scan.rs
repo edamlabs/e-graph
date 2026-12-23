@@ -1,30 +1,59 @@
-//! A tree read through the filesystem domain, as `egraph scan --domain filesystem` reads it.
+//! A tree read through a domain, as `egraph scan --domain <domain>` reads it.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use filesystem::engine::Filesystem;
 use filesystem::facts::Count;
+use ontology::engine::Ontology;
+use ontology::view::Reading;
 use pyo3::exceptions::{PyOSError, PyValueError};
 use pyo3::prelude::*;
 
 use crate::document::text;
 
-/// The tree at `root` as `graph/0.1` and `view/0.1` JSON text: hidden entries and what ignore files exclude only when
-/// asked, tokens counted by `tokens` (`estimate` or `o200k`). Runs off the GIL.
+/// The domains `scan` reads through, by the word the CLI names them by.
+const FILESYSTEM: &str = "filesystem";
+const ONTOLOGY: &str = "ontology";
+
+fn scan_run<D: engine::Domain>(domain: &D, root: &Path) -> PyResult<(String, String)> {
+    let emit = engine::run(domain, root)
+        .map_err(|error| PyOSError::new_err(format!("{}: {}", error.path.display(), error.source)))?;
+    Ok((text(&emit.graph)?, text(&emit.view)?))
+}
+
+/// The tree at `root` through `domain` as `graph/0.1` and `view/0.1` JSON text. Filesystem: hidden entries and what
+/// ignore files exclude only when asked, tokens counted by `tokens` (`estimate` or `o200k`). Ontology: classes read by
+/// `reading` (`containment` or `layers`). Runs off the GIL.
 ///
 /// # Errors
-/// An unknown token count, or a tree that cannot be walked or read.
+/// An unknown domain, token count or reading, or a tree that cannot be walked or read.
 #[pyfunction]
-#[pyo3(signature = (root, *, hidden = false, ignores = false, tokens = "estimate"))]
-pub fn scan(py: Python<'_>, root: PathBuf, hidden: bool, ignores: bool, tokens: &str) -> PyResult<(String, String)> {
-    let count = tokens.parse::<Count>().map_err(PyValueError::new_err)?;
-    let domain = Filesystem::default()
-        .with_hidden(hidden)
-        .with_ignores(ignores)
-        .with_count(count);
-    py.detach(move || {
-        let emit = engine::run(&domain, &root)
-            .map_err(|error| PyOSError::new_err(format!("{}: {}", error.path.display(), error.source)))?;
-        Ok((text(&emit.graph)?, text(&emit.view)?))
-    })
+#[pyo3(signature = (root, *, domain = FILESYSTEM, hidden = false, ignores = false, tokens = "estimate", reading = "containment"))]
+pub fn scan(
+    py: Python<'_>,
+    root: PathBuf,
+    domain: &str,
+    hidden: bool,
+    ignores: bool,
+    tokens: &str,
+    reading: &str,
+) -> PyResult<(String, String)> {
+    match domain {
+        FILESYSTEM => {
+            let count = tokens.parse::<Count>().map_err(PyValueError::new_err)?;
+            let domain = Filesystem::default()
+                .with_hidden(hidden)
+                .with_ignores(ignores)
+                .with_count(count);
+            py.detach(move || scan_run(&domain, &root))
+        }
+        ONTOLOGY => {
+            let reading = reading.parse::<Reading>().map_err(PyValueError::new_err)?;
+            let domain = Ontology::default().with_reading(reading);
+            py.detach(move || scan_run(&domain, &root))
+        }
+        _ => Err(PyValueError::new_err(format!(
+            "unknown domain `{domain}`: one of {FILESYSTEM}, {ONTOLOGY}"
+        ))),
+    }
 }
