@@ -1,8 +1,7 @@
 # The SPARQL driver
 
 `crates/drivers/sparql` (`sparql`, depends on `kernel` and `port`) carries a `graph/0.1` document to a triple
-store as RDF, reads it back unchanged, asks the store a question SPARQL can answer, and turns an RDF ontology into a
-graph. It runs no algorithm: the one a bench measures on these stores (BFS, client-driven) is in `tests/bench/arms`,
+store as RDF, reads it back unchanged, and asks the store a question SPARQL can answer. It runs no algorithm: the one a bench measures on these stores (BFS, client-driven) is in `tests/bench/arms`,
 which is also home to the arm, the ingest race and the retrieval smoke (below). It is the SPARQL family of the query plan (`TODO_query`, step 6). Layer: a driver — it talks to something outside
 the process (two of the three engines run in containers).
 
@@ -162,25 +161,13 @@ traits, signals or intrinsics, so the import binary strips them first and marks 
 Memory: the `encode` step materialises every triple (`Vec<Triple>`, about 157 million for SNB SF1), so SF1 and Pokec do
 not fit; the SPARQL race runs django and SNB SF0.1.
 
-## The ontology converter
+## Ontologies
 
-`ontology --input <file.owl|ttl|rdf|nt> --out <dir>` writes `graph.json` and `view.json` (`Class` is a
-container, strategy `containment`). It is a quick-test converter inside the driver crate, not a domain: it has no
-facts/model/rules and no adapter registry. A real ontology domain would be a `crates/domains/<name>` with the
-standard layout; the converter's `ontology` module is what it would start from.
-
-- A class is an `owl:Class` IRI or the target of a `rdfs:subClassOf`; id = IRI, name = `rdfs:label` or last segment.
-- `owl:deprecated true` classes are skipped.
-- `rdfs:subClassOf` is containment. With several named superclasses the **first in the file** is `parent`, the others
-  are `subclass` edges from the class to that superclass.
-- `C subClassOf [onProperty P ; someValuesFrom D]` is an edge `C -> D` labelled by P's `rdfs:label`.
-- Other class expressions (intersections, unions, anonymous fillers) are counted and dropped.
-
-Gene Ontology (`go-basic.owl`, 118 MB RDF/XML, release 2026-07-26): 1 283 913 triples -> 38 092 nodes, 33 407 edges
-(19 367 `subclass`, 14 040 restrictions such as `part of`, `regulates`) in 1.7 s; 13 894 obsolete classes skipped,
-14 673 classes with several parents; `egraph validate` 0.12 s; `egraph project` core 2.1 s (read 5 ms, parse 29 ms,
-write 56 ms), 12 ranks, depth 13. The data is downloaded to `.ergon/scratch/query/`, never committed
-(`https://purl.obolibrary.org/obo/go/go-basic.owl`; the brief's `.../obo/go-basic.owl` answers 404).
+The quick converter this crate once held (`ontology`, its binary and tests) moved into the ontology domain,
+`crates/domains/ontology` (`10-ENGINE.md`), nothing lost: its test case is the domain's `converter_case_*` tests, and
+its Gene Ontology figures are the domain's, with one named difference — deprecated classes are kept and marked, not
+skipped (GO: 51 986 classes, 13 894 of them deprecated; 57 456 subclass pairs; 14 040 restrictions; 1 283 913 triples;
+`egraph scan --domain ontology` 1.4 s).
 
 ## Make targets
 
@@ -189,6 +176,5 @@ write 56 ms), 12 ranks, depth 13. The data is downloaded to `.ergon/scratch/quer
 | `make sparql-up` | pull the two images |
 | `make sparql-down` | remove, by recorded id, any container this driver left |
 | `make sparql-test` | every `#[ignore]` server test of the crate and of the arms' `sparql` tests (Fuseki, QLever), one thread, then `sparql-down` |
-| `make ontology IN=f OUT=d` | convert an ontology |
 
-Oxigraph and the ontology tests run with `cargo test -p sparql`; the arms' own, with `cargo test -p arms --test sparql`.
+Oxigraph's tests run with `cargo test -p sparql`; the arms' own, with `cargo test -p arms --test sparql`.

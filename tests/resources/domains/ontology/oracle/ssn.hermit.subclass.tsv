@@ -1,0 +1,8 @@
+?class	?super
+<http://www.w3.org/ns/sosa/ActuatableProperty>	<http://www.w3.org/ns/ssn/Property>
+<http://www.w3.org/ns/sosa/Actuator>	<http://www.w3.org/ns/ssn/System>
+<http://www.w3.org/ns/sosa/ObservableProperty>	<http://www.w3.org/ns/ssn/Property>
+<http://www.w3.org/ns/sosa/Sample>	<http://www.w3.org/ns/sosa/FeatureOfInterest>
+<http://www.w3.org/ns/sosa/Sample>	<http://www.w3.org/ns/sosa/Result>
+<http://www.w3.org/ns/sosa/Sampler>	<http://www.w3.org/ns/ssn/System>
+<http://www.w3.org/ns/sosa/Sensor>	<http://www.w3.org/ns/ssn/System>

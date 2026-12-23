@@ -26,3 +26,36 @@ features:
     kind: feature
     since: unknown
     plan: TODO_filesystem#5
+
+  - id: ontology.tree-as-graph
+    title: "A tree of OWL, RDFS and SKOS files read as one graph carrying both readings of its class hierarchy"
+    description: >-
+      The ontology domain sniffs each file's syntax from its bytes, streams its triples once and merges the files:
+      every class a container nested under its primary superclass and holding one term, every named superclass,
+      existential restriction and extra type an edge between terms, properties and individuals elements, imports
+      edges between ontologies, deprecated terms kept and marked. Proven by the crate's tests against the corpus and
+      the ROBOT oracle (BFO superclasses; GO 57 456 subclass pairs, ELK's count).
+    kind: feature
+    since: unknown
+    plan: TODO_ontology#5
+
+  - id: ontology.doors
+    title: "egraph scan --domain ontology and egraph.scan(domain=\"ontology\") give the same graph for the same tree and reading"
+    description: >-
+      The CLI and the Python binding scan a tree of ontologies under `containment` or `layers` and emit identical graph
+      and view documents. Proven by the binding's integration test on a corpus tree under both readings.
+    kind: feature
+    since: unknown
+    plan: TODO_ontology#8
+
+  - id: ontology.signals
+    title: "The ontology domain signals subclass cycles, unlabelled and deprecated-in-use classes, SHACL results and — with --reason — unsatisfiable classes"
+    description: >-
+      Deterministic rules over the merged files: subclass cycles by the core's SCC, live classes without a label,
+      deprecated classes still leaned on. With `--reason` (CLI) or `reason=True` (Python) each file is classified by
+      rustdl, the OWL 2 DL reasoner the bench chose; its empty classes equal the HermiT oracle on pizza and koala, and a
+      file it cannot classify is named with why. When a file of the tree states SHACL terms, purrdf-shapes validates
+      the tree's shapes and individuals as one graph; three W3C Core cases equal their expected reports.
+    kind: feature
+    since: unknown
+    plan: TODO_ontology#7

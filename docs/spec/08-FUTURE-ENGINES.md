@@ -24,7 +24,9 @@ Each engine keeps its full model. What it hands the core is a translation into `
 
 ## Equivalence matrix
 
-The Code column describes what Archify does today. The other three are a proposal to be validated.
+The Code column describes what Archify does today. The Ontologies column is built (`10-ENGINE.md`, the ontology
+domain): there a class is a container holding one Term unit, so its relations can be drawn. The other two columns are a
+proposal to be validated.
 
 | Layer or role | Code | Documents (RAG) | Ontologies (OWL, SHACL) | Episodic memory (Recall) |
 | --- | --- | --- | --- | --- |

@@ -1,0 +1,21 @@
+[package]
+name = "ontology"
+description = "egraph ontology domain: OWL, RDFS and SKOS files as a graph of classes, their superclasses and restrictions"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+engine.workspace = true
+kernel.workspace = true
+oxrdf.workspace = true
+oxrdfio.workspace = true
+purrdf-shapes.workspace = true
+rustdl.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,17 @@
+?class	?super
+<http://www.w3.org/2006/time#DateTimeDescription>	<http://www.w3.org/2006/time#GeneralDateTimeDescription>
+<http://www.w3.org/2006/time#DateTimeInterval>	<http://www.w3.org/2006/time#ProperInterval>
+<http://www.w3.org/2006/time#DayOfWeek>	<http://www.w3.org/2002/07/owl#Thing>
+<http://www.w3.org/2006/time#Duration>	<http://www.w3.org/2006/time#TemporalDuration>
+<http://www.w3.org/2006/time#DurationDescription>	<http://www.w3.org/2006/time#GeneralDurationDescription>
+<http://www.w3.org/2006/time#GeneralDateTimeDescription>	<http://www.w3.org/2006/time#TemporalPosition>
+<http://www.w3.org/2006/time#GeneralDurationDescription>	<http://www.w3.org/2006/time#TemporalDuration>
+<http://www.w3.org/2006/time#Instant>	<http://www.w3.org/2006/time#TemporalEntity>
+<http://www.w3.org/2006/time#Interval>	<http://www.w3.org/2006/time#TemporalEntity>
+<http://www.w3.org/2006/time#January>	<http://www.w3.org/2006/time#DateTimeDescription>
+<http://www.w3.org/2006/time#MonthOfYear>	<http://www.w3.org/2006/time#DateTimeDescription>
+<http://www.w3.org/2006/time#ProperInterval>	<http://www.w3.org/2006/time#Interval>
+<http://www.w3.org/2006/time#TemporalEntity>	<http://www.w3.org/2002/07/owl#Thing>
+<http://www.w3.org/2006/time#TemporalUnit>	<http://www.w3.org/2006/time#TemporalDuration>
+<http://www.w3.org/2006/time#TimePosition>	<http://www.w3.org/2006/time#TemporalPosition>
+<http://www.w3.org/2006/time#Year>	<http://www.w3.org/2006/time#DurationDescription>

@@ -19,6 +19,16 @@ version = 2
 allow = ["MIT", "Apache-2.0", "Apache-2.0 WITH LLVM-exception", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Unicode-3.0", "Unicode-DFS-2016", "Zlib", "BSL-1.0", "CDLA-Permissive-2.0"]
 confidence-threshold = 0.9
 unused-allowed-license = "allow"
+# ### rustdl, the OWL 2 DL reasoner the ontology bench chose (exact on 12 cases), rides on horned-owl: LGPL-3.0,
+# admitted by Damien on that win (2026-12-23), scoped to these crates.
+exceptions = [
+    { allow = ["LGPL-3.0"], crate = "horned-owl" },
+    { allow = ["LGPL-3.0"], crate = "horned-catalog" },
+    { allow = ["LGPL-3.0"], crate = "horned-pretty-rdf" },
+    # ### purrdf-shapes, the SHACL validator the bench chose (98/98 W3C Core): two of its crates add open licences.
+    { allow = ["CC-BY-4.0"], crate = "purrdf-hash" },
+    { allow = ["ICU"], crate = "purrdf-lex" },
+]
 
 ##### BANS #####
 [bans]
@@ -38,6 +48,9 @@ deny = [
     { crate = "file-format", wrappers = ["filesystem"] },
     { crate = "linguist", wrappers = ["filesystem"] },
     { crate = "tiktoken-rs", wrappers = ["filesystem"] },
+    # The OWL reasoner and its LGPL reader are reached only by the ontology domain.
+    { crate = "rustdl", wrappers = ["ontology"] },
+    { crate = "purrdf-shapes", wrappers = ["ontology"] },
     # The triple stores' client and RDF parsers are reachable only through their driver.
     { crate = "oxigraph", wrappers = ["sparql", "integration"] },
     { crate = "ureq", wrappers = ["sparql"] },

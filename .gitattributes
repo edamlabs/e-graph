@@ -1,0 +1,2 @@
+# The ontology corpus is pinned by digest: its bytes stay as upstream ships them
+/tests/resources/domains/ontology/** -text

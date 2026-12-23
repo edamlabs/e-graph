@@ -185,3 +185,53 @@ split it. An exact count by default: 14× the time for a number most maps only r
 measured low. tokei's language table: its licence and its advisory, above. Magika: accurate, but 443× the cost of a
 signature table on the same files. `linguist`'s speed is not benched; it reads only the 8 KiB head, and the end-to-end
 time above includes it.
+
+## 2026-12-23 — The ontology domain: oxrdfio strict, rustdl opt-in, purrdf-shapes, a Term unit per class
+
+**Decision.**
+- Ontologies are a domain (`crates/domains/ontology`). The sparql driver's converter moved into it, with its tests.
+- Syntax is sniffed from the bytes. RDF is read by `oxrdfio`, strictly.
+- Every named class is a container holding one `Term` unit, and every relation runs between Terms. A class nests
+  under its first asserted superclass.
+- Deprecated classes are kept and marked.
+- Imports resolve inside the tree only.
+- Each class draws at most 500 individuals.
+- Reasoning is opt-in (`--reason`) by `rustdl`, per file.
+- SHACL runs by `purrdf-shapes` whenever the tree holds shapes.
+- `horned-owl`, `horned-catalog` and `horned-pretty-rdf` (LGPL-3.0, under rustdl), `purrdf-hash` (CC-BY-4.0) and
+  `purrdf-lex` (ICU) are named `deny.toml` exceptions. Both libraries are banned outside the ontology domain.
+
+**Evidence.**
+- **Parsers** (`.ergon/reports/ontology/bench/parse.md`):
+  - oxrdfio passes 547/549 W3C syntax tests and reads GO in 733 ms / 3 MB;
+  - `lenient()` accepts 12 negative tests.
+- **Reasoners** (`.ergon/reports/ontology/bench/reason.md`; oracle ROBOT 1.9.11, HermiT, ELK for RO and GO):
+  - rustdl is exact on subclass and on unsatisfiable classes over 12 cases (pizza 2/2, koala 3/3), and classifies GO
+    in 10 s;
+  - the domain reproduces pizza and koala, and runs GO in 9.6 s / 856 MB.
+- **SHACL:** purrdf-shapes passes 98/98 W3C Core, +50 ms [36, 66] faster than `shacl` 0.3.50, with 72 dependencies
+  against 317.
+- **A class as a bare container drew nothing:** the renderer draws units. A Term unit per class made GO draw
+  consistent under both readings.
+- **SPARQL cross-check** (rdflib over six ontologies): 47/48 set measures equal the graph.
+- **Allianz catalogue (RL, `allianz.md`):** `reasonable` 0.4.4 reproduces its ABox closure in 20 s, where the
+  previous run took more than 40 min.
+
+**Open.**
+- The CLI and the Python wheel link horned-owl's LGPL-3.0 crates statically. The source of everything else is
+  public under MIT, so a recipient can relink against a modified horned-owl. Before any wheel or binary is published,
+  confirm that this meets LGPL-3.0 §4: Damien's call. Nothing is published yet.
+- `rustdl` is unbounded in time, by choice, because a clock would make the result non-deterministic. Cardinalities
+  above 1000 are refused before classification: a bound of 10^6 made it ask for 4 TB and abort.
+
+**Rejected.**
+- A lenient parse: it accepts invalid input.
+- sophia: JSON-LD is 3.2× slower, and it mis-reads a Turtle escape.
+- horned-owl as the parser: 3–6× slower, 545 MB on GO.
+- `ontologos-el`: wrong or failing on 8 of 12 cases.
+- `shacl_validation`: 64/98.
+- `reasonable` for the domain: RL cannot prove a class empty.
+- `whelk-el`: exact for EL, but the domain needs DL's unsatisfiable classes.
+- Reasoning by default: GO's scan would go from 2 s to 10 s.
+- A clock-bounded classification: it would not be deterministic.
+- Drawing restriction fillers that are not named classes: counted as `dropped` instead.

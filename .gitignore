@@ -37,4 +37,6 @@ node_modules/
 
 # Pinned checkouts of the repository registry (make fetch)
 /tests/resources/domains/code/repos/
+# Ontology corpus files GitHub refuses (> 100 MB), fetched by tests/resources/domains/ontology/fetch.mjs
+/tests/resources/domains/ontology/obo/go-basic.owl
 __pycache__/
