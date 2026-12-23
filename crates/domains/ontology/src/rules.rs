@@ -1,5 +1,6 @@
 //! The domain's findings over the merged files, every one deterministic: classes that are their own superclass,
-//! terms with no label, and deprecated terms something live still leans on. Components come from the core.
+//! terms with no label, deprecated terms something live still leans on, and — when the scan reasons — classes the
+//! reasoner proves empty and files it could not classify. Components come from the core.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
@@ -44,13 +45,7 @@ fn signal(kind: &str, key: &str, severity: Severity, message: String, nodes: Vec
 }
 
 fn class_id(iri: &str) -> String {
-    format!(
-        "{}{}",
-        bank::CLASS_ID,
-        bank::ESCAPES
-            .iter()
-            .fold(iri.to_owned(), |text, (from, to)| text.replace(from, to))
-    )
+    Ontologies::graph_id(bank::CLASS_ID, iri)
 }
 
 /// Classes that are their own superclass, alone (`A ⊑ A`) or through others (`A ⊑ B ⊑ A`).
@@ -140,6 +135,40 @@ fn deprecated_in_use(ontologies: &Ontologies) -> Vec<Signal> {
         .collect()
 }
 
+/// Classes the reasoner proves empty, each once, in file order.
+fn unsatisfiable(ontologies: &Ontologies) -> Vec<Signal> {
+    let mut seen = HashSet::new();
+    (ontologies.files.iter())
+        .flat_map(|e| &e.facts.unsatisfiable)
+        .filter(|c| seen.insert(c.as_str()))
+        .map(|c| {
+            signal(
+                bank::UNSATISFIABLE,
+                c,
+                Severity::Error,
+                format!("{} {c}", bank::TITLE_UNSATISFIABLE),
+                vec![class_id(c)],
+            )
+        })
+        .collect()
+}
+
+/// Files the reasoner could not classify, and why.
+fn unreasoned(ontologies: &Ontologies) -> Vec<Signal> {
+    (ontologies.files.iter())
+        .filter_map(|e| Some((e, e.facts.unreasoned.as_ref()?)))
+        .map(|(e, why)| {
+            signal(
+                bank::UNREASONED,
+                &e.path,
+                Severity::Info,
+                format!("{} {} ({why})", bank::TITLE_UNREASONED, e.path),
+                vec![Ontologies::graph_id(bank::ONTOLOGY_ID, &e.path)],
+            )
+        })
+        .collect()
+}
+
 /// Every finding of the domain, by kind, each kind in the order the files state its subjects.
 #[must_use]
 pub fn run(ontologies: &Ontologies) -> Vec<Signal> {
@@ -148,6 +177,8 @@ pub fn run(ontologies: &Ontologies) -> Vec<Signal> {
         .into_iter()
         .chain(unlabelled(ontologies, &classes))
         .chain(deprecated_in_use(ontologies))
+        .chain(unsatisfiable(ontologies))
+        .chain(unreasoned(ontologies))
         .collect()
 }
 

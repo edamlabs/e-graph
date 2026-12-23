@@ -91,5 +91,6 @@ def scan(
     ignores: bool = False,
     tokens: Literal["estimate", "o200k"] = "estimate",
     reading: Literal["containment", "layers"] = "containment",
+    reason: bool = False,
 ) -> tuple[str, str]:
     """The tree at `root` through `domain`: its `graph/0.1` and `view/0.1` as JSON text."""

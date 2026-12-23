@@ -23,12 +23,13 @@ fn scan_run<D: engine::Domain>(domain: &D, root: &Path) -> PyResult<(String, Str
 
 /// The tree at `root` through `domain` as `graph/0.1` and `view/0.1` JSON text. Filesystem: hidden entries and what
 /// ignore files exclude only when asked, tokens counted by `tokens` (`estimate` or `o200k`). Ontology: classes read by
-/// `reading` (`containment` or `layers`). Runs off the GIL.
+/// `reading` (`containment` or `layers`), each file classified by the OWL 2 DL reasoner when `reason`. Runs off the GIL.
 ///
 /// # Errors
 /// An unknown domain, token count or reading, or a tree that cannot be walked or read.
 #[pyfunction]
-#[pyo3(signature = (root, *, domain = FILESYSTEM, hidden = false, ignores = false, tokens = "estimate", reading = "containment"))]
+#[expect(clippy::too_many_arguments, reason = "the Python signature: keywords with defaults")]
+#[pyo3(signature = (root, *, domain = FILESYSTEM, hidden = false, ignores = false, tokens = "estimate", reading = "containment", reason = false))]
 pub fn scan(
     py: Python<'_>,
     root: PathBuf,
@@ -37,6 +38,7 @@ pub fn scan(
     ignores: bool,
     tokens: &str,
     reading: &str,
+    reason: bool,
 ) -> PyResult<(String, String)> {
     match domain {
         FILESYSTEM => {
@@ -49,7 +51,7 @@ pub fn scan(
         }
         ONTOLOGY => {
             let reading = reading.parse::<Reading>().map_err(PyValueError::new_err)?;
-            let domain = Ontology::default().with_reading(reading);
+            let domain = Ontology::default().with_reading(reading).with_reason(reason);
             py.detach(move || scan_run(&domain, &root))
         }
         _ => Err(PyValueError::new_err(format!(

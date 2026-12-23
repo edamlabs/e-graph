@@ -93,6 +93,24 @@ def test_scan_through_the_ontology_domain_gives_what_the_cli_writes(
     assert {s["kind"] for s in json.loads(graph)["signals"]} >= {"subclass-cycle"}
 
 
+def test_scan_reasons_only_when_asked_and_as_the_cli_does(cli: Path, ontologies: Path, tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    subprocess.run(
+        [str(cli), "scan", str(ontologies), "--domain", "ontology", "--reason", "--out", str(out)],
+        check=True,
+        capture_output=True,
+    )
+    plain, _ = egraph.scan(ontologies, domain="ontology")
+    reasoned, _ = egraph.scan(ontologies, domain="ontology", reason=True)
+    assert json.loads(reasoned) == json.loads((out / "graph.json").read_text())
+    empty = {s["id"] for s in json.loads(reasoned)["signals"] if s["kind"] == "unsatisfiable"}
+    assert empty == {
+        "unsatisfiable:http://www.co-ode.org/ontologies/pizza/pizza.owl#CheeseyVegetableTopping",
+        "unsatisfiable:http://www.co-ode.org/ontologies/pizza/pizza.owl#IceCream",
+    }
+    assert not {s["kind"] for s in json.loads(plain)["signals"]} & {"unsatisfiable", "unreasoned"}
+
+
 def test_scan_refuses_an_unknown_domain_and_reading(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="filesystem, ontology"):
         egraph.scan(tmp_path, domain="music")  # ty: ignore[invalid-argument-type]

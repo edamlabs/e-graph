@@ -114,3 +114,44 @@ fn a_deprecated_class_still_leaned_on_is_named_with_its_users() {
         ]]
     );
 }
+
+#[test]
+fn a_class_proved_empty_in_two_files_is_named_once_as_an_error() {
+    let signals = run(&of(vec![
+        Facts {
+            classes: named(&["Empty", "Fine"]),
+            labels: labelled(&["Empty", "Fine"]),
+            unsatisfiable: named(&["Empty"]),
+            ..Facts::default()
+        },
+        Facts {
+            unsatisfiable: named(&["Empty"]),
+            ..Facts::default()
+        },
+    ]));
+    assert_eq!(kinds(&signals, "unsatisfiable"), [vec!["class:http://x/Empty"]]);
+    let severities: Vec<Severity> = signals
+        .iter()
+        .filter(|s| s.kind == "unsatisfiable")
+        .map(|s| s.severity)
+        .collect();
+    assert_eq!(severities, [Severity::Error]);
+}
+
+#[test]
+fn a_file_the_reasoner_could_not_classify_is_named_with_why() {
+    let signals = run(&of(vec![
+        Facts::default(),
+        Facts {
+            unreasoned: Some("conversion from horned-owl: inverse roles".to_owned()),
+            ..Facts::default()
+        },
+    ]));
+    assert_eq!(kinds(&signals, "unreasoned"), [vec!["ontology:f1.ttl"]]);
+    let messages: Vec<&str> = signals.iter().filter_map(|s| s.message.as_deref()).collect();
+    assert!(
+        messages
+            .iter()
+            .any(|m| m.ends_with("(conversion from horned-owl: inverse roles)"))
+    );
+}

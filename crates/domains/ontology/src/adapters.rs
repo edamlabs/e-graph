@@ -5,7 +5,14 @@ use std::collections::{HashMap, HashSet};
 
 use oxrdf::vocab::{rdf, rdfs};
 use oxrdf::{NamedOrBlankNode, Term};
-use oxrdfio::{JsonLdProfileSet, RdfFormat, RdfParser};
+use std::borrow::Cow;
+
+use oxrdf::Triple;
+use oxrdfio::{JsonLdProfileSet, RdfFormat, RdfParser, RdfSerializer};
+use rustdl::horned_owl::io::ParserConfiguration;
+use rustdl::horned_owl::io::rdf::reader::{ConcreteRcRDFOntology, read};
+use rustdl::horned_owl::model::RcStr;
+use rustdl::horned_owl::ontology::set::SetOntology;
 
 use crate::bank;
 use crate::facts::{Facts, Kind, Property, Restriction};
@@ -194,6 +201,45 @@ impl RdfAdapter {
             error,
             ..collected.fold()
         }
+    }
+}
+
+/// The OWL 2 DL reasoner over one file: the named classes it proves empty. Its reader takes RDF/XML only, so any
+/// other RDF syntax is rewritten to it first; reasoning is complete and unbounded, never cut by a clock.
+pub struct DlAdapter;
+
+impl DlAdapter {
+    fn xml(bytes: &[u8]) -> Result<Cow<'_, [u8]>, String> {
+        let body = bytes.strip_prefix(bank::BOM).unwrap_or(bytes);
+        let format = match RdfAdapter::sniff(bytes) {
+            Syntax::Rdf(RdfFormat::RdfXml) => return Ok(Cow::Borrowed(body)),
+            Syntax::Rdf(format) => format,
+            Syntax::Foreign(name) => return Err(format!("{name}: not read as RDF")),
+        };
+        let mut xml = RdfSerializer::from_format(RdfFormat::RdfXml).for_writer(Vec::new());
+        RdfParser::from_format(format).for_slice(body).try_for_each(|quad| {
+            let quad = quad.map_err(|e| e.to_string())?;
+            xml.serialize_triple(&Triple::from(quad)).map_err(|e| e.to_string())
+        })?;
+        xml.finish().map(Cow::Owned).map_err(|e| e.to_string())
+    }
+
+    /// The file's named classes proved empty, sorted, `owl:Nothing` aside; why it could not be classified otherwise.
+    ///
+    /// # Errors
+    /// The file is not RDF, does not parse, or holds a construct the reasoner does not support.
+    pub fn unsatisfiable(self, bytes: &[u8]) -> Result<Vec<String>, String> {
+        let xml = Self::xml(bytes)?;
+        let (rdf, _): (ConcreteRcRDFOntology, _) =
+            read(&mut xml.as_ref(), ParserConfiguration::default().into()).map_err(|e| e.to_string())?;
+        let ontology: SetOntology<RcStr> = rdf.into();
+        let classified = rustdl::classify(&ontology).map_err(|e| e.to_string())?;
+        Ok(classified
+            .unsatisfiable_classes()
+            .into_iter()
+            .filter(|c| *c != bank::OWL_NOTHING)
+            .map(str::to_owned)
+            .collect())
     }
 }
 

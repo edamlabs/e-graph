@@ -173,6 +173,9 @@ struct Files {
     /// Ontology: classes nested in their primary superclass (`containment`) or ordered by every one (`layers`).
     #[arg(long, default_value = "containment")]
     reading: Reading,
+    /// Ontology: classify each file by the OWL 2 DL reasoner and signal the classes it proves empty.
+    #[arg(long)]
+    reason: bool,
 }
 
 impl Files {
@@ -184,7 +187,7 @@ impl Files {
     }
 
     fn ontology(&self) -> Ontology {
-        Ontology::default().with_reading(self.reading)
+        Ontology::default().with_reading(self.reading).with_reason(self.reason)
     }
 }
 

@@ -39,7 +39,7 @@ struct Merged<'a> {
 }
 
 impl Ontologies {
-    fn graph_id(prefix: &str, key: &str) -> String {
+    pub(crate) fn graph_id(prefix: &str, key: &str) -> String {
         let escaped = bank::ESCAPES
             .iter()
             .fold(key.to_owned(), |text, (from, to)| text.replace(from, to));

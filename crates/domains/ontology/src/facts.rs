@@ -50,4 +50,8 @@ pub struct Facts {
     pub dropped: usize,
     /// Why the file did not read to its end; what came before the fault is kept.
     pub error: Option<String>,
+    /// Named classes the OWL 2 DL reasoner proves empty, sorted; empty when the scan does not reason.
+    pub unsatisfiable: Vec<String>,
+    /// Why the reasoner could not classify the file, when the scan reasons.
+    pub unreasoned: Option<String>,
 }

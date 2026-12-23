@@ -5,6 +5,7 @@ use kernel::model::view::{Cut, Strategy};
 
 use crate::adapters::RdfAdapter;
 use crate::engine::Ontology;
+use crate::facts::Facts;
 use crate::model::tests::ontologies;
 use crate::model::{Entry, Ontologies};
 use crate::view::{self, Reading};
@@ -171,4 +172,41 @@ fn the_corpus_cycle_is_found_in_dublin_core() {
         .map(|s| s.nodes)
         .collect();
     assert_eq!(cycles, [vec!["class:http://purl.org/dc/terms/AgentClass".to_owned()]]);
+}
+
+#[test]
+fn reasoning_is_opt_in_and_names_pizzas_empty_classes() {
+    let bytes = std::fs::read(
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../tests/resources/domains/ontology/pizza/pizza.owl"),
+    )
+    .unwrap();
+    let source = engine::Source::new("pizza.owl", "");
+    let plain = Ontology::default().parse(&source, &bytes);
+    let reasoned = Ontology::default().with_reason(true).parse(&source, &bytes);
+    assert_eq!(plain.unsatisfiable.len(), 0);
+    assert_eq!(
+        reasoned.unsatisfiable,
+        [
+            "http://www.co-ode.org/ontologies/pizza/pizza.owl#CheeseyVegetableTopping",
+            "http://www.co-ode.org/ontologies/pizza/pizza.owl#IceCream"
+        ]
+    );
+    assert_eq!(reasoned.unreasoned, None);
+    assert_eq!(
+        Facts {
+            unsatisfiable: Vec::new(),
+            ..reasoned
+        },
+        plain
+    );
+}
+
+#[test]
+fn a_file_the_reasoner_cannot_read_keeps_its_facts_and_says_why() {
+    let source = engine::Source::new("o.ofn", "");
+    let facts = Ontology::default()
+        .with_reason(true)
+        .parse(&source, b"Prefix(:=<http://e/>)");
+    assert!(facts.unreasoned.is_some_and(|why| why.starts_with("OWL functional")));
 }
