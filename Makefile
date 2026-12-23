@@ -111,8 +111,8 @@ sparql-test: ## every live test of the SPARQL driver and of its arms against Fus
 		cargo test -q --locked -p arms --test sparql -- --ignored --test-threads=1 $(ARGS) || status=$$?; \
 		$(MAKE) sparql-down; exit $$status
 
-ontology: ## an ontology (owl, rdf, ttl, nt) as graph.json and view.json: make ontology IN=file OUT=dir
-	@cargo run -q --release --locked -p sparql --bin ontology -- --input $(IN) --out $(OUT)
+ontology: ## a tree of ontologies (owl, rdf, ttl, jsonld…) as graph.json and view.json: make ontology IN=dir OUT=dir [READING=layers]
+	@cargo run -q --release --locked -p cli -- scan $(IN) --domain ontology --reading $(or $(READING),containment) --out $(OUT)
 
 deny: ## advisories, licenses, bans, sources
 	@cargo deny check

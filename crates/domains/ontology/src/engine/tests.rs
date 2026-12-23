@@ -3,8 +3,10 @@
 use engine::{Domain, Reading as Stored, Want};
 use kernel::model::view::{Cut, Strategy};
 
+use crate::adapters::RdfAdapter;
 use crate::engine::Ontology;
 use crate::model::tests::ontologies;
+use crate::model::{Entry, Ontologies};
 use crate::view::{self, Reading};
 
 #[test]
@@ -44,4 +46,108 @@ fn both_readings_validate_and_project_with_every_link_accounted() {
         projection.links.iter().map(|l| l.weight.0).sum::<f64>()
     });
     assert!(totals.iter().all(|&total| total > 0.0), "{totals:?}");
+}
+
+/// The case the sparql driver's converter was tested on, read by the domain: every one of its checks has its
+/// counterpart here, and the one difference is named — a deprecated class is kept and marked, never dropped.
+const CONVERTER: &str = r#"
+@prefix : <http://ex.org/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+:partOf a owl:ObjectProperty ; rdfs:label "part of" .
+:Thing a owl:Class ; rdfs:label "thing" .
+:Animal a owl:Class ; rdfs:label "animal" ; rdfs:subClassOf :Thing .
+:Plant a owl:Class ; rdfs:subClassOf :Thing .
+:Mixed a owl:Class ; rdfs:subClassOf :Animal, :Plant .
+:Leaf a owl:Class ; rdfs:subClassOf :Plant , [ a owl:Restriction ; owl:onProperty :partOf ; owl:someValuesFrom :Plant ] .
+:Odd a owl:Class ; rdfs:subClassOf [ owl:intersectionOf ( :Animal :Plant ) ] .
+:Old a owl:Class ; owl:deprecated true ; rdfs:subClassOf :Thing .
+"#;
+
+fn converter_case() -> (crate::facts::Facts, kernel::model::graph::Graph) {
+    let facts = RdfAdapter.read(CONVERTER.as_bytes());
+    let graph = Ontologies {
+        title: "ex".to_owned(),
+        files: vec![Entry {
+            path: "ex.ttl".to_owned(),
+            hash: "h".to_owned(),
+            facts: facts.clone(),
+        }],
+        cap: 10,
+    }
+    .graph();
+    (facts, graph)
+}
+
+fn converter_parent(graph: &kernel::model::graph::Graph, id: &str) -> Option<String> {
+    graph.nodes.iter().find(|n| n.id == id).unwrap().parent.clone()
+}
+
+#[test]
+fn converter_case_subclass_is_containment_first_parent() {
+    let (_, graph) = converter_case();
+    assert_eq!(
+        converter_parent(&graph, "class:http://ex.org/Animal").as_deref(),
+        Some("class:http://ex.org/Thing")
+    );
+    assert_eq!(
+        converter_parent(&graph, "class:http://ex.org/Mixed").as_deref(),
+        Some("class:http://ex.org/Animal")
+    );
+    assert_eq!(
+        converter_parent(&graph, "class:http://ex.org/Thing").as_deref(),
+        Some("ontology:ex.ttl")
+    );
+}
+
+#[test]
+fn converter_case_every_parent_and_restriction_is_an_edge_between_terms() {
+    let (facts, graph) = converter_case();
+    let edges: Vec<(&str, &str, &str)> = (graph.edges.iter())
+        .map(|e| {
+            (
+                e.from.trim_start_matches("term:http://ex.org/"),
+                e.to.trim_start_matches("term:http://ex.org/"),
+                e.label.as_str(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        edges,
+        [
+            ("Animal", "Thing", "subclass"),
+            ("Plant", "Thing", "subclass"),
+            ("Mixed", "Animal", "subclass"),
+            ("Mixed", "Plant", "subclass"),
+            ("Leaf", "Plant", "subclass"),
+            ("Old", "Thing", "subclass"),
+            ("Leaf", "Plant", "part of"),
+        ]
+    );
+    assert_eq!((facts.restrictions.len(), facts.dropped), (1, 1));
+}
+
+#[test]
+fn converter_case_keeps_deprecated_marked_and_names_by_label() {
+    let (_, graph) = converter_case();
+    let old = graph.nodes.iter().find(|n| n.id == "class:http://ex.org/Old").unwrap();
+    assert_eq!(old.traits["deprecated"], serde_json::json!(true));
+    let name = |id: &str| graph.nodes.iter().find(|n| n.id == id).unwrap().name.clone();
+    assert_eq!(name("class:http://ex.org/Thing"), "thing");
+    assert_eq!(name("class:http://ex.org/Animal"), "animal");
+    assert_eq!(name("class:http://ex.org/Plant"), "Plant");
+}
+
+#[test]
+fn converter_case_validates_and_projects_under_both_readings() {
+    let (_, graph) = converter_case();
+    let classes = graph.nodes.iter().filter(|n| n.label == "Class").count();
+    let projected = [Reading::Containment, Reading::Layers].map(|reading| {
+        let view = view::of(reading);
+        kernel::validate(&graph, &view).unwrap();
+        kernel::project(&graph, &view, &Cut::default()).unwrap().units.len()
+    });
+    assert_eq!(classes, 7);
+    assert!(projected.iter().all(|&units| units >= classes), "{projected:?}");
 }

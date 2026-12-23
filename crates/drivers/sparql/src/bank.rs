@@ -314,20 +314,6 @@ impl Engine {
     }
 }
 
-/// The OWL words the converter reads; `rdf` and `rdfs` come from the library.
-pub const OWL_CLASS: &str = "http://www.w3.org/2002/07/owl#Class";
-/// The file extension of an OWL document: RDF/XML by convention.
-pub const OWL_EXTENSION: &str = "owl";
-/// `owl:deprecated`.
-pub const OWL_DEPRECATED: &str = "http://www.w3.org/2002/07/owl#deprecated";
-/// `owl:onProperty`.
-pub const OWL_ON_PROPERTY: &str = "http://www.w3.org/2002/07/owl#onProperty";
-/// `owl:someValuesFrom`.
-pub const OWL_SOME_VALUES_FROM: &str = "http://www.w3.org/2002/07/owl#someValuesFrom";
-/// The label of every class node an ontology yields.
-pub const CLASS_LABEL: &str = "Class";
-/// The label of the edge a second superclass becomes.
-pub const SUBCLASS_LABEL: &str = "subclass";
 /// The embedded engine's version, pinned in the workspace manifest.
 pub const OXIGRAPH_VERSION: &str = "0.5.14";
 /// The container image of `QLever` (index builder and server share it).

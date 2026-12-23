@@ -1,16 +1,12 @@
 [package]
 name = "sparql"
-description = "egraph SPARQL driver: a graph as RDF in Oxigraph, QLever and Jena Fuseki, read back and retrieved from, and an ontology as a graph"
+description = "egraph SPARQL driver: a graph as RDF in Oxigraph, QLever and Jena Fuseki, read back and retrieved from"
 version = "0.1.0"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 publish.workspace = true
-
-[[bin]]
-name = "ontology"
-path = "src/bin/ontology.rs"
 
 [dependencies]
 base64.workspace = true
