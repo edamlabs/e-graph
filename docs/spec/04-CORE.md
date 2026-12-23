@@ -37,9 +37,9 @@ Per the rules of `03-CONTRACTS.md`. Without `limits`, everything is visible.
 
 ### 3. Lift and aggregate relations
 
-- Each edge is lifted to units: if an endpoint is an element, its unit is used. If an endpoint is a container, the edge produces no `link` but does count towards the aggregation of the next step.
+- Each edge is lifted to units: if an endpoint is an element, its unit is used. If an endpoint is a container, the edge produces no `link` and takes no part in the next step or in `stats`: every figure of the split sums `links`.
 - Lifted edges with the same endpoints and label are summed into one `link` with its weight.
-- For the strategy, the **container graph** is built: for each `link` whose label is in `strategy.relations` and whose endpoints are in distinct visible containers, its weight is added to the edge `source container → target container`. Those that stay within one container are counted in `stats.insideLinks`.
+- For the strategy, the **container graph** is built: for each `link` whose label is in `strategy.relations` and whose endpoints are in distinct visible containers, its weight is added to the edge `source container → target container`. Those that stay within one container are counted in `stats.insideLinks`. A `link` whose label is not in `strategy.relations` does not order: its weight is counted in `stats.otherLinks`.
 
 ### 4. Strategy catalogue
 
@@ -156,6 +156,7 @@ Complexity: Louvain O(levels · sweeps · (V + E log E)), `PageRank` O(20 (V + E
 - A container's `branchWeight` is the weight of its edge to `treeParent`.
 - Every edge of the container graph that is not `m → treeParent(m)` is a thread.
 - `stats.branchLinks` and `stats.threadLinks` are the sums of the weights of each.
+- `insideLinks + branchLinks + threadLinks + otherLinks` is the total weight of `links`.
 
 ### 6. Totals and signals
 
@@ -229,6 +230,6 @@ Errors go to standard error with their code and the process exits with a non-zer
 
 - **Minimal example.** `tests/resources/contracts/graph.json` and `tests/resources/contracts/view.json` must produce exactly `tests/resources/contracts/projection.json`. This example has been checked against Archify's original code.
 - **Parity.** For each Archify dataset, the values `trunk`, `treeParent`, `root`, `rank`, `layer`, `inCycle` and the list of threads must match the oracle's (see `06-PHASES.md`, phase 0).
-- **Properties.** On random graphs: there is exactly one trunk; `treeParent` forms a forest; a child's `rank` is greater than its parent's; the members of a cycle share `layer`; `insideLinks + branchLinks + threadLinks` equals the total weight of the ordering `links`; the output does not change when the order of input nodes and edges is shuffled.
+- **Properties.** On random graphs: there is exactly one trunk; `treeParent` forms a forest; a child's `rank` is greater than its parent's; the members of a cycle share `layer`; `insideLinks + branchLinks + threadLinks + otherLinks` equals the total weight of `links`; the output does not change when the order of input nodes and edges is shuffled.
 - **Validation.** One case per error code.
 - **Annotations.** `tests/resources/contracts/annotated/` is the example graph with two namespaces, merged from the two documents beside it, and its projection. Tests cover each annotation error code, the merge's refusals (taken namespace, wrong digest), the digest (blind to annotations, to the key order of props, sensitive to the rest), a roll-up per aggregation, folded content, merge in any document order, and that no committed graph gains an annotation field.

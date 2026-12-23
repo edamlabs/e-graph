@@ -64,6 +64,14 @@ describe('contract example', () => {
     expect(consistency(projection, broken).ok).toBe(false);
   });
 
+  test('consistency splits the links four ways: inside, branch, thread and other', () => {
+    const links = projection.links.map((l, i) => ({ ...l, weight: i === 0 ? 4 : 0 }));
+    const stats = { ...projection.stats, insideLinks: 1, branchLinks: 1, threadLinks: 1, otherLinks: 1 };
+    expect(consistency({ ...projection, links, stats }, built).links).toEqual([4, 4]);
+    expect(consistency({ ...projection, links, stats: { ...stats, otherLinks: 2 } }, built).ok).toBe(false);
+    expect(consistency({ ...projection, links, stats: { ...stats, otherLinks: undefined } }, built).links).toEqual([4, 4]);
+  });
+
   test('selecting a container marks its units and lifts the incoming links as lines', () => {
     const picked = selectionOf(projection, placed, { type: 'container', index: 1 });
     expect(picked.containers.has(1)).toBe(true);

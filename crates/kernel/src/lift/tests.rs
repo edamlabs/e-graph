@@ -68,7 +68,7 @@ fn graph(containers: usize, sizes: &[u8], edges: &[(usize, usize, u8)]) -> Graph
             Edge {
                 from: format!("u{}-{}", ua.0, ua.1),
                 to: format!("u{}-{}", ub.0, ub.1),
-                label: "r".into(),
+                label: if w % 2 == 0 { "r" } else { "other" }.into(),
                 weight: f64::from(w % 3 + 1),
                 props: None,
             }
@@ -86,6 +86,12 @@ fn graph(containers: usize, sizes: &[u8], edges: &[(usize, usize, u8)]) -> Graph
         annotations: Annotations::default(),
         annotation_errors: Vec::new(),
     }
+}
+
+/// The four terms of the link split: inside, branch, thread and other.
+fn split(p: &Projection) -> f64 {
+    let s = &p.stats;
+    s.inside_links.0 + s.branch_links.0 + s.thread_links.0 + s.other_links.0
 }
 
 fn project(graph: &Graph) -> Projection {
@@ -127,8 +133,7 @@ proptest! {
             }
         }
         let total: f64 = p.links.iter().map(|l| l.weight.0).sum();
-        let accounted = p.stats.inside_links.0 + p.stats.branch_links.0 + p.stats.thread_links.0;
-        prop_assert!((total - accounted).abs() < 1e-9);
+        prop_assert!((total - split(&p)).abs() < 1e-9);
     }
 
     #[test]
@@ -143,4 +148,43 @@ proptest! {
         shuffled.edges.reverse();
         prop_assert_eq!(serde_json::to_string(&project(&g)).unwrap(), serde_json::to_string(&project(&shuffled)).unwrap());
     }
+}
+
+/// Two containers, one unit each, and the given edges over `c0 c1 u0 u1`; the view orders by `r` only.
+fn two(edges: &serde_json::Value) -> Projection {
+    let graph: Graph = serde_json::from_value(serde_json::json!({
+        "schema": "graph/0.1",
+        "nodes": [
+            { "id": "c0", "label": "C", "name": "c0" },
+            { "id": "c1", "label": "C", "name": "c1" },
+            { "id": "u0", "label": "U", "name": "u0", "parent": "c0", "metrics": { "size": 1 } },
+            { "id": "u1", "label": "U", "name": "u1", "parent": "c1", "metrics": { "size": 1 } }
+        ],
+        "edges": edges
+    }))
+    .unwrap();
+    project(&graph)
+}
+
+#[test]
+fn split_counts_a_link_outside_the_ordering_relations_as_other() {
+    let p = two(&serde_json::json!([
+        { "from": "u0", "to": "u1", "label": "r", "weight": 2 },
+        { "from": "u0", "to": "u1", "label": "uses", "weight": 3 }
+    ]));
+    assert_eq!(p.links.len(), 2);
+    assert_eq!(p.stats.other_links.0, 3.0);
+    assert_eq!(p.stats.branch_links.0 + p.stats.thread_links.0, 2.0);
+    assert!((split(&p) - 5.0).abs() < 1e-9);
+}
+
+#[test]
+fn split_leaves_a_container_ended_edge_out_of_branch_and_thread() {
+    let p = two(&serde_json::json!([
+        { "from": "u0", "to": "u1", "label": "r", "weight": 2 },
+        { "from": "c0", "to": "c1", "label": "r", "weight": 5 }
+    ]));
+    assert_eq!(p.links.len(), 1, "a container end yields no link");
+    assert_eq!(p.stats.branch_links.0 + p.stats.thread_links.0, 2.0);
+    assert!((split(&p) - p.links.iter().map(|l| l.weight.0).sum::<f64>()).abs() < 1e-9);
 }

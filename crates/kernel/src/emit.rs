@@ -182,6 +182,7 @@ impl Emit<'_> {
                 inside_links: Number(lift.inside),
                 branch_links: Number(shape.branch_weight.iter().sum()),
                 thread_links: Number(shape.threads.iter().map(|&(_, _, w)| w).sum()),
+                other_links: Number(lift.other),
             },
             intrinsics: self.graph.intrinsics.clone(),
             namespaces,
