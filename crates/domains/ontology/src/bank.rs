@@ -1,0 +1,121 @@
+//! Every literal the ontology domain means something by.
+
+use kernel::model::annotation::Aggregation;
+
+/// The label of the tree's root: a container.
+pub const TREE: &str = "Tree";
+/// The label of an ontology file: a container.
+pub const ONTOLOGY: &str = "Ontology";
+/// The label of a class: a container, nested under its primary superclass.
+pub const CLASS: &str = "Class";
+/// The label of the unit a class holds: what its relations run between.
+pub const TERM: &str = "Term";
+/// The label of the unit holding an ontology's properties that name no domain.
+pub const PROPERTIES: &str = "Properties";
+/// The label of a property: an element of its domain's term.
+pub const PROPERTY: &str = "Property";
+/// The label of an individual: an element of its first class's term.
+pub const INDIVIDUAL: &str = "Individual";
+
+/// Id prefixes, one per kind: the IRI or path follows.
+pub const TREE_ID: &str = "tree:";
+pub const ONTOLOGY_ID: &str = "ontology:";
+pub const CLASS_ID: &str = "class:";
+pub const TERM_ID: &str = "term:";
+pub const PROPERTIES_ID: &str = "properties:";
+pub const PROPERTY_ID: &str = "property:";
+pub const INDIVIDUAL_ID: &str = "individual:";
+/// Characters an id escapes: `%` first, so an escape is never read twice; `#` keeps an IRI's fragment from minting
+/// an id the core reserves.
+pub const ESCAPES: [(&str, &str); 2] = [("%", "%25"), ("#", "%23")];
+
+/// Edge labels.
+pub const SUBCLASS: &str = "subclass";
+pub const IMPORTS: &str = "imports";
+pub const TYPE: &str = "type";
+
+/// Traits.
+pub const KIND: &str = "kind";
+pub const IRI: &str = "iri";
+pub const DEPRECATED: &str = "deprecated";
+/// Individuals of a class past the cap: counted, not drawn.
+pub const HIDDEN: &str = "hidden";
+pub const TRIPLES: &str = "triples";
+pub const DROPPED: &str = "dropped";
+pub const ERROR: &str = "error";
+
+/// The locator keys of a file.
+pub const URI: &str = "uri";
+pub const HASH: &str = "hash";
+
+/// The words `kind` takes for a property.
+pub const OBJECT: &str = "object";
+pub const DATA: &str = "data";
+pub const ANNOTATION: &str = "annotation";
+
+/// Individuals drawn per class; the rest are counted in `hidden`.
+pub const INDIVIDUALS: usize = 500;
+
+/// The intrinsics namespace of this domain.
+pub const NAME: &str = "ontology";
+/// The version of the traits this domain writes.
+pub const VERSION: &str = "1";
+/// Who writes them.
+pub const PROVENANCE: &str = concat!("ontology@", env!("CARGO_PKG_VERSION"));
+/// How each trait rolls up a container.
+pub const ROLLUP: [(&str, Aggregation); 3] = [
+    (KIND, Aggregation::Set),
+    (DEPRECATED, Aggregation::Any),
+    (HIDDEN, Aggregation::Sum),
+];
+
+/// The theme the view asks the renderer for.
+pub const THEME: &str = "blossom";
+
+/// The vocabulary the adapter reads; `rdf` and `rdfs` terms come from the library.
+pub const OWL: &str = "http://www.w3.org/2002/07/owl#";
+pub const OWL_ONTOLOGY: &str = "http://www.w3.org/2002/07/owl#Ontology";
+pub const OWL_IMPORTS: &str = "http://www.w3.org/2002/07/owl#imports";
+pub const OWL_CLASS: &str = "http://www.w3.org/2002/07/owl#Class";
+pub const OWL_OBJECT_PROPERTY: &str = "http://www.w3.org/2002/07/owl#ObjectProperty";
+pub const OWL_DATATYPE_PROPERTY: &str = "http://www.w3.org/2002/07/owl#DatatypeProperty";
+pub const OWL_ANNOTATION_PROPERTY: &str = "http://www.w3.org/2002/07/owl#AnnotationProperty";
+pub const OWL_DEPRECATED: &str = "http://www.w3.org/2002/07/owl#deprecated";
+/// OWL 1 marks a deprecated term by its type.
+pub const OWL_DEPRECATED_CLASS: &str = "http://www.w3.org/2002/07/owl#DeprecatedClass";
+pub const OWL_DEPRECATED_PROPERTY: &str = "http://www.w3.org/2002/07/owl#DeprecatedProperty";
+pub const OWL_ON_PROPERTY: &str = "http://www.w3.org/2002/07/owl#onProperty";
+pub const OWL_SOME_VALUES_FROM: &str = "http://www.w3.org/2002/07/owl#someValuesFrom";
+pub const RDFS_CLASS: &str = "http://www.w3.org/2000/01/rdf-schema#Class";
+pub const RDF_PROPERTY: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#Property";
+pub const SKOS_PREF_LABEL: &str = "http://www.w3.org/2004/02/skos/core#prefLabel";
+/// Namespaces whose types are vocabulary, never a class an individual belongs to.
+pub const VOCABULARIES: [&str; 3] = [
+    OWL,
+    "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+    "http://www.w3.org/2000/01/rdf-schema#",
+];
+
+/// The UTF-8 byte order mark, skipped before a file's syntax is read.
+pub const BOM: &[u8] = b"\xEF\xBB\xBF";
+/// How each syntax the domain does not read as RDF begins, and the word it is named by in `error`.
+pub const FOREIGN: [(&str, &str); 6] = [
+    ("Prefix(", "OWL functional syntax"),
+    ("Ontology(", "OWL functional syntax"),
+    ("Prefix:", "Manchester syntax"),
+    ("Ontology:", "Manchester syntax"),
+    ("format-version:", "OBO"),
+    ("<Ontology", "OWL/XML"),
+];
+/// How RDF/XML and JSON-LD begin; anything else is read as Turtle, which N-Triples is a subset of.
+pub const XML: &str = "<";
+pub const JSON: [&str; 2] = ["{", "["];
+
+/// The extensions of the files a scan parses; which syntax each holds is read from its bytes.
+pub const EXTENSIONS: [&str; 12] = [
+    "owl", "rdf", "ttl", "nt", "n3", "nq", "trig", "jsonld", "xml", "owx", "omn", "ofn",
+];
+
+/// The words a reading is named by at the doors.
+pub const CONTAINMENT: &str = "containment";
+pub const LAYERS: &str = "layers";

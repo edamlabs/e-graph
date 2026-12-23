@@ -25,6 +25,8 @@ use kernel::model::annotation::Document;
 use kernel::model::graph::Graph;
 use kernel::model::relabel::Relabel;
 use kernel::model::view::{Cut, Preload, Strategy, View};
+use ontology::engine::Ontology;
+use ontology::view::Reading;
 use serde::de::DeserializeOwned;
 
 /// Validate and project egraph documents.
@@ -153,6 +155,7 @@ const PORT: u16 = 45176;
 enum Domain {
     Code,
     Filesystem,
+    Ontology,
 }
 
 /// What the filesystem domain is asked by `scan`.
@@ -167,6 +170,9 @@ struct Files {
     /// Filesystem: how tokens are counted, `estimate` (bytes/3) or `o200k` (exact).
     #[arg(long, default_value = "estimate")]
     tokens: Count,
+    /// Ontology: classes nested in their primary superclass (`containment`) or ordered by every one (`layers`).
+    #[arg(long, default_value = "containment")]
+    reading: Reading,
 }
 
 impl Files {
@@ -175,6 +181,10 @@ impl Files {
             .with_hidden(self.hidden)
             .with_ignores(self.ignores)
             .with_count(self.tokens)
+    }
+
+    fn ontology(&self) -> Ontology {
+        Ontology::default().with_reading(self.reading)
     }
 }
 
@@ -222,6 +232,7 @@ struct Scan<'a> {
     domain: Domain,
     root: &'a Path,
     files: Filesystem,
+    terms: Ontology,
     language: &'a [String],
     depth: u32,
     out: &'a Path,
@@ -260,6 +271,7 @@ fn scan(job: &Scan<'_>) -> Result<(), Failure> {
             tuning,
         ),
         Domain::Filesystem => scan_run(&job.files, job.root, registry, tuning),
+        Domain::Ontology => scan_run(&job.terms, job.root, registry, tuning),
     }?;
     clock.lap(job.timing, "scan");
     emit.view.annotations = (!job.preload.is_empty()).then(|| Preload {
@@ -413,6 +425,7 @@ fn run(command: Command) -> Result<(), Failure> {
             domain,
             root: &root,
             files: files.domain(),
+            terms: files.ontology(),
             language: &language,
             depth,
             out: &out,

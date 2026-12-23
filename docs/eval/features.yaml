@@ -26,3 +26,15 @@ features:
     kind: feature
     since: unknown
     plan: TODO_filesystem#5
+
+  - id: ontology.tree-as-graph
+    title: "A tree of OWL, RDFS and SKOS files read as one graph carrying both readings of its class hierarchy"
+    description: >-
+      The ontology domain sniffs each file's syntax from its bytes, streams its triples once and merges the files:
+      every class a container nested under its primary superclass and holding one term, every named superclass,
+      existential restriction and extra type an edge between terms, properties and individuals elements, imports
+      edges between ontologies, deprecated terms kept and marked. Proven by the crate's tests against the corpus and
+      the ROBOT oracle (BFO superclasses; GO 57 456 subclass pairs, ELK's count).
+    kind: feature
+    since: unknown
+    plan: TODO_ontology#5

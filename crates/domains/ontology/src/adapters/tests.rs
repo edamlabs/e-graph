@@ -1,0 +1,138 @@
+#![allow(clippy::unwrap_used, reason = "a missing corpus file is the test failing")]
+
+use std::path::PathBuf;
+
+use oxrdfio::RdfFormat;
+
+use crate::adapters::{RdfAdapter, Syntax};
+
+fn corpus(path: &str) -> Vec<u8> {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../tests/resources/domains/ontology");
+    std::fs::read(root.join(path)).unwrap()
+}
+
+#[test]
+fn sniff_reads_the_syntax_from_the_bytes_not_the_extension() {
+    let cases: [(&[u8], Syntax); 7] = [
+        (
+            b"<?xml version=\"1.0\"?>\n<rdf:RDF xmlns:rdf=\"x\">",
+            Syntax::Rdf(RdfFormat::RdfXml),
+        ),
+        (b"@prefix : <http://x/> .", Syntax::Rdf(RdfFormat::Turtle)),
+        (b"\xEF\xBB\xBF@prefix : <http://x/> .", Syntax::Rdf(RdfFormat::Turtle)),
+        (
+            b"Prefix(:=<http://x/>)\nOntology(<http://x/>)",
+            Syntax::Foreign("OWL functional syntax"),
+        ),
+        (b"Prefix: : <http://x/>", Syntax::Foreign("Manchester syntax")),
+        (b"format-version: 1.2", Syntax::Foreign("OBO")),
+        (
+            b"<?xml version=\"1.0\"?>\n<Ontology xmlns=\"http://www.w3.org/2002/07/owl#\">",
+            Syntax::Foreign("OWL/XML"),
+        ),
+    ];
+    let wrong: Vec<_> = cases
+        .iter()
+        .filter(|(bytes, syntax)| RdfAdapter::sniff(bytes) != *syntax)
+        .collect();
+    assert!(wrong.is_empty(), "{wrong:?}");
+    assert!(matches!(
+        RdfAdapter::sniff(b"{\"@context\": {}}"),
+        Syntax::Rdf(RdfFormat::JsonLd { .. })
+    ));
+}
+
+#[test]
+fn files_whose_extension_lies_are_read_by_their_bytes() {
+    let turtle_in_rdf = RdfAdapter.read(&corpus("owlapi/primer.turtle.rdf"));
+    assert!(
+        turtle_in_rdf.error.as_deref().unwrap().contains("line 84"),
+        "the primer's own Turtle fault, read as Turtle"
+    );
+    assert_ne!(turtle_in_rdf.classes.len(), 0);
+    let functional_in_owl = RdfAdapter.read(&corpus("owlapi/obo/simple.owl"));
+    assert_eq!(
+        functional_in_owl.error.as_deref(),
+        Some("OWL functional syntax: not read as RDF")
+    );
+}
+
+#[test]
+fn a_bom_before_turtle_is_skipped() {
+    let facts = RdfAdapter.read(&corpus("owlapi/ttl-with-bom.ttl"));
+    assert!(facts.error.is_none(), "{:?}", facts.error);
+    assert!(facts.triples > 0);
+}
+
+#[test]
+fn pizza_reads_as_the_converter_counted_it() {
+    let facts = RdfAdapter.read(&corpus("pizza/pizza.owl"));
+    assert!(facts.error.is_none());
+    assert_eq!(facts.triples, 1944);
+    assert_eq!(facts.classes.len(), 99);
+    assert_eq!(facts.restrictions.len(), 147);
+    assert_eq!(facts.dropped, 28);
+    assert_eq!(
+        facts.ontology.as_deref(),
+        Some("http://www.co-ode.org/ontologies/pizza")
+    );
+}
+
+#[test]
+fn bfo_classes_and_named_superclasses_match_the_oracle_s_asserted_pairs() {
+    let facts = RdfAdapter.read(&corpus("obo/bfo.owl"));
+    let oracle = String::from_utf8(corpus("oracle/bfo.hermit.subclass.tsv")).unwrap();
+    let thing = "<http://www.w3.org/2002/07/owl#Thing>";
+    let expected: std::collections::BTreeSet<(String, String)> = (oracle.lines().skip(1))
+        .filter_map(|l| l.split_once('\t'))
+        .filter(|(_, sup)| *sup != thing)
+        .map(|(sub, sup)| {
+            (
+                sub.trim_matches(['<', '>']).to_owned(),
+                sup.trim_matches(['<', '>']).to_owned(),
+            )
+        })
+        .collect();
+    let read: std::collections::BTreeSet<(String, String)> = facts
+        .supers
+        .iter()
+        .filter(|(_, sup)| format!("<{sup}>") != thing)
+        .cloned()
+        .collect();
+    assert_eq!(read, expected);
+}
+
+#[test]
+fn deprecated_terms_and_labels_are_kept() {
+    let facts = RdfAdapter.read(&corpus("owlapi/Deprecated.rdf"));
+    assert_ne!(facts.deprecated.len(), 0);
+    let go = RdfAdapter.read(&corpus("obo/bfo.owl"));
+    assert!(go.labels.iter().any(|(_, label)| label == "entity"));
+}
+
+#[test]
+fn individuals_are_typed_by_their_named_class_never_by_a_vocabulary_type() {
+    let facts = RdfAdapter.read(&corpus("owlapi/koala.owl"));
+    assert_ne!(facts.individuals.len(), 0);
+    assert!(
+        facts
+            .individuals
+            .iter()
+            .all(|(_, class)| !class.starts_with("http://www.w3.org/2002/07/owl#"))
+    );
+}
+
+#[test]
+fn imports_and_property_domains_are_read() {
+    let ro = RdfAdapter.read(&corpus("obo/ro.owl"));
+    assert_ne!(ro.properties.len(), 0);
+    let ssn = RdfAdapter.read(&corpus("w3c/ssn.ttl"));
+    assert!(ssn.imports.iter().any(|iri| iri.contains("sosa")));
+}
+
+#[test]
+fn a_syntax_error_keeps_what_came_before_it() {
+    let facts = RdfAdapter.read(b"@prefix : <http://x/> .\n:a a <http://www.w3.org/2002/07/owl#Class> .\n:b :c");
+    assert!(facts.error.is_some());
+    assert_eq!(facts.classes, ["http://x/a"]);
+}
