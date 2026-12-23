@@ -1,0 +1,12 @@
+?class	?super
+<http://purl.org/goodrelations/v1#BusinessEntity>	<http://www.w3.org/ns/org#FormalOrganization>
+<http://www.w3.org/ns/org#ChangeEvent>	<http://www.w3.org/ns/prov#Activity>
+<http://www.w3.org/ns/org#FormalOrganization>	<http://www.w3.org/ns/org#Organization>
+<http://www.w3.org/ns/org#FormalOrganization>	<http://xmlns.com/foaf/0.1/Organization>
+<http://www.w3.org/ns/org#Organization>	<http://xmlns.com/foaf/0.1/Agent>
+<http://www.w3.org/ns/org#OrganizationalCollaboration>	<http://www.w3.org/ns/org#Organization>
+<http://www.w3.org/ns/org#OrganizationalCollaboration>	<http://xmlns.com/foaf/0.1/Organization>
+<http://www.w3.org/ns/org#OrganizationalUnit>	<http://www.w3.org/ns/org#Organization>
+<http://www.w3.org/ns/org#OrganizationalUnit>	<http://xmlns.com/foaf/0.1/Organization>
+<http://www.w3.org/ns/org#Role>	<http://www.w3.org/2004/02/skos/core#Concept>
+<http://xmlns.com/foaf/0.1/Organization>	<http://xmlns.com/foaf/0.1/Agent>

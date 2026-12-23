@@ -11,8 +11,8 @@ export const MANIFEST = JSON.parse(readFileSync(join(CORPUS, 'corpus.json'), 'ut
 
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
-/** Every pinned file of the manifest: the single files, then each repository's files. */
-export const pinned = () => [...MANIFEST.files, ...MANIFEST.repos.flatMap((r) => r.files)];
+/** Every pinned file of the manifest: the single files, each repository's files, the oracle's outputs. */
+export const pinned = () => [...MANIFEST.files, ...MANIFEST.repos.flatMap((r) => r.files), ...MANIFEST.oracle.files];
 
 /** The file at `path`, downloaded from `url` when absent, refused unless its digest is the pinned one. */
 export const fetched = async ({ path, url, sha256 }) => {
