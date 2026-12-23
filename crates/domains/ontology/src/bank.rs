@@ -119,3 +119,11 @@ pub const EXTENSIONS: [&str; 12] = [
 /// The words a reading is named by at the doors.
 pub const CONTAINMENT: &str = "containment";
 pub const LAYERS: &str = "layers";
+
+/// Signal kinds and the titles their messages open with.
+pub const SUBCLASS_CYCLE: &str = "subclass-cycle";
+pub const TITLE_SUBCLASS_CYCLE: &str = "Classes that are their own superclass:";
+pub const UNLABELLED: &str = "unlabelled";
+pub const TITLE_UNLABELLED: &str = "Class with no rdfs:label or skos:prefLabel:";
+pub const DEPRECATED_IN_USE: &str = "deprecated-in-use";
+pub const TITLE_DEPRECATED_IN_USE: &str = "Deprecated class still a superclass or a filler:";

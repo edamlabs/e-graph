@@ -6,6 +6,7 @@ use crate::adapters::RdfAdapter;
 use crate::bank;
 use crate::facts::Facts;
 use crate::model::{Entry, Ontologies};
+use crate::rules;
 use crate::view;
 
 /// The ontology domain: how its classes are read.
@@ -62,8 +63,10 @@ impl Domain for Ontology {
                 .collect(),
             cap: bank::INDIVIDUALS,
         };
+        let mut graph = ontologies.graph();
+        graph.signals = rules::run(&ontologies);
         Emit {
-            graph: ontologies.graph(),
+            graph,
             view: view::of(self.reading),
         }
     }

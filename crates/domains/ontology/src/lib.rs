@@ -6,4 +6,5 @@ pub mod bank;
 pub mod engine;
 pub mod facts;
 pub mod model;
+pub mod rules;
 pub mod view;

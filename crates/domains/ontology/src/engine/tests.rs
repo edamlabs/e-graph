@@ -151,3 +151,24 @@ fn converter_case_validates_and_projects_under_both_readings() {
     assert_eq!(classes, 7);
     assert!(projected.iter().all(|&units| units >= classes), "{projected:?}");
 }
+
+#[test]
+fn the_corpus_cycle_is_found_in_dublin_core() {
+    let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../tests/resources/domains/ontology/owlapi/dublincore.rdf");
+    let facts = RdfAdapter.read(&std::fs::read(path).unwrap());
+    let ontologies = Ontologies {
+        title: "dc".to_owned(),
+        files: vec![Entry {
+            path: "dublincore.rdf".to_owned(),
+            hash: "h".to_owned(),
+            facts,
+        }],
+        cap: 10,
+    };
+    let cycles: Vec<Vec<String>> = (crate::rules::run(&ontologies).into_iter())
+        .filter(|s| s.kind == "subclass-cycle")
+        .map(|s| s.nodes)
+        .collect();
+    assert_eq!(cycles, [vec!["class:http://purl.org/dc/terms/AgentClass".to_owned()]]);
+}
