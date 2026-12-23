@@ -210,3 +210,48 @@ fn a_file_the_reasoner_cannot_read_keeps_its_facts_and_says_why() {
         .parse(&source, b"Prefix(:=<http://e/>)");
     assert!(facts.unreasoned.is_some_and(|why| why.starts_with("OWL functional")));
 }
+
+fn tree(files: &[&str]) -> Ontologies {
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../tests/resources/domains/ontology");
+    Ontologies {
+        title: "shacl".to_owned(),
+        files: (files.iter())
+            .map(|f| Entry {
+                path: (*f).to_owned(),
+                hash: "h".to_owned(),
+                facts: RdfAdapter.read(&std::fs::read(root.join(f)).unwrap()),
+            })
+            .collect(),
+        cap: 10,
+    }
+}
+
+fn shacl_signals(ontologies: &Ontologies) -> Vec<(String, Vec<String>)> {
+    let found = ontologies.shacl().map(|s| crate::adapters::ShaclAdapter.violations(&s));
+    crate::rules::shacl(ontologies, found.as_ref(), &ontologies.graph())
+        .into_iter()
+        .map(|s| (s.kind, s.nodes))
+        .collect()
+}
+
+#[test]
+fn shapes_and_data_in_one_tree_raise_a_violation_on_the_file_stating_an_undrawn_focus() {
+    let both = tree(&[
+        "shacl/core/node/qualified-001-shapes.ttl",
+        "shacl/core/node/qualified-001-data.ttl",
+    ]);
+    assert_eq!(
+        shacl_signals(&both),
+        [(
+            "shacl-violation".to_owned(),
+            vec!["ontology:shacl/core/node/qualified-001-data.ttl".to_owned()]
+        )]
+    );
+}
+
+#[test]
+fn data_without_shapes_is_not_validated() {
+    let data = tree(&["shacl/core/node/qualified-001-data.ttl", "pizza/pizza.owl"]);
+    assert_eq!(data.shacl(), None);
+    assert_eq!(shacl_signals(&data), []);
+}

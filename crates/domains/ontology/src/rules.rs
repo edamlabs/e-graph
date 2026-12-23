@@ -6,9 +6,10 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 
 use kernel::algo::Digraph;
 use kernel::algo::components::scc;
-use kernel::model::graph::{Severity, Signal};
+use kernel::model::graph::{Graph, Severity, Signal};
 
 use crate::bank;
+use crate::facts::Violation;
 use crate::model::Ontologies;
 
 /// Every class across the files, first mention first, and its index.
@@ -167,6 +168,75 @@ fn unreasoned(ontologies: &Ontologies) -> Vec<Signal> {
             )
         })
         .collect()
+}
+
+fn shacl_message(v: &Violation) -> String {
+    let at = [v.path.as_deref(), v.value.as_deref(), v.message.as_deref()];
+    let tail: Vec<&str> = at.into_iter().flatten().collect();
+    let component = v.component.rsplit('#').next().unwrap_or(&v.component);
+    format!(
+        "{} {} {component} {}",
+        bank::TITLE_SHACL_VIOLATION,
+        v.focus,
+        tail.join(" ")
+    )
+    .trim_end()
+    .to_owned()
+}
+
+/// What SHACL found over the tree, when it ran: each result on its focus — the class or the drawn individual it
+/// names, the tree otherwise — or, when the validator could not run, why.
+#[must_use]
+pub fn shacl(ontologies: &Ontologies, found: Option<&Result<Vec<Violation>, String>>, graph: &Graph) -> Vec<Signal> {
+    let ids: HashSet<&str> = graph.nodes.iter().map(|n| n.id.as_str()).collect();
+    let root = || bank::TREE_ID.to_owned();
+    let stated = |focus: &str| {
+        (ontologies.files.iter())
+            .find(|e| e.facts.individuals.iter().any(|(i, _)| i == focus))
+            .map(|e| Ontologies::graph_id(bank::ONTOLOGY_ID, &e.path))
+    };
+    let place = |focus: &str| {
+        [bank::CLASS_ID, bank::INDIVIDUAL_ID]
+            .into_iter()
+            .map(|prefix| Ontologies::graph_id(prefix, focus))
+            .find(|id| ids.contains(id.as_str()))
+            .or_else(|| stated(focus))
+            .unwrap_or_else(root)
+    };
+    let mut seen = HashSet::new();
+    match found {
+        None => Vec::new(),
+        Some(Err(why)) => vec![signal(
+            bank::UNVALIDATED,
+            "tree",
+            Severity::Info,
+            format!("{} {why}", bank::TITLE_UNVALIDATED),
+            vec![root()],
+        )],
+        Some(Ok(violations)) => (violations.iter())
+            .map(|v| {
+                let key = [
+                    Some(v.focus.as_str()),
+                    Some(v.component.as_str()),
+                    v.path.as_deref(),
+                    v.value.as_deref(),
+                ]
+                .map(Option::unwrap_or_default)
+                .join("|");
+                (key, v)
+            })
+            .filter(|(key, _)| seen.insert(key.clone()))
+            .map(|(key, v)| {
+                signal(
+                    bank::SHACL_VIOLATION,
+                    &key,
+                    v.severity,
+                    shacl_message(v),
+                    vec![place(&v.focus)],
+                )
+            })
+            .collect(),
+    }
 }
 
 /// Every finding of the domain, by kind, each kind in the order the files state its subjects.

@@ -37,6 +37,7 @@ globset = "0.4"
 oxigraph = { version = "0.5.14", default-features = false }
 oxrdf = "0.3.6"
 oxrdfio = "0.2.8"
+purrdf-shapes = "=5.1.2"
 rustdl = "=0.8.0"
 oxc_allocator = "=0.163.0"
 oxc_ast = "=0.163.0"

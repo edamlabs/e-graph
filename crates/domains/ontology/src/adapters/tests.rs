@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use oxrdfio::RdfFormat;
 
-use crate::adapters::{DlAdapter, RdfAdapter, Syntax};
+use crate::adapters::{DlAdapter, RdfAdapter, ShaclAdapter, Syntax};
 
 fn corpus(path: &str) -> Vec<u8> {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../tests/resources/domains/ontology");
@@ -176,4 +176,68 @@ fn dl_rewrites_turtle_and_finds_a_clean_ontology_clean() {
 fn dl_refuses_a_syntax_it_cannot_read() {
     let refused = DlAdapter.unsatisfiable(b"Prefix(:=<http://e/>)\nOntology(<http://e/o>)");
     assert!(refused.is_err_and(|e| e.starts_with("OWL functional")));
+}
+
+fn split(case: &str) -> String {
+    ["shapes", "data"]
+        .into_iter()
+        .flat_map(|part| RdfAdapter::statements(&corpus(&format!("shacl/core/{case}-{part}.ttl")), part))
+        .fold(String::new(), |mut text, triple| {
+            text.push_str(&triple.to_string());
+            text.push_str(" .\n");
+            text
+        })
+}
+
+#[test]
+fn shapes_and_data_keep_their_statements_and_a_bare_tbox_does_not() {
+    let shapes = RdfAdapter.read(&corpus("shacl/core/node/qualified-001-shapes.ttl"));
+    let data = RdfAdapter.read(&corpus("shacl/core/node/qualified-001-data.ttl"));
+    let tbox = RdfAdapter.read(&corpus("obo/bfo.owl"));
+    assert_eq!((shapes.shapes, data.shapes, tbox.shapes), (true, false, false));
+    assert_eq!(shapes.individuals.len(), 0);
+    let kept = [&shapes, &data, &tbox].map(|f| f.statements.is_some());
+    assert_eq!(kept, [true, true, false]);
+}
+
+#[test]
+fn shacl_finds_what_the_w3c_suite_expects() {
+    let found = |case: &str| -> Vec<(String, String)> {
+        ShaclAdapter
+            .violations(&split(case))
+            .unwrap()
+            .into_iter()
+            .map(|v| (v.focus, v.component.rsplit('#').next().unwrap().to_owned()))
+            .collect()
+    };
+    let ex = |name: &str| format!("http://example.org/shacl-test/{name}");
+    assert_eq!(
+        found("node/qualified-001"),
+        [(ex("i"), "ClassConstraintComponent".to_owned())]
+    );
+    assert_eq!(
+        found("node/xone-duplicate"),
+        [
+            (ex("i"), "XoneConstraintComponent".to_owned()),
+            (ex("j"), "XoneConstraintComponent".to_owned())
+        ]
+    );
+    assert_eq!(found("property/uniqueLang-002"), []);
+}
+
+#[test]
+fn statements_name_blank_nodes_the_same_on_every_read() {
+    let bytes = corpus("pizza/pizza.owl");
+    let blanks = |prefix: &str| -> Vec<String> {
+        RdfAdapter::statements(&bytes, prefix)
+            .iter()
+            .filter_map(|t| match &t.subject {
+                oxrdf::NamedOrBlankNode::BlankNode(b) => Some(b.as_str().to_owned()),
+                oxrdf::NamedOrBlankNode::NamedNode(_) => None,
+            })
+            .collect()
+    };
+    assert_eq!(blanks("f0"), blanks("f0"));
+    assert_ne!(blanks("f0").len(), 0);
+    assert!(blanks("f3").iter().all(|b| b.starts_with("f3b")));
 }

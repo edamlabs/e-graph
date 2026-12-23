@@ -88,6 +88,9 @@ pub const OWL_DEPRECATED_PROPERTY: &str = "http://www.w3.org/2002/07/owl#Depreca
 pub const OWL_ON_PROPERTY: &str = "http://www.w3.org/2002/07/owl#onProperty";
 pub const OWL_SOME_VALUES_FROM: &str = "http://www.w3.org/2002/07/owl#someValuesFrom";
 pub const RDFS_CLASS: &str = "http://www.w3.org/2000/01/rdf-schema#Class";
+pub const RDFS_SUB_CLASS_OF: &str = "http://www.w3.org/2000/01/rdf-schema#subClassOf";
+/// The SHACL namespace: a file stating any of its terms holds shapes.
+pub const SH: &str = "http://www.w3.org/ns/shacl#";
 pub const RDF_PROPERTY: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#Property";
 pub const SKOS_PREF_LABEL: &str = "http://www.w3.org/2004/02/skos/core#prefLabel";
 /// Namespaces whose types are vocabulary, never a class an individual belongs to.
@@ -133,3 +136,9 @@ pub const UNSATISFIABLE: &str = "unsatisfiable";
 pub const TITLE_UNSATISFIABLE: &str = "Class the OWL 2 DL reasoner proves empty:";
 pub const UNREASONED: &str = "unreasoned";
 pub const TITLE_UNREASONED: &str = "File the OWL 2 DL reasoner could not classify:";
+pub const SHACL_VIOLATION: &str = "shacl-violation";
+pub const TITLE_SHACL_VIOLATION: &str = "SHACL result:";
+pub const UNVALIDATED: &str = "unvalidated";
+pub const TITLE_UNVALIDATED: &str = "The SHACL validator could not run over the tree:";
+/// How a blank node is shown: its label is minted by the parser, so it is never named.
+pub const ANONYMOUS: &str = "[]";

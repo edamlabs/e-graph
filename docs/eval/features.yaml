@@ -49,12 +49,13 @@ features:
     plan: TODO_ontology#8
 
   - id: ontology.signals
-    title: "The ontology domain signals subclass cycles, unlabelled and deprecated-in-use classes, and — with --reason — unsatisfiable classes"
+    title: "The ontology domain signals subclass cycles, unlabelled and deprecated-in-use classes, SHACL results and — with --reason — unsatisfiable classes"
     description: >-
       Deterministic rules over the merged files: subclass cycles by the core's SCC, live classes without a label,
       deprecated classes still leaned on. With `--reason` (CLI) or `reason=True` (Python) each file is classified by
       rustdl, the OWL 2 DL reasoner the bench chose; its empty classes equal the HermiT oracle on pizza and koala, and a
-      file it cannot classify is named with why. SHACL violations are not yet signalled.
+      file it cannot classify is named with why. When a file of the tree states SHACL terms, purrdf-shapes validates
+      the tree's shapes and individuals as one graph; three W3C Core cases equal their expected reports.
     kind: feature
     since: unknown
     plan: TODO_ontology#7

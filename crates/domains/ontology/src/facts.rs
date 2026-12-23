@@ -1,6 +1,8 @@
 //! What one ontology file states, as the domain keeps it: the ontology and its imports, named classes and their named
 //! superclasses, existential restrictions, properties, individuals, labels and deprecations.
 
+use kernel::model::graph::Severity;
+
 /// The kind of a named property.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Kind {
@@ -54,4 +56,21 @@ pub struct Facts {
     pub unsatisfiable: Vec<String>,
     /// Why the reasoner could not classify the file, when the scan reasons.
     pub unreasoned: Option<String>,
+    /// The file states SHACL terms: it holds shapes.
+    pub shapes: bool,
+    /// The file's bytes, kept only when it holds shapes or individuals — what SHACL validates — and read again only
+    /// when the tree holds shapes.
+    pub statements: Option<Vec<u8>>,
+}
+
+/// One SHACL result over the tree: its focus node, the constraint component, and the path, value and message when it
+/// has them; blank nodes shown anonymous.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Violation {
+    pub focus: String,
+    pub component: String,
+    pub path: Option<String>,
+    pub value: Option<String>,
+    pub severity: Severity,
+    pub message: Option<String>,
 }

@@ -8,6 +8,7 @@ use kernel::model::annotation::{Annotations, Namespace, Values};
 use kernel::model::graph::{self, Edge, Graph, Node};
 use serde_json::{Value, json};
 
+use crate::adapters::RdfAdapter;
 use crate::bank;
 use crate::facts::{Facts, Kind};
 
@@ -311,6 +312,24 @@ impl Ontologies {
             rollup: bank::ROLLUP.iter().map(|&(key, how)| (key.to_owned(), how)).collect(),
             schema: None,
         }
+    }
+
+    /// What SHACL validates, as N-Triples, when some file holds shapes: every kept file's statements but its
+    /// `owl:imports` — imports resolve inside the tree, and the tree is all here — and every named superclass the files
+    /// state, so a shape's target class reaches the instances of its subclasses.
+    #[must_use]
+    pub fn shacl(&self) -> Option<String> {
+        self.files.iter().any(|e| e.facts.shapes).then(|| {
+            let kept = (self.files.iter().enumerate())
+                .filter_map(|(i, e)| Some(RdfAdapter::statements(e.facts.statements.as_ref()?, &format!("f{i}"))))
+                .flatten()
+                .filter(|t| t.predicate.as_str() != bank::OWL_IMPORTS)
+                .map(|t| t.to_string());
+            let supers = (self.files.iter())
+                .flat_map(|e| &e.facts.supers)
+                .map(|(sub, sup)| format!("<{sub}> <{}> <{sup}>", bank::RDFS_SUB_CLASS_OF));
+            kept.chain(supers).map(|line| line + " .\n").collect()
+        })
     }
 
     /// The files as graph/0.1: the tree, its ontologies, classes and terms, properties, individuals; then edges.

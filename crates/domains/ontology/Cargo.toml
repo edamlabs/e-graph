@@ -13,6 +13,7 @@ engine.workspace = true
 kernel.workspace = true
 oxrdf.workspace = true
 oxrdfio.workspace = true
+purrdf-shapes.workspace = true
 rustdl.workspace = true
 serde_json.workspace = true
 

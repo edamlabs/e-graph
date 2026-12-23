@@ -4,7 +4,7 @@
 use std::collections::{HashMap, HashSet};
 
 use oxrdf::vocab::{rdf, rdfs};
-use oxrdf::{NamedOrBlankNode, Term};
+use oxrdf::{BlankNode, NamedOrBlankNode, Term};
 use std::borrow::Cow;
 
 use oxrdf::Triple;
@@ -15,7 +15,15 @@ use rustdl::horned_owl::model::RcStr;
 use rustdl::horned_owl::ontology::set::SetOntology;
 
 use crate::bank;
-use crate::facts::{Facts, Kind, Property, Restriction};
+use kernel::model::graph::Severity;
+use purrdf_shapes::ShapesImports;
+use purrdf_shapes::engine::validate_dataset;
+use purrdf_shapes::report::Severity as Level;
+use purrdf_shapes::shapes::from_dataset_with_base;
+use purrdf_shapes::term::Term as Node;
+use purrdf_shapes::text_ingest::parse_ntriples_to_dataset;
+
+use crate::facts::{Facts, Kind, Property, Restriction, Violation};
 
 /// How many bytes the sniff looks at.
 const HEAD: usize = 4096;
@@ -64,6 +72,10 @@ impl Collected {
             bank::OWL_DATATYPE_PROPERTY => Kind::Data,
             bank::OWL_ANNOTATION_PROPERTY => Kind::Annotation,
             _ if object == rdf::PROPERTY.as_str() => Kind::Object,
+            _ if object.starts_with(bank::SH) => {
+                self.facts.shapes = true;
+                return;
+            }
             _ if bank::VOCABULARIES.iter().any(|ns| object.starts_with(ns)) => return,
             _ => return self.facts.individuals.push((subject.to_owned(), object.to_owned())),
         };
@@ -78,6 +90,7 @@ impl Collected {
 
     fn read(&mut self, subject: NamedOrBlankNode, predicate: &str, object: Term) {
         self.facts.triples += 1;
+        self.facts.shapes |= predicate.starts_with(bank::SH);
         match (subject, object) {
             (NamedOrBlankNode::NamedNode(s), Term::NamedNode(o)) if predicate == rdf::TYPE.as_str() => {
                 self.read_type(s.as_str(), o.as_str());
@@ -197,10 +210,46 @@ impl RdfAdapter {
             }
             Err(e) => Some(e.to_string()),
         });
+        let facts = collected.fold();
+        let statements = (facts.shapes || !facts.individuals.is_empty()).then(|| body.to_vec());
         Facts {
             error,
-            ..collected.fold()
+            statements,
+            ..facts
         }
+    }
+
+    /// A file's triples up to its first fault, blank nodes named `<prefix>b0`, `<prefix>b1`… by first appearance, so
+    /// the same bytes always give the same triples and two files never share a blank node.
+    #[must_use]
+    pub fn statements(bytes: &[u8], prefix: &str) -> Vec<Triple> {
+        let body = bytes.strip_prefix(bank::BOM).unwrap_or(bytes);
+        let Syntax::Rdf(format) = Self::sniff(bytes) else {
+            return Vec::new();
+        };
+        let mut minted: HashMap<String, BlankNode> = HashMap::new();
+        let mut mint = |blank: &BlankNode| {
+            let next = minted.len();
+            minted
+                .entry(blank.as_str().to_owned())
+                .or_insert_with(|| BlankNode::new_unchecked(format!("{prefix}b{next}")))
+                .clone()
+        };
+        RdfParser::from_format(format)
+            .for_slice(body)
+            .map_while(Result::ok)
+            .map(|quad| {
+                let subject = match quad.subject {
+                    NamedOrBlankNode::BlankNode(b) => NamedOrBlankNode::BlankNode(mint(&b)),
+                    iri @ NamedOrBlankNode::NamedNode(_) => iri,
+                };
+                let object = match quad.object {
+                    Term::BlankNode(b) => Term::BlankNode(mint(&b)),
+                    other => other,
+                };
+                Triple::new(subject, quad.predicate, object)
+            })
+            .collect()
     }
 }
 
@@ -240,6 +289,51 @@ impl DlAdapter {
             .filter(|c| *c != bank::OWL_NOTHING)
             .map(str::to_owned)
             .collect())
+    }
+}
+
+/// The SHACL validator over the tree's statements, one graph serving as data and as shapes, as the W3C suite does.
+pub struct ShaclAdapter;
+
+impl ShaclAdapter {
+    fn show(node: &Node) -> String {
+        match node {
+            Node::NamedNode(iri) => iri.as_str().to_owned(),
+            Node::Literal(literal) => literal.value().to_owned(),
+            _ => bank::ANONYMOUS.to_owned(),
+        }
+    }
+
+    fn severity(level: &Level) -> Severity {
+        match level {
+            Level::Violation => Severity::Error,
+            Level::Warning => Severity::Warning,
+            _ => Severity::Info,
+        }
+    }
+
+    /// Every result of validating `statements` (N-Triples) against the shapes it holds, sorted.
+    ///
+    /// # Errors
+    /// The statements do not parse, a shape is not one the validator supports, or validation fails.
+    pub fn violations(self, statements: &str) -> Result<Vec<Violation>, String> {
+        let dataset = parse_ntriples_to_dataset(statements).map_err(|e| format!("{e:?}"))?;
+        let shapes = from_dataset_with_base(&dataset, None, &[], None, None, &ShapesImports::default())
+            .map_err(|e| format!("{e:?}"))?;
+        let report = validate_dataset(&dataset, &shapes).map_err(|e| format!("{e:?}"))?;
+        let mut violations: Vec<Violation> = (report.results.iter())
+            .map(|r| Violation {
+                focus: Self::show(&r.focus_node),
+                component: r.source_constraint_component.as_str().to_owned(),
+                path: r.result_path.as_ref().map(Self::show),
+                value: r.value.as_ref().map(Self::show),
+                severity: Self::severity(&r.severity),
+                message: r.messages.first().map(|m| m.value().to_owned()),
+            })
+            .collect();
+        violations.sort();
+        violations.dedup();
+        Ok(violations)
     }
 }
 

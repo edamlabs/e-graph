@@ -2,7 +2,7 @@
 
 use engine::{Domain, Emit, Harvest, Reading, Source, Want};
 
-use crate::adapters::{DlAdapter, RdfAdapter};
+use crate::adapters::{DlAdapter, RdfAdapter, ShaclAdapter};
 use crate::bank;
 use crate::facts::Facts;
 use crate::model::{Entry, Ontologies};
@@ -79,7 +79,11 @@ impl Domain for Ontology {
             cap: bank::INDIVIDUALS,
         };
         let mut graph = ontologies.graph();
-        graph.signals = rules::run(&ontologies);
+        let shacl = ontologies
+            .shacl()
+            .map(|statements| ShaclAdapter.violations(&statements));
+        let found = rules::shacl(&ontologies, shacl.as_ref(), &graph);
+        graph.signals = rules::run(&ontologies).into_iter().chain(found).collect();
         Emit {
             graph,
             view: view::of(self.reading),

@@ -25,6 +25,9 @@ exceptions = [
     { allow = ["LGPL-3.0"], crate = "horned-owl" },
     { allow = ["LGPL-3.0"], crate = "horned-catalog" },
     { allow = ["LGPL-3.0"], crate = "horned-pretty-rdf" },
+    # ### purrdf-shapes, the SHACL validator the bench chose (98/98 W3C Core): two of its crates add open licences.
+    { allow = ["CC-BY-4.0"], crate = "purrdf-hash" },
+    { allow = ["ICU"], crate = "purrdf-lex" },
 ]
 
 ##### BANS #####
@@ -47,6 +50,7 @@ deny = [
     { crate = "tiktoken-rs", wrappers = ["filesystem"] },
     # The OWL reasoner and its LGPL reader are reached only by the ontology domain.
     { crate = "rustdl", wrappers = ["ontology"] },
+    { crate = "purrdf-shapes", wrappers = ["ontology"] },
     # The triple stores' client and RDF parsers are reachable only through their driver.
     { crate = "oxigraph", wrappers = ["sparql", "integration"] },
     { crate = "ureq", wrappers = ["sparql"] },
