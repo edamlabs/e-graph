@@ -415,7 +415,8 @@
         "hasCycles",
         "insideLinks",
         "branchLinks",
-        "threadLinks"
+        "threadLinks",
+        "otherLinks"
       ],
       "properties": {
         "ranks": {
@@ -432,6 +433,9 @@
           "type": "number"
         },
         "threadLinks": {
+          "type": "number"
+        },
+        "otherLinks": {
           "type": "number"
         },
         "overBudget": {

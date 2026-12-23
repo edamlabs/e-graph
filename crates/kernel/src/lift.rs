@@ -24,6 +24,8 @@ pub(crate) struct Lift {
     pub first: BTreeMap<(usize, usize), (usize, usize)>,
     /// Weight of ordering relations that stay inside one container.
     pub inside: f64,
+    /// Weight of links whose label does not order: the fourth term of the split.
+    pub other: f64,
 }
 
 impl Lift {
@@ -33,7 +35,7 @@ impl Lift {
         let orders = |label: &str| ordering.as_ref().is_none_or(|set| set.contains(label));
         let mut raw: Vec<(usize, usize, &str, f64)> = Vec::new();
         let mut ordered: Vec<Relation> = Vec::new();
-        let mut inside = 0.0;
+        let (mut inside, mut other) = (0.0, 0.0);
         graph.edges.iter().zip(&tree.ends).for_each(|(edge, &(from, to))| {
             let unit = catalog.unit[from].zip(catalog.unit[to]);
             // ### An edge inside one aggregate is no link, so the stats leave it out too: their split sums the links.
@@ -41,20 +43,19 @@ impl Lift {
             if let Some((a, b)) = unit.filter(|_| !folded) {
                 raw.push((a, b, edge.label.as_str(), edge.weight));
             }
-            match (
-                orders(&edge.label) && !folded,
-                catalog.container[from],
-                catalog.container[to],
-            ) {
-                (true, Some(a), Some(b)) if a == b => inside += edge.weight,
-                (true, Some(a), Some(b)) => {
-                    ordered.push(Relation {
+            // ### The split sums the links, so only an edge that became a link is counted: one with a container end is not.
+            match (unit.filter(|_| !folded), orders(&edge.label)) {
+                (None, _) => {}
+                (Some(_), false) => other += edge.weight,
+                (Some(link), true) => match (catalog.container[from], catalog.container[to]) {
+                    (Some(a), Some(b)) if a == b => inside += edge.weight,
+                    (Some(a), Some(b)) => ordered.push(Relation {
                         ends: (a, b),
                         weight: edge.weight,
-                        link: unit.unwrap_or((usize::MAX, usize::MAX)),
-                    });
-                }
-                _ => {}
+                        link,
+                    }),
+                    _ => {}
+                },
             }
         });
         // ### Stable sort, then runs summed in edge order: the sums a map per key gave, in O(E log E).
@@ -78,6 +79,7 @@ impl Lift {
             edges,
             first,
             inside,
+            other,
         }
     }
 }

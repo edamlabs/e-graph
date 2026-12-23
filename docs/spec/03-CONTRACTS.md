@@ -167,7 +167,7 @@ The structure already computed. Internal references are indices into the arrays 
     { "id": "s1", "kind": "complexity/function", "severity": "warning", "message": "…",
       "containers": [], "units": [], "elements": [0], "links": [] }
   ],
-  "stats": { "ranks": 3, "hasCycles": false, "insideLinks": 0, "branchLinks": 2, "threadLinks": 1 },
+  "stats": { "ranks": 3, "hasCycles": false, "insideLinks": 0, "branchLinks": 2, "threadLinks": 1, "otherLinks": 0 },
   "theme": { "name": "blossom" }
 }
 ```
@@ -202,7 +202,7 @@ Other fields:
 - `links`: relations between units, already lifted (an edge between elements is lifted to their units). Used for highlighting on selection.  A relation between two units of one aggregate is not a link: an aggregate never links to itself.
 - `threads`: aggregated relations between containers that are not branches.
 - `containers[].rollup` and `units[].rollup`: each key a namespace declares an aggregation for, over the node itself and everything below it in the containment, folded content included. A key with no value anywhere below is absent. `count` is the number of nodes carrying the key, `sum`, `min` and `max` the number, `any` and `all` the boolean, `set` the distinct scalars sorted (null, booleans, numbers, text; an array contributes its members). Elements have no rollup, and an aggregated unit has neither `annotations` nor `rollup`: it stands for many, and the container's rollup carries the real figures.
-- `stats.insideLinks`, `branchLinks`, `threadLinks`: how many `links` fall inside a container, on a branch or on a thread. They must add up to the total weight of `links`.
+- `stats.insideLinks`, `branchLinks`, `threadLinks`, `otherLinks`: the weight of the `links` that order and fall inside a container, on a branch or on a thread, and of those that do not order (a label outside `strategy.relations`). The four must add up to the total weight of `links`.
 
 ## Order within the projection
 

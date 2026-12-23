@@ -176,7 +176,7 @@ fn unit_budget_emits_no_self_link_for_an_edge_inside_an_aggregate() {
     assert!(p.units.iter().any(|u| u.aggregated));
     assert!(p.links.iter().all(|l| l.from != l.to));
     let s = &p.stats;
-    let split = s.inside_links.0 + s.branch_links.0 + s.thread_links.0;
+    let split = s.inside_links.0 + s.branch_links.0 + s.thread_links.0 + s.other_links.0;
     let drawn: f64 = p.links.iter().map(|l| l.weight.0).sum();
     assert!((split - drawn).abs() < 1e-9, "stats {split} vs links {drawn}");
 }
