@@ -217,6 +217,22 @@ fn run_walk<D: Domain>(domain: &D, root: &Path) -> Result<Walked, Error> {
     Ok(walked)
 }
 
+/// A file named as the root: its directory is the tree's base, the file alone is walked, whatever ignore files say of it.
+fn run_walk_file<D: Domain>(domain: &D, file: &Path) -> Option<(PathBuf, Walked)> {
+    let name = file.file_name()?.to_string_lossy().into_owned();
+    let base = file
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .map_or_else(|| PathBuf::from("."), Path::to_path_buf);
+    let want = domain.wants(&name);
+    let walked = Walked {
+        dirs: vec![String::new()],
+        files: (want != Want::Skip).then_some((name, want)).into_iter().collect(),
+        error: None,
+    };
+    Some((base, walked))
+}
+
 fn run_read(root: &Path, path: String, reading: Reading) -> Result<(Source, Vec<u8>), Error> {
     let at = root.join(&path);
     let bytes = fs::read(&at).map_err(|source| Error { path: at, source })?;
@@ -240,7 +256,16 @@ type Parsed<D, X> = Result<(Harvest<<D as Domain>::Facts>, Vec<X>), Error>;
 
 /// One walk, parallel read and parse (`beside` runs on each source in the same task), the notes read.
 fn run_harvest<D: Domain, X: Send>(domain: &D, root: &Path, beside: &(impl Fn(&Source) -> X + Sync)) -> Parsed<D, X> {
-    let Walked { dirs, files, .. } = run_walk(domain, root)?;
+    let title = root
+        .canonicalize()
+        .ok()
+        .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
+        .unwrap_or_default();
+    let (base, Walked { dirs, files, .. }) = match root.is_file().then(|| run_walk_file(domain, root)).flatten() {
+        Some(single) => single,
+        None => (root.to_path_buf(), run_walk(domain, root)?),
+    };
+    let root = base.as_path();
     let (wanted, marked): (Vec<_>, Vec<_>) = files.into_iter().partition(|(_, want)| *want == Want::Parse);
     let reading = domain.reads();
     let mut parsed = wanted
@@ -259,11 +284,6 @@ fn run_harvest<D: Domain, X: Send>(domain: &D, root: &Path, beside: &(impl Fn(&S
         .into_iter()
         .map(|(path, _)| run_read(root, path, Reading::Text).map(|(source, _)| source))
         .collect::<Result<Vec<_>, Error>>()?;
-    let title = root
-        .canonicalize()
-        .ok()
-        .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
-        .unwrap_or_default();
     Ok((
         Harvest {
             title,
@@ -275,7 +295,8 @@ fn run_harvest<D: Domain, X: Send>(domain: &D, root: &Path, beside: &(impl Fn(&S
     ))
 }
 
-/// Run a domain over the tree at `root`: one walk, parallel read and parse, one emit.
+/// Run a domain over the tree at `root`: one walk, parallel read and parse, one emit. A file as `root` is a tree of
+/// that file alone, titled by its name, read whatever an ignore file beside it says.
 ///
 /// # Errors
 /// A directory or file of the tree that cannot be read.

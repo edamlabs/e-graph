@@ -106,3 +106,21 @@ Used by:
   with `cpd-core::detect`, so its tokens and clones are jscpd's own.
 - `crates/domains/code/src/rules/duplicate.rs` ports the glue of `cpd-finder` 0.1.23 (`orchestrate.rs`: the file
   filters, the single-format preparation, the pool per format); no code of `cpd-finder` is linked.
+
+## horned-owl, horned-catalog, horned-pretty-rdf (LGPL-3.0)
+
+[phillord/horned-owl](https://github.com/phillord/horned-owl), by Phillip Lord: horned-owl 7.1.0, horned-catalog 2.0.0,
+horned-pretty-rdf 2.0.4, LGPL-3.0. They reach the build through [rustdl](https://github.com/MaastrichtU-IDS/rustdl)
+0.8.0 (Apache-2.0 OR MIT) under the `reason` feature, on by default, and are linked statically into the `egraph`
+binary and the `egraph` wheel. They are used unmodified. Every other line of e-graph is public under MIT in this
+repository, so a recipient can rebuild either artifact against a modified horned-owl: a `[patch.crates-io]` entry
+naming it, then `cargo build --release -p cli` or `maturin build --release` in `crates/bindings/python`. A build with
+`--no-default-features` contains none of them. The licence texts are those of the GNU LGPL 3.0 and GPL 3.0, shipped
+with horned-owl's sources.
+
+## purrdf-hash, purrdf-lex (CC-BY-4.0, ICU)
+
+[Blackcat-Informatics/purrdf](https://github.com/Blackcat-Informatics/purrdf) 5.1.2, through purrdf-shapes (the SHACL
+validator). Their code is `MIT OR Apache-2.0 OR MulanPSL-2.0`. purrdf-hash and purrdf-lex carry the EFF word list
+under CC-BY-4.0 (Electronic Frontier Foundation); purrdf-lex also carries the GB18030 table under the ICU and
+Unicode-DFS-2016 licences (Unicode, Inc.). Their notices are in each crate's `licenses/` directory.

@@ -3,7 +3,7 @@
 
 use kernel::model::graph::Severity;
 
-/// The kind of a named property.
+/// The kind of a named property, in the order that settles a property stated with several: object, data, annotation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Kind {
     Object,

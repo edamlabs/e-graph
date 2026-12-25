@@ -236,3 +236,40 @@ fn a_symlink_loop_is_not_followed() {
     fs::remove_dir_all(&root).unwrap();
     assert_eq!(ids(&nodes), ["d:", "d:a", "f:a/x.txt"]);
 }
+
+#[test]
+fn a_file_as_root_is_a_tree_of_that_one_file_titled_by_its_name() {
+    let root = tree(
+        "file",
+        &[("keep.txt", b"kk"), ("other.txt", b"o"), ("n.md", b"n")],
+        &["sub"],
+    );
+    let emit = engine::run(&TEXT, &root.join("keep.txt")).unwrap();
+    let note = scan(&TEXT, &root.join("n.md"));
+    fs::remove_dir_all(&root).unwrap();
+    assert_eq!(emit.graph.title.as_deref(), Some("keep.txt"));
+    assert_eq!(ids(&emit.graph.nodes), ["d:", "f:keep.txt"]);
+    assert!((metric(&emit.graph.nodes, "f:keep.txt", "seen") - 2.0).abs() < f64::EPSILON);
+    assert_eq!(ids(&note), ["d:", "n:n.md"]);
+}
+
+#[test]
+fn a_file_as_root_is_read_even_when_an_ignore_file_beside_it_excludes_it() {
+    let root = tree("named", &[(".gitignore", b"keep.txt\n"), ("keep.txt", b"k")], &[]);
+    let named = scan(
+        &Probe {
+            ignores: true,
+            reads: Reading::Text,
+        },
+        &root.join("keep.txt"),
+    );
+    fs::remove_dir_all(&root).unwrap();
+    assert_eq!(ids(&named), ["d:", "f:keep.txt"]);
+}
+
+#[test]
+fn a_missing_root_is_an_error_naming_it() {
+    let missing = std::env::temp_dir().join(format!("engine-walk-missing-{}", std::process::id()));
+    let error = engine::run(&TEXT, &missing).err().unwrap();
+    assert_eq!(error.path, missing);
+}

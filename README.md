@@ -29,6 +29,7 @@ modules, files, function measures and import edges, in a fraction of Archify's t
 
 ```sh
 egraph scan <repo> --language py --out out/      # graph.json + view.json (--depth N: container levels drawn, 1 = modules)
+egraph scan pizza.owl --domain ontology --out out/   # a file is a tree of that file alone, in every domain
 egraph project --graph out/graph.json --view out/view.json --out out/projection.json
 egraph scan <repo> --out out/ --annotators annotators.toml   # plug annotators in (any language, over stdio); heavy ones run as jobs
 ```

@@ -100,14 +100,16 @@ export const createRenderer = (host, projection, options = {}) => {
 
   const emit = (type, payload) => handlers[type].forEach((fn) => fn(payload));
 
+  /** What height means under each strategy: the layer the kernel ranks, the nesting depth under containment. */
+  const HEIGHTS = Object.freeze({ containment: 'legendDepth' });
   const swatch = (color, text, cls = '') => el('span', {}, el('i', { class: cls, style: `background:${color}` }), text);
-  const drawLegend = (theme) =>
+  const drawLegend = (theme, strategy) =>
     legend.replaceChildren(
       swatch(theme.palette.element, t('legendPlain')),
       swatch(theme.severities.info, t('legendInfo')),
       swatch(theme.severities.warning, t('legendWarning')),
       el('span', { text: t('legendSize') }),
-      el('span', { text: t('legendHeight') }),
+      el('span', { class: 'egraph-height', text: t(HEIGHTS[strategy] ?? 'legendHeight') }),
       swatch(theme.palette.thread, t('legendThread'), 'thread'),
     );
 
@@ -211,7 +213,7 @@ export const createRenderer = (host, projection, options = {}) => {
     teardown();
     const theme = resolveTheme(themeSpec(next, options.theme));
     stage.querySelector('.egraph-fallback')?.remove();
-    drawLegend(theme);
+    drawLegend(theme, next.strategy);
     const layoutResult = layout(next, config);
     const built = buildParticles(next, layoutResult, theme, config);
     const consistent = consistency(next, built);

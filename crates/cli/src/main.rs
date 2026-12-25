@@ -83,7 +83,7 @@ enum Command {
     },
     /// Read a source tree through a domain and write its graph.json and view.json.
     Scan {
-        /// The root of the tree.
+        /// The root of the tree: a directory, or one file read as a tree of that file alone.
         root: PathBuf,
         /// The domain that reads it.
         #[arg(long, default_value = "code")]
@@ -199,7 +199,7 @@ impl Files {
     fn ontology(&self) -> Result<Ontology, Failure> {
         (!self.reason)
             .then(|| Ontology::default().with_reading(self.reading))
-            .ok_or_else(|| Failure("reason", UNREASONED.to_owned()))
+            .ok_or_else(|| Failure(DoorCode::Reason.as_str(), UNREASONED.to_owned()))
     }
 }
 
@@ -268,14 +268,14 @@ fn scan(job: &Scan<'_>) -> Result<(), Failure> {
         .annotators
         .map(|path| Config::load(path).map(|config| config.registry()))
         .transpose()
-        .map_err(|e| Failure("annotators", e.to_string()))?;
+        .map_err(|e| Failure(DoorCode::Annotators.as_str(), e.to_string()))?;
     let registry = loaded.as_ref().map(|l| &l.registry);
     let settings = job
         .config
         .map(|path| {
             fs::read_to_string(path)
                 .map_err(|e| Failure(DoorCode::Io.as_str(), format!("{}: {e}", path.display())))
-                .and_then(|text| Settings::parse(&text).map_err(|e| Failure("config", e.to_string())))
+                .and_then(|text| Settings::parse(&text).map_err(|e| Failure(DoorCode::Config.as_str(), e.to_string())))
         })
         .transpose()?
         .unwrap_or_default();
@@ -379,7 +379,7 @@ fn serve(door: &Serve<'_>) -> Result<(), Failure> {
         .annotators
         .map(|path| Config::load(path).map(|config| config.registry()))
         .transpose()
-        .map_err(|e| Failure("annotators", e.to_string()))?;
+        .map_err(|e| Failure(DoorCode::Annotators.as_str(), e.to_string()))?;
     let root = door
         .root
         .map(|root| {

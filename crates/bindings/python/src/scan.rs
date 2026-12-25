@@ -41,9 +41,10 @@ fn ontology(reading: Reading, reason: bool) -> PyResult<Ontology> {
         .ok_or_else(|| PyValueError::new_err(UNREASONED))
 }
 
-/// The tree at `root` through `domain` as `graph/0.1` and `view/0.1` JSON text. Filesystem: hidden entries and what
-/// ignore files exclude only when asked, tokens counted by `tokens` (`estimate` or `o200k`). Ontology: classes read by
-/// `reading` (`containment` or `layers`), each file classified by the OWL 2 DL reasoner when `reason`. Runs off the GIL.
+/// The tree at `root` (a directory, or one file read alone) through `domain` as `graph/0.1` and `view/0.1` JSON text.
+/// Filesystem: hidden entries and what ignore files exclude only when asked, tokens counted by `tokens` (`estimate` or
+/// `o200k`). Ontology: classes read by `reading` (`containment` or `layers`), each file classified by the OWL 2 DL
+/// reasoner when `reason`. Runs off the GIL.
 ///
 /// # Errors
 /// An unknown domain, token count or reading, `reason` on a build without the reasoner, or a tree that cannot be

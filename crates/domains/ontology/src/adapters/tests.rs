@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use oxrdfio::RdfFormat;
 
 use crate::adapters::{RdfAdapter, ShaclAdapter, Syntax};
+use crate::facts::Kind;
 
 pub(crate) fn corpus(path: &str) -> Vec<u8> {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../tests/resources/domains/ontology");
@@ -200,4 +201,30 @@ fn statements_name_blank_nodes_the_same_on_every_read() {
     assert_eq!(blanks("f0"), blanks("f0"));
     assert_ne!(blanks("f0").len(), 0);
     assert!(blanks("f3").iter().all(|b| b.starts_with("f3b")));
+}
+
+#[test]
+fn a_property_of_several_kinds_keeps_object_then_data_then_annotation_whatever_the_order() {
+    let kinds = |body: &str| {
+        let text = format!("@prefix owl: <http://www.w3.org/2002/07/owl#> . @prefix : <http://x/> .\n{body}");
+        (RdfAdapter.read(text.as_bytes()).properties.into_iter())
+            .map(|p| (p.iri, p.kind))
+            .collect::<Vec<_>>()
+    };
+    let expected = [
+        ("http://x/p".to_owned(), Kind::Object),
+        ("http://x/q".to_owned(), Kind::Data),
+    ];
+    assert_eq!(
+        kinds(
+            ":p a owl:AnnotationProperty , owl:ObjectProperty . :q a owl:AnnotationProperty , owl:DatatypeProperty ."
+        ),
+        expected
+    );
+    assert_eq!(
+        kinds(
+            ":p a owl:ObjectProperty , owl:AnnotationProperty . :q a owl:DatatypeProperty , owl:AnnotationProperty ."
+        ),
+        expected
+    );
 }

@@ -18,6 +18,8 @@ const READINGS = ['containment', 'layers'];
 /** The trunk each reading must grow from: the root under containment; under layers, whichever layer the layout weighs. */
 const TRUNKS = { containment: 'tree:', layers: expect.any(String) };
 const CYCLE = 'subclass-cycle:http://purl.org/dc/terms/AgentClass';
+/** What the legend says height is: nesting depth under containment, the dependency layer otherwise. */
+const HEIGHTS = { containment: 'height = nesting depth', layers: 'height = dependency layer' };
 
 const egraph = (...args) => {
   const run = spawnSync(CLI, args, { cwd: HOME, encoding: 'utf8' });
@@ -67,9 +69,10 @@ test.describe('a tree of ontologies is drawn under both readings', { tag: '@inte
     test(`${reading}: drawn consistent, a flower per term`, async ({ page }) => {
       const src = `/${OUT}/${reading}/projection.json`;
       await page.emulateMedia({ reducedMotion: 'reduce' });
-      const { errors } = await open(page, { src });
+      const { errors } = await open(page, { src, locale: 'en' });
       expect(errors).toEqual([]);
       expect((await state(page)).egraphConsistent).toBe('true');
+      await expect(page.locator('.egraph-height')).toHaveText(HEIGHTS[reading]);
       const laid = await placed(page, src);
       expect(laid.trunk).toEqual(TRUNKS[reading]);
       expect(laid.units).toBeGreaterThan(0);

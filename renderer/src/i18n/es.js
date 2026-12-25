@@ -9,6 +9,7 @@ export const es = Object.freeze({
   legendWarning: 'señal de aviso',
   legendSize: 'punto mayor = elemento mayor',
   legendHeight: 'altura = capa de dependencia',
+  legendDepth: 'altura = profundidad de anidamiento',
   legendThread: 'hilo: otra dependencia entre contenedores',
   hint: 'Arrastra para girar · rueda para acercar · doble clic para restablecer · un clic selecciona, la cámara se queda',
   canvas: 'Una proyección dibujada como un árbol. El tronco es el contenedor del que más dependen los demás; la altura es la capa de dependencia; cada unidad es una flor y cada elemento un punto en ella. El panel lateral lista las mismas cifras.',
