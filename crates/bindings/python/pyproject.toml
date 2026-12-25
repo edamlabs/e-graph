@@ -21,6 +21,8 @@ dev = [
 
 [tool.maturin]
 module-name = "egraph"
+# The published wheel carries the reasoner: pip cannot choose a compiled feature at install, so the wheel chooses it.
+features = ["reason"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

@@ -39,6 +39,8 @@ oxrdf = "0.3.6"
 oxrdfio = "0.2.8"
 purrdf-shapes = "=5.1.2"
 rustdl = "=0.8.0"
+### The OWL syntaxes beside RDF (functional, Manchester, OWL/XML, OBO), read by horned-owl: the version rustdl resolves, never its `remote` feature, so an import is never fetched.
+horned-owl = { version = "=7.1.0", default-features = false }
 oxc_allocator = "=0.163.0"
 oxc_ast = "=0.163.0"
 oxc_ast_visit = "=0.163.0"

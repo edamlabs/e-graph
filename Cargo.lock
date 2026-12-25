@@ -1829,10 +1829,12 @@ name = "ontology"
 version = "0.1.0"
 dependencies = [
  "engine",
+ "horned-owl",
  "kernel",
  "oxrdf",
  "oxrdfio",
  "purrdf-shapes",
+ "rayon",
  "rustdl",
  "serde_json",
 ]

@@ -54,8 +54,21 @@ features:
       Deterministic rules over the merged files: subclass cycles by the core's SCC, live classes without a label,
       deprecated classes still leaned on. With `--reason` (CLI) or `reason=True` (Python) each file is classified by
       rustdl, the OWL 2 DL reasoner the bench chose; its empty classes equal the HermiT oracle on pizza and koala, and a
-      file it cannot classify is named with why. When a file of the tree states SHACL terms, purrdf-shapes validates
-      the tree's shapes and individuals as one graph; three W3C Core cases equal their expected reports.
+      file it cannot classify is named with why. Each file is classified with the closure of its imports inside the
+      tree (TODO_syntax#3), and a closure of unchanged files is read from the reasoner's cache (TODO_syntax#4). When a
+      file of the tree states SHACL terms, purrdf-shapes validates the tree's shapes and individuals as one graph;
+      three W3C Core cases equal their expected reports.
     kind: feature
     since: unknown
     plan: TODO_ontology#7
+
+  - id: ontology.syntaxes
+    title: "The ontology domain reads OWL functional, Manchester, OWL/XML and OBO into the facts RDF gives, under the owl feature"
+    description: >-
+      horned-owl 7.1.0, chosen by bench over fastobo, streams each syntax in file order, a fault keeping what came
+      before it. GO read from OBO equals GO read from RDF/XML on classes, superclass pairs, restrictions and
+      deprecations; ofn, omn and owx round trips of seven corpus files equal the RDF reading. Built only with the
+      `owl` feature (or `reason`); without it the four syntaxes stay named and unread.
+    kind: feature
+    since: unknown
+    plan: TODO_syntax#2

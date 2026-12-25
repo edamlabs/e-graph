@@ -2,7 +2,7 @@
 //! its primary superclass and holding one term, every named superclass, restriction and extra type an edge between
 //! terms, so `containment` folds the hierarchy and `dependency-layers` orders it.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use kernel::model::annotation::{Annotations, Namespace, Values};
 use kernel::model::graph::{self, Edge, Graph, Node};
@@ -312,6 +312,34 @@ impl Ontologies {
             rollup: bank::ROLLUP.iter().map(|&(key, how)| (key.to_owned(), how)).collect(),
             schema: None,
         }
+    }
+
+    /// Each file with what it imports inside the tree, transitively: the indices of the files reasoned over together,
+    /// the file first, then the rest in tree order. An ontology IRI belongs to the first file stating it; an import the tree does not hold is not followed.
+    #[must_use]
+    pub fn closures(&self) -> Vec<Vec<usize>> {
+        let mut stating: HashMap<&str, usize> = HashMap::new();
+        self.files.iter().enumerate().for_each(|(i, entry)| {
+            if let Some(iri) = &entry.facts.ontology {
+                stating.entry(iri).or_insert(i);
+            }
+        });
+        (0..self.files.len())
+            .map(|start| {
+                let mut reached = BTreeSet::from([start]);
+                let mut frontier = vec![start];
+                while let Some(at) = frontier.pop() {
+                    let next = (self.files[at].facts.imports.iter())
+                        .filter_map(|iri| stating.get(iri.as_str()).copied())
+                        .filter(|i| reached.insert(*i))
+                        .collect::<Vec<_>>();
+                    frontier.extend(next);
+                }
+                std::iter::once(start)
+                    .chain(reached.into_iter().filter(|&i| i != start))
+                    .collect()
+            })
+            .collect()
     }
 
     /// What SHACL validates, as N-Triples, when some file holds shapes: every kept file's statements but its

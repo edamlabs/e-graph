@@ -48,8 +48,9 @@ deny = [
     { crate = "file-format", wrappers = ["filesystem"] },
     { crate = "linguist", wrappers = ["filesystem"] },
     { crate = "tiktoken-rs", wrappers = ["filesystem"] },
-    # The OWL reasoner and its LGPL reader are reached only by the ontology domain.
+    # The OWL reasoner and its LGPL reader are reached only by the ontology domain; the reader also reads the OWL syntaxes.
     { crate = "rustdl", wrappers = ["ontology"] },
+    { crate = "horned-owl", wrappers = ["ontology", "rustdl", "owl-dl-reasoner", "owl-dl-core"] },
     { crate = "purrdf-shapes", wrappers = ["ontology"] },
     # The triple stores' client and RDF parsers are reachable only through their driver.
     { crate = "oxigraph", wrappers = ["sparql", "integration"] },

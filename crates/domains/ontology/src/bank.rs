@@ -87,15 +87,6 @@ pub const OWL_DEPRECATED_CLASS: &str = "http://www.w3.org/2002/07/owl#Deprecated
 pub const OWL_DEPRECATED_PROPERTY: &str = "http://www.w3.org/2002/07/owl#DeprecatedProperty";
 pub const OWL_ON_PROPERTY: &str = "http://www.w3.org/2002/07/owl#onProperty";
 pub const OWL_SOME_VALUES_FROM: &str = "http://www.w3.org/2002/07/owl#someValuesFrom";
-/// The cardinality restrictions, qualified or not: a tableau builds one successor per unit of their bound.
-pub const OWL_CARDINALITIES: [&str; 6] = [
-    "http://www.w3.org/2002/07/owl#cardinality",
-    "http://www.w3.org/2002/07/owl#minCardinality",
-    "http://www.w3.org/2002/07/owl#maxCardinality",
-    "http://www.w3.org/2002/07/owl#qualifiedCardinality",
-    "http://www.w3.org/2002/07/owl#minQualifiedCardinality",
-    "http://www.w3.org/2002/07/owl#maxQualifiedCardinality",
-];
 /// The largest cardinality the reasoner is handed: rustdl allocates per unit of a bound, and 10^6 aborts the process
 /// (4 TB asked) where no unwind can catch it, so a file above the cap is not classified and says why.
 pub const CARDINALITY_CAP: u64 = 1000;
@@ -114,23 +105,28 @@ pub const VOCABULARIES: [&str; 3] = [
 
 /// The UTF-8 byte order mark, skipped before a file's syntax is read.
 pub const BOM: &[u8] = b"\xEF\xBB\xBF";
-/// How each syntax the domain does not read as RDF begins, and the word it is named by in `error`.
+/// The names of the syntaxes that are not RDF; `error` names them when the file is not read.
+pub const FUNCTIONAL: &str = "OWL functional syntax";
+pub const MANCHESTER: &str = "Manchester syntax";
+pub const OBO: &str = "OBO";
+pub const OWL_XML: &str = "OWL/XML";
+/// How each syntax the domain does not read as RDF begins, and the word it is named by.
 pub const FOREIGN: [(&str, &str); 7] = [
-    ("Prefix(", "OWL functional syntax"),
-    ("Ontology(", "OWL functional syntax"),
-    ("Prefix:", "Manchester syntax"),
-    ("Ontology:", "Manchester syntax"),
-    ("format-version:", "OBO"),
-    ("ontology:", "OBO"),
-    ("<Ontology", "OWL/XML"),
+    ("Prefix(", FUNCTIONAL),
+    ("Ontology(", FUNCTIONAL),
+    ("Prefix:", MANCHESTER),
+    ("Ontology:", MANCHESTER),
+    ("format-version:", OBO),
+    ("ontology:", OBO),
+    ("<Ontology", OWL_XML),
 ];
 /// How RDF/XML and JSON-LD begin; anything else is read as Turtle, which N-Triples is a subset of.
 pub const XML: &str = "<";
 pub const JSON: [&str; 2] = ["{", "["];
 
 /// The extensions of the files a scan parses; which syntax each holds is read from its bytes.
-pub const EXTENSIONS: [&str; 12] = [
-    "owl", "rdf", "ttl", "nt", "n3", "nq", "trig", "jsonld", "xml", "owx", "omn", "ofn",
+pub const EXTENSIONS: [&str; 13] = [
+    "owl", "rdf", "ttl", "nt", "n3", "nq", "trig", "jsonld", "xml", "owx", "omn", "ofn", "obo",
 ];
 
 /// The words a reading is named by at the doors.
@@ -147,6 +143,17 @@ pub const TITLE_DEPRECATED_IN_USE: &str = "Deprecated class still a superclass o
 pub const UNSATISFIABLE: &str = "unsatisfiable";
 pub const TITLE_UNSATISFIABLE: &str = "Class the OWL 2 DL reasoner proves empty:";
 pub const UNREASONED: &str = "unreasoned";
+/// The reasoner a cache entry was found by: the workspace pins rustdl to this version.
+pub const REASONER: &str = "rustdl@0.8.0";
+/// The keys of the reasoner's cache document.
+pub const CACHE_STAMP: &str = "stamp";
+pub const CACHE_CLOSURES: &str = "closures";
+pub const CACHE_UNSATISFIABLE: &str = "unsatisfiable";
+pub const CACHE_UNREASONED: &str = "unreasoned";
+/// The cache's file name in the directory a scan writes into.
+pub const CACHE_FILE: &str = "reason.json";
+/// How an unreasoned file names the import that stopped its classification.
+pub const IMPORTED: &str = "imports";
 pub const TITLE_UNREASONED: &str = "File the OWL 2 DL reasoner could not classify:";
 pub const SHACL_VIOLATION: &str = "shacl-violation";
 pub const TITLE_SHACL_VIOLATION: &str = "SHACL result:";

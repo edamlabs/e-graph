@@ -171,9 +171,9 @@ View: `containment` (default, the class tree) or `layers` (`dependency-layers` o
 
 | Fact | How | Why this one |
 | --- | --- | --- |
-| syntax | sniffed from the bytes, never the extension: RDF/XML, JSON-LD, Turtle (N-Triples within it); functional, Manchester, OWL/XML and OBO named and not read | the corpus holds functional syntax in `.owl` and Turtle in `.rdf` |
+| syntax | sniffed from the bytes, never the extension: RDF/XML, JSON-LD, Turtle (N-Triples within it); functional, Manchester, OWL/XML and OBO read by `horned-owl` 7.1.0 under the `owl` feature, named and unread without it | the corpus holds functional syntax in `.owl` and Turtle in `.rdf`; horned-owl equals the RDF form on GO and on ofn/omn/owx round trips, fastobo gives no restrictions |
 | triples | `oxrdfio` 0.2.8, strict; a fault keeps what came before it, beside the `error` | 547/549 W3C syntax tests, GO 733 ms / 3 MB; `lenient()` accepted 12 negative tests; sophia and horned-owl slower |
-| `unsatisfiable` | `rustdl` 0.8.0 (OWL 2 DL), per file, only with `--reason` / `reason=True` and in a build with the `reason` feature (default); other syntaxes rewritten to RDF/XML for its reader | exact on subclass and unsat over 12 cases against HermiT and ELK; GO 9.6 s |
+| `unsatisfiable` | `rustdl` 0.8.0 (OWL 2 DL), only with `--reason` / `reason=True` in a build with the `reason` feature (opt-in); each file with the closure of its imports inside the tree, in parallel, any syntax; a closure of unchanged files read from the cache (`<out>/reason.json`, `cache=`) | exact on subclass and unsat over 12 cases against HermiT and ELK; GO 6.8 s from `.owl`, 3.4 s from `.obo` |
 | `shacl-violation` | `purrdf-shapes` 5.1.2, when a file states SHACL terms: the files with shapes or individuals, minus `owl:imports`, plus every named superclass, as one data-and-shapes graph | 98/98 W3C SHACL Core; faster than `shacl` 0.3.50 with a quarter of its dependencies |
 
 Signals:
@@ -181,7 +181,7 @@ Signals:
 - `unlabelled`: a live class with no `rdfs:label` or `skos:prefLabel`.
 - `deprecated-in-use`: a deprecated class still used as a superclass or a filler.
 - `unsatisfiable`: error.
-- `unreasoned`: the reasoner could not classify the file.
+- `unreasoned`: the reasoner could not classify the file; an import that failed is named (`imports <path>: …`).
 - `shacl-violation`: lands on the class or the drawn individual, otherwise on the file stating it, otherwise on the
   tree.
 - `unvalidated`: the validator refused to run.
@@ -190,6 +190,11 @@ Evidence:
 - `.ergon/reports/ontology/bench/` (parse, reason, allianz) and `.ergon/reports/ontology/sparql.md`.
 - The decision of 2026-12-23.
 - GO (51 986 classes) scans in 2.0 s / 268 MB.
+- `.ergon/reports/ontology/bench/syntax.md`; the decision of 2026-12-25.
+
+Features, chosen as an extra is (`cargo add ontology --features reason`, `cargo install … --features reason`): none by
+default; `owl` reads the four syntaxes beside RDF; `reason` adds the reasoner and `owl`. The wheel is built with
+`reason` (pip cannot choose a compiled feature).
 
 ## Annotators
 

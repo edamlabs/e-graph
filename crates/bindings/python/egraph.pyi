@@ -92,5 +92,6 @@ def scan(
     tokens: Literal["estimate", "o200k"] = "estimate",
     reading: Literal["containment", "layers"] = "containment",
     reason: bool = False,
+    cache: str | PathLike[str] | None = None,
 ) -> tuple[str, str]:
-    """The tree at `root` through `domain`: its `graph/0.1` and `view/0.1` as JSON text."""
+    """The tree (or one file) at `root` through `domain`: its `graph/0.1` and `view/0.1` as JSON text."""

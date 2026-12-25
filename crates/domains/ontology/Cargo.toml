@@ -10,17 +10,22 @@ publish.workspace = true
 
 [dependencies]
 engine.workspace = true
+horned-owl = { workspace = true, optional = true }
 kernel.workspace = true
 oxrdf.workspace = true
 oxrdfio.workspace = true
 purrdf-shapes.workspace = true
+rayon = { workspace = true, optional = true }
 rustdl = { workspace = true, optional = true }
 serde_json.workspace = true
 
 [features]
-default = ["reason"]
-### The OWL 2 DL reasoner: rustdl, and horned-owl (LGPL-3.0) through it. Off, neither is fetched nor built.
-reason = ["dep:rustdl"]
+default = []
+### The OWL syntaxes beside RDF (functional, Manchester, OWL/XML, OBO), read by horned-owl (LGPL-3.0). Off, they stay named
+### and unread.
+owl = ["dep:horned-owl"]
+### The OWL 2 DL reasoner: rustdl, which rides on horned-owl. Off, neither is fetched nor built.
+reason = ["owl", "dep:rustdl", "dep:rayon"]
 
 [lints]
 workspace = true

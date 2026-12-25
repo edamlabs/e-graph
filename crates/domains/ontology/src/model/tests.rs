@@ -184,3 +184,27 @@ fn ids_escape_what_the_core_reserves() {
     let graph = ontologies.graph();
     assert!(graph.nodes.iter().any(|n| n.id == "class:http://x/a%23b"));
 }
+
+#[test]
+fn a_file_reasons_with_its_imports_inside_the_tree_transitively_and_nothing_outside() {
+    let file = |path: &str, ontology: &str, imports: &[&str]| Entry {
+        path: path.to_owned(),
+        hash: "h".to_owned(),
+        facts: Facts {
+            ontology: Some(iri(ontology)),
+            imports: imports.iter().map(|i| iri(i)).collect(),
+            ..Facts::default()
+        },
+    };
+    let tree = Ontologies {
+        title: "t".to_owned(),
+        files: vec![
+            file("a.ttl", "a", &["b", "outside"]),
+            file("b.ttl", "b", &["c"]),
+            file("c.ttl", "c", &["a"]),
+            file("d.ttl", "d", &[]),
+        ],
+        cap: 10,
+    };
+    assert_eq!(tree.closures(), [vec![0, 1, 2], vec![1, 0, 2], vec![2, 0, 1], vec![3]]);
+}
