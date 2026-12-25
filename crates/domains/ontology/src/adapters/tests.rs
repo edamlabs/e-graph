@@ -52,11 +52,17 @@ fn files_whose_extension_lies_are_read_by_their_bytes() {
         "the primer's own Turtle fault, read as Turtle"
     );
     assert_ne!(turtle_in_rdf.classes.len(), 0);
+}
+
+#[test]
+#[cfg(not(feature = "owl"))]
+fn without_the_owl_feature_the_foreign_syntaxes_stay_named_and_unread() {
     let functional_in_owl = RdfAdapter.read(&corpus("owlapi/obo/simple.owl"));
     assert_eq!(
         functional_in_owl.error.as_deref(),
         Some("OWL functional syntax: not read as RDF")
     );
+    assert_eq!(functional_in_owl.classes.len(), 0);
 }
 
 #[test]

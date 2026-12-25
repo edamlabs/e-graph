@@ -1,5 +1,6 @@
-//! One file's bytes read as RDF into its facts: the syntax sniffed from the content, never from the extension (the
-//! corpus holds functional syntax in `.owl` and Turtle in `.rdf`), the triples streamed once.
+//! One file's bytes read into its facts: the syntax sniffed from the content, never from the extension (the corpus
+//! holds functional syntax in `.owl` and Turtle in `.rdf`), RDF triples streamed once, the other OWL syntaxes by the
+//! `owl` feature.
 
 use std::collections::{HashMap, HashSet};
 
@@ -18,6 +19,8 @@ use purrdf_shapes::shapes::from_dataset_with_base;
 use purrdf_shapes::term::Term as Node;
 use purrdf_shapes::text_ingest::parse_ntriples_to_dataset;
 
+#[cfg(feature = "owl")]
+use crate::adapters::owl::OwlAdapter;
 use crate::facts::{Facts, Kind, Property, Restriction, Violation};
 
 /// How many bytes the sniff looks at.
@@ -27,7 +30,7 @@ const HEAD: usize = 4096;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Syntax {
     Rdf(RdfFormat),
-    /// A syntax the domain recognises and does not read yet, by its name.
+    /// A syntax that is not RDF, by its name: read by the `owl` feature, named and left unread without it.
     Foreign(&'static str),
 }
 
@@ -205,17 +208,25 @@ impl RdfAdapter {
         }
     }
 
+    #[cfg(feature = "owl")]
+    fn read_foreign(bytes: &[u8], name: &str) -> Facts {
+        OwlAdapter.read(bytes, name)
+    }
+
+    #[cfg(not(feature = "owl"))]
+    fn read_foreign(_bytes: &[u8], name: &str) -> Facts {
+        Facts {
+            error: Some(format!("{name}: not read as RDF")),
+            ..Facts::default()
+        }
+    }
+
     /// The facts of one file; a syntax error stops the read and is kept beside what came before it.
     #[must_use]
     pub fn read(self, bytes: &[u8]) -> Facts {
         let format = match Self::sniff(bytes) {
             Syntax::Rdf(format) => format,
-            Syntax::Foreign(name) => {
-                return Facts {
-                    error: Some(format!("{name}: not read as RDF")),
-                    ..Facts::default()
-                };
-            }
+            Syntax::Foreign(name) => return Self::read_foreign(bytes, name),
         };
         let body = bytes.strip_prefix(bank::BOM).unwrap_or(bytes);
         let mut collected = Collected::default();
@@ -317,6 +328,9 @@ impl ShaclAdapter {
 
 #[cfg(feature = "reason")]
 pub mod dl;
+
+#[cfg(feature = "owl")]
+pub mod owl;
 
 #[cfg(test)]
 pub(crate) mod tests;

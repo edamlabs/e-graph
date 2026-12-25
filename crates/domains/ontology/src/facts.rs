@@ -46,7 +46,7 @@ pub struct Facts {
     pub labels: Vec<(String, String)>,
     /// Terms marked `owl:deprecated true`.
     pub deprecated: Vec<String>,
-    /// Triples read.
+    /// Triples read; axioms, in the syntaxes that have none.
     pub triples: usize,
     /// Superclass expressions the domain does not draw: intersections, unions, anonymous or universal fillers.
     pub dropped: usize,

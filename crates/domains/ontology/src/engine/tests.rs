@@ -17,9 +17,9 @@ fn files_are_read_as_bytes() {
 #[test]
 fn a_scan_parses_ontology_extensions_only() {
     let domain = Ontology::default();
-    let parsed = ["a/b.owl", "c.TTL", "d.jsonld", "e.rdf", "f.ofn"].map(|path| domain.wants(path));
-    assert_eq!(parsed, [Want::Parse; 5]);
-    let skipped = ["README.md", "g.obo", "h"].map(|path| domain.wants(path));
+    let parsed = ["a/b.owl", "c.TTL", "d.jsonld", "e.rdf", "f.ofn", "g.obo"].map(|path| domain.wants(path));
+    assert_eq!(parsed, [Want::Parse; 6]);
+    let skipped = ["README.md", "h.obo.bak", "h"].map(|path| domain.wants(path));
     assert_eq!(skipped, [Want::Skip; 3]);
 }
 

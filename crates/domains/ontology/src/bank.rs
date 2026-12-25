@@ -114,23 +114,28 @@ pub const VOCABULARIES: [&str; 3] = [
 
 /// The UTF-8 byte order mark, skipped before a file's syntax is read.
 pub const BOM: &[u8] = b"\xEF\xBB\xBF";
-/// How each syntax the domain does not read as RDF begins, and the word it is named by in `error`.
+/// The names of the syntaxes that are not RDF; `error` names them when the file is not read.
+pub const FUNCTIONAL: &str = "OWL functional syntax";
+pub const MANCHESTER: &str = "Manchester syntax";
+pub const OBO: &str = "OBO";
+pub const OWL_XML: &str = "OWL/XML";
+/// How each syntax the domain does not read as RDF begins, and the word it is named by.
 pub const FOREIGN: [(&str, &str); 7] = [
-    ("Prefix(", "OWL functional syntax"),
-    ("Ontology(", "OWL functional syntax"),
-    ("Prefix:", "Manchester syntax"),
-    ("Ontology:", "Manchester syntax"),
-    ("format-version:", "OBO"),
-    ("ontology:", "OBO"),
-    ("<Ontology", "OWL/XML"),
+    ("Prefix(", FUNCTIONAL),
+    ("Ontology(", FUNCTIONAL),
+    ("Prefix:", MANCHESTER),
+    ("Ontology:", MANCHESTER),
+    ("format-version:", OBO),
+    ("ontology:", OBO),
+    ("<Ontology", OWL_XML),
 ];
 /// How RDF/XML and JSON-LD begin; anything else is read as Turtle, which N-Triples is a subset of.
 pub const XML: &str = "<";
 pub const JSON: [&str; 2] = ["{", "["];
 
 /// The extensions of the files a scan parses; which syntax each holds is read from its bytes.
-pub const EXTENSIONS: [&str; 12] = [
-    "owl", "rdf", "ttl", "nt", "n3", "nq", "trig", "jsonld", "xml", "owx", "omn", "ofn",
+pub const EXTENSIONS: [&str; 13] = [
+    "owl", "rdf", "ttl", "nt", "n3", "nq", "trig", "jsonld", "xml", "owx", "omn", "ofn", "obo",
 ];
 
 /// The words a reading is named by at the doors.
