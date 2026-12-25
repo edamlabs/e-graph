@@ -3,6 +3,13 @@
 use engine::{Domain, Emit, Harvest, Reading, Source, Want};
 
 #[cfg(feature = "reason")]
+use std::collections::BTreeMap;
+#[cfg(feature = "reason")]
+use std::path::PathBuf;
+
+#[cfg(feature = "reason")]
+use crate::adapters::cache::{CacheAdapter, Found};
+#[cfg(feature = "reason")]
 use crate::adapters::dl::DlAdapter;
 use crate::adapters::{RdfAdapter, ShaclAdapter};
 use crate::bank;
@@ -15,11 +22,13 @@ use rayon::prelude::*;
 
 /// The ontology domain: how its classes are read, and — built with `reason` — whether each file is classified by the
 /// OWL 2 DL reasoner.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Ontology {
     reading: view::Reading,
     #[cfg(feature = "reason")]
     reason: bool,
+    #[cfg(feature = "reason")]
+    cache: Option<PathBuf>,
 }
 
 impl Ontology {
@@ -37,6 +46,14 @@ impl Ontology {
         Self { reason, ..self }
     }
 
+    /// The same domain, keeping what the reasoner finds per closure of files in the file at `cache`: a closure whose
+    /// files did not change is not classified again. The graph is the same with or without it.
+    #[cfg(feature = "reason")]
+    #[must_use]
+    pub fn with_cache(self, cache: Option<PathBuf>) -> Self {
+        Self { cache, ..self }
+    }
+
     /// Whether a scan parses the file at `path`: by its extension, never its syntax.
     #[must_use]
     pub fn takes(path: &str) -> bool {
@@ -47,24 +64,29 @@ impl Ontology {
 
 #[cfg(feature = "reason")]
 impl Ontology {
-    /// Each file classified with what it imports inside the tree, in parallel; the kept bytes dropped after.
-    fn emit_reason(mut ontologies: Ontologies) -> Ontologies {
+    /// Each file classified with what it imports inside the tree, in parallel, unless the cache holds its closure; the
+    /// kept bytes dropped after, the cache rewritten with this tree's closures.
+    fn emit_reason(&self, mut ontologies: Ontologies) -> Ontologies {
+        let cache = CacheAdapter::open(self.cache.as_deref());
         let closures = ontologies.closures();
-        let found: Vec<Option<Result<Vec<String>, String>>> = closures
-            .par_iter()
-            .map(|closure| {
-                let files: Option<Vec<(&str, &[u8])>> = (closure.iter())
-                    .map(|&i| {
-                        (
-                            ontologies.files[i].path.as_str(),
-                            ontologies.files[i].facts.source.as_deref(),
-                        )
-                    })
-                    .map(|(path, bytes)| bytes.map(|b| (path, b)))
-                    .collect();
-                files.map(|files| DlAdapter.unsatisfiable(&files))
+        let keys: Vec<String> = (closures.iter())
+            .map(|closure| CacheAdapter::key(closure.iter().map(|&i| ontologies.files[i].hash.as_str())))
+            .collect();
+        let found: Vec<Option<Found>> = (closures.par_iter().zip(keys.par_iter()))
+            .map(|(closure, key)| {
+                cache.get(key).cloned().or_else(|| {
+                    let files: Option<Vec<(&str, &[u8])>> = (closure.iter())
+                        .map(|&i| &ontologies.files[i])
+                        .map(|entry| entry.facts.source.as_deref().map(|bytes| (entry.path.as_str(), bytes)))
+                        .collect();
+                    files.map(|files| DlAdapter.unsatisfiable(&files))
+                })
             })
             .collect();
+        let kept: BTreeMap<String, Found> = (keys.iter().zip(&found))
+            .filter_map(|(key, outcome)| Some((key.clone(), outcome.clone()?)))
+            .collect();
+        cache.keep(&kept);
         ontologies.files.iter_mut().zip(found).for_each(|(entry, found)| {
             entry.facts.source = None;
             match found {
@@ -121,7 +143,7 @@ impl Domain for Ontology {
             cap: bank::INDIVIDUALS,
         };
         #[cfg(feature = "reason")]
-        let ontologies = Self::emit_reason(ontologies);
+        let ontologies = self.emit_reason(ontologies);
         let mut graph = ontologies.graph();
         let shacl = ontologies
             .shacl()

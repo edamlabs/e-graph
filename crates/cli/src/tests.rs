@@ -7,7 +7,10 @@ fn reason_asked() -> Result<(), &'static str> {
         Ok(Cli {
             command: Command::Scan { files, .. },
             ..
-        }) => files.ontology().map(drop).map_err(|failure| failure.0),
+        }) => files
+            .ontology(std::path::Path::new("o"))
+            .map(drop)
+            .map_err(|failure| failure.0),
         _ => Err("not parsed as a scan"),
     }
 }

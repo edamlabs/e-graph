@@ -28,7 +28,10 @@ sparql.workspace = true
 tokio.workspace = true
 
 [features]
-default = ["reason"]
+### Nothing optional unless chosen, as an extra is: `--features owl` reads the OWL syntaxes beside RDF, `--features reason`
+### adds the OWL 2 DL reasoner (and owl).
+default = []
+owl = ["ontology/owl"]
 reason = ["ontology/reason"]
 
 [lints]

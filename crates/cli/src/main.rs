@@ -173,7 +173,8 @@ struct Files {
     /// Ontology: classes nested in their primary superclass (`containment`) or ordered by every one (`layers`).
     #[arg(long, default_value = "containment")]
     reading: Reading,
-    /// Ontology: classify each file by the OWL 2 DL reasoner and signal the classes it proves empty.
+    /// Ontology: classify each file with its imports by the OWL 2 DL reasoner and signal the classes it proves empty;
+    /// what it finds is kept in `<out>/reason.json`, and a closure of unchanged files is not classified again.
     #[arg(long)]
     reason: bool,
 }
@@ -191,12 +192,15 @@ impl Files {
         clippy::unnecessary_wraps,
         reason = "the build without `reason` refuses; one signature for both"
     )]
-    fn ontology(&self) -> Result<Ontology, Failure> {
-        Ok(Ontology::default().with_reading(self.reading).with_reason(self.reason))
+    fn ontology(&self, out: &Path) -> Result<Ontology, Failure> {
+        Ok(Ontology::default()
+            .with_reading(self.reading)
+            .with_reason(self.reason)
+            .with_cache(self.reason.then(|| out.join(ontology::bank::CACHE_FILE))))
     }
 
     #[cfg(not(feature = "reason"))]
-    fn ontology(&self) -> Result<Ontology, Failure> {
+    fn ontology(&self, _out: &Path) -> Result<Ontology, Failure> {
         (!self.reason)
             .then(|| Ontology::default().with_reading(self.reading))
             .ok_or_else(|| Failure(DoorCode::Reason.as_str(), UNREASONED.to_owned()))
@@ -444,7 +448,7 @@ fn run(command: Command) -> Result<(), Failure> {
             domain,
             root: &root,
             files: files.domain(),
-            terms: files.ontology()?,
+            terms: files.ontology(&out)?,
             language: &language,
             depth,
             out: &out,

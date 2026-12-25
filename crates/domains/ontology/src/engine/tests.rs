@@ -173,11 +173,11 @@ fn the_corpus_cycle_is_found_in_dublin_core() {
     assert_eq!(cycles, [vec!["class:http://purl.org/dc/terms/AgentClass".to_owned()]]);
 }
 
-/// The graph a domain emits over `files` (path, bytes), read through its own parse.
-fn emitted(domain: Ontology, files: &[(&str, &[u8])]) -> kernel::model::graph::Graph {
+/// The graph a domain emits over `files` (path, bytes), read through its own parse, each source hashed by its bytes.
+fn emitted(domain: &Ontology, files: &[(&str, &[u8])]) -> kernel::model::graph::Graph {
     let parsed = (files.iter())
         .map(|(path, bytes)| {
-            let source = engine::Source::new(*path, "");
+            let source = engine::Source::new(*path, String::from_utf8_lossy(bytes));
             let facts = domain.parse(&source, bytes);
             (source, facts)
         })
@@ -208,8 +208,8 @@ fn reasoning_is_opt_in_and_names_pizzas_empty_classes() {
             .join("../../../tests/resources/domains/ontology/pizza/pizza.owl"),
     )
     .unwrap();
-    let plain = emitted(Ontology::default(), &[("pizza.owl", &bytes)]);
-    let reasoned = emitted(Ontology::default().with_reason(true), &[("pizza.owl", &bytes)]);
+    let plain = emitted(&Ontology::default(), &[("pizza.owl", &bytes)]);
+    let reasoned = emitted(&Ontology::default().with_reason(true), &[("pizza.owl", &bytes)]);
     assert_eq!(kinds(&plain, "unsatisfiable"), Vec::<String>::new());
     assert_eq!(
         kinds(&reasoned, "unsatisfiable"),
@@ -226,7 +226,7 @@ fn reasoning_is_opt_in_and_names_pizzas_empty_classes() {
 #[cfg(feature = "reason")]
 fn a_file_the_reasoner_cannot_read_keeps_its_facts_and_says_why() {
     let graph = emitted(
-        Ontology::default().with_reason(true),
+        &Ontology::default().with_reason(true),
         &[("o.ofn", b"Prefix(:=<http://e/>)\nOntology(<http://e/o> SubClassOf(:A")],
     );
     assert_eq!(kinds(&graph, "unreasoned"), ["unreasoned:o.ofn"]);
@@ -242,10 +242,36 @@ fn a_class_empty_only_by_an_imported_axiom_is_signalled_once_and_not_without_the
 <http://e/u> a owl:Ontology ; owl:imports <http://e/s> .\n\
 <http://e/D> a owl:Class ; rdfs:subClassOf <http://e/A> , <http://e/C> .";
     let domain = Ontology::default().with_reason(true);
-    let both = emitted(domain, &[("s.ttl", schema), ("u.ttl", user)]);
-    let alone = emitted(domain, &[("u.ttl", user)]);
+    let both = emitted(&domain, &[("s.ttl", schema), ("u.ttl", user)]);
+    let alone = emitted(&domain, &[("u.ttl", user)]);
     assert_eq!(kinds(&both, "unsatisfiable"), ["unsatisfiable:http://e/D"]);
     assert_eq!(kinds(&alone, "unsatisfiable"), Vec::<String>::new());
+}
+
+#[test]
+#[cfg(feature = "reason")]
+fn a_closure_whose_files_did_not_change_is_read_from_the_cache_and_a_changed_one_is_reasoned_again() {
+    let dir = std::env::temp_dir().join(format!("ontology-engine-cache-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let cache = dir.join("reason.json");
+    let _ = std::fs::remove_file(&cache);
+    let empty: &[u8] =
+        b"@prefix owl: <http://www.w3.org/2002/07/owl#> . @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n\
+<http://e/o> a owl:Ontology . <http://e/C> a owl:Class ; owl:disjointWith <http://e/D> . <http://e/D> a owl:Class .\n\
+<http://e/A> a owl:Class ; rdfs:subClassOf <http://e/C> , <http://e/D> .";
+    let domain = Ontology::default().with_reason(true).with_cache(Some(cache.clone()));
+    let first = emitted(&domain, &[("o.ttl", empty)]);
+    assert_eq!(kinds(&first, "unsatisfiable"), ["unsatisfiable:http://e/A"]);
+    assert_eq!(emitted(&domain, &[("o.ttl", empty)]), first);
+    let doctored = std::fs::read_to_string(&cache)
+        .unwrap()
+        .replace("http://e/A", "http://e/Cached");
+    std::fs::write(&cache, doctored).unwrap();
+    let hit = emitted(&domain, &[("o.ttl", empty)]);
+    assert_eq!(kinds(&hit, "unsatisfiable"), ["unsatisfiable:http://e/Cached"]);
+    let changed = [empty, b" <http://e/B> a owl:Class ."].concat();
+    let miss = emitted(&domain, &[("o.ttl", &changed)]);
+    assert_eq!(kinds(&miss, "unsatisfiable"), ["unsatisfiable:http://e/A"]);
 }
 
 fn tree(files: &[&str]) -> Ontologies {
@@ -314,7 +340,7 @@ fn signals_of(files: &[&str], reason: bool) -> Vec<kernel::model::graph::Signal>
         .map(|(i, body)| (format!("f{i}.ttl"), format!("{PREFIXES}{body}").into_bytes()))
         .collect();
     let named: Vec<(&str, &[u8])> = bodies.iter().map(|(p, b)| (p.as_str(), b.as_slice())).collect();
-    let graph = emitted(reasoning(reason), &named);
+    let graph = emitted(&reasoning(reason), &named);
     let signals = graph.signals.clone();
     let ids: std::collections::HashSet<&str> = graph.nodes.iter().map(|n| n.id.as_str()).collect();
     let dangling: Vec<&String> = signals

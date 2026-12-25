@@ -143,6 +143,15 @@ pub const TITLE_DEPRECATED_IN_USE: &str = "Deprecated class still a superclass o
 pub const UNSATISFIABLE: &str = "unsatisfiable";
 pub const TITLE_UNSATISFIABLE: &str = "Class the OWL 2 DL reasoner proves empty:";
 pub const UNREASONED: &str = "unreasoned";
+/// The reasoner a cache entry was found by: the workspace pins rustdl to this version.
+pub const REASONER: &str = "rustdl@0.8.0";
+/// The keys of the reasoner's cache document.
+pub const CACHE_STAMP: &str = "stamp";
+pub const CACHE_CLOSURES: &str = "closures";
+pub const CACHE_UNSATISFIABLE: &str = "unsatisfiable";
+pub const CACHE_UNREASONED: &str = "unreasoned";
+/// The cache's file name in the directory a scan writes into.
+pub const CACHE_FILE: &str = "reason.json";
 /// How an unreasoned file names the import that stopped its classification.
 pub const IMPORTED: &str = "imports";
 pub const TITLE_UNREASONED: &str = "File the OWL 2 DL reasoner could not classify:";

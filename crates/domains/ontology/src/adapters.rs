@@ -327,6 +327,8 @@ impl ShaclAdapter {
 }
 
 #[cfg(feature = "reason")]
+pub mod cache;
+#[cfg(feature = "reason")]
 pub mod dl;
 
 #[cfg(feature = "owl")]
