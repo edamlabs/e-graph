@@ -1834,6 +1834,7 @@ dependencies = [
  "oxrdf",
  "oxrdfio",
  "purrdf-shapes",
+ "rayon",
  "rustdl",
  "serde_json",
 ]

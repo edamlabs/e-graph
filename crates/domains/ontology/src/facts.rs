@@ -52,7 +52,8 @@ pub struct Facts {
     pub dropped: usize,
     /// Why the file did not read to its end; what came before the fault is kept.
     pub error: Option<String>,
-    /// Named classes the OWL 2 DL reasoner proves empty, sorted; empty when the scan does not reason.
+    /// Named classes the OWL 2 DL reasoner proves empty over the file and its imports inside the tree, sorted; empty when
+    /// the scan does not reason.
     pub unsatisfiable: Vec<String>,
     /// Why the reasoner could not classify the file, when the scan reasons.
     pub unreasoned: Option<String>,
@@ -61,6 +62,9 @@ pub struct Facts {
     /// The file's bytes, kept only when it holds shapes or individuals — what SHACL validates — and read again only
     /// when the tree holds shapes.
     pub statements: Option<Vec<u8>>,
+    /// The file's bytes, kept only when the scan reasons: a file is classified with what it imports once the whole
+    /// tree is read, then they are dropped.
+    pub source: Option<Vec<u8>>,
 }
 
 /// One SHACL result over the tree: its focus node, the constraint component, and the path, value and message when it

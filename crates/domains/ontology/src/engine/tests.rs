@@ -173,6 +173,33 @@ fn the_corpus_cycle_is_found_in_dublin_core() {
     assert_eq!(cycles, [vec!["class:http://purl.org/dc/terms/AgentClass".to_owned()]]);
 }
 
+/// The graph a domain emits over `files` (path, bytes), read through its own parse.
+fn emitted(domain: Ontology, files: &[(&str, &[u8])]) -> kernel::model::graph::Graph {
+    let parsed = (files.iter())
+        .map(|(path, bytes)| {
+            let source = engine::Source::new(*path, "");
+            let facts = domain.parse(&source, bytes);
+            (source, facts)
+        })
+        .collect();
+    domain
+        .emit(engine::Harvest {
+            title: "t".to_owned(),
+            dirs: vec![String::new()],
+            parsed,
+            notes: Vec::new(),
+        })
+        .graph
+}
+
+#[cfg(feature = "reason")]
+fn kinds(graph: &kernel::model::graph::Graph, kind: &str) -> Vec<String> {
+    (graph.signals.iter())
+        .filter(|s| s.kind == kind)
+        .map(|s| s.id.clone())
+        .collect()
+}
+
 #[test]
 #[cfg(feature = "reason")]
 fn reasoning_is_opt_in_and_names_pizzas_empty_classes() {
@@ -181,35 +208,44 @@ fn reasoning_is_opt_in_and_names_pizzas_empty_classes() {
             .join("../../../tests/resources/domains/ontology/pizza/pizza.owl"),
     )
     .unwrap();
-    let source = engine::Source::new("pizza.owl", "");
-    let plain = Ontology::default().parse(&source, &bytes);
-    let reasoned = Ontology::default().with_reason(true).parse(&source, &bytes);
-    assert_eq!(plain.unsatisfiable.len(), 0);
+    let plain = emitted(Ontology::default(), &[("pizza.owl", &bytes)]);
+    let reasoned = emitted(Ontology::default().with_reason(true), &[("pizza.owl", &bytes)]);
+    assert_eq!(kinds(&plain, "unsatisfiable"), Vec::<String>::new());
     assert_eq!(
-        reasoned.unsatisfiable,
+        kinds(&reasoned, "unsatisfiable"),
         [
-            "http://www.co-ode.org/ontologies/pizza/pizza.owl#CheeseyVegetableTopping",
-            "http://www.co-ode.org/ontologies/pizza/pizza.owl#IceCream"
+            "unsatisfiable:http://www.co-ode.org/ontologies/pizza/pizza.owl#CheeseyVegetableTopping",
+            "unsatisfiable:http://www.co-ode.org/ontologies/pizza/pizza.owl#IceCream"
         ]
     );
-    assert_eq!(reasoned.unreasoned, None);
-    assert_eq!(
-        crate::facts::Facts {
-            unsatisfiable: Vec::new(),
-            ..reasoned
-        },
-        plain
-    );
+    assert_eq!(kinds(&reasoned, "unreasoned"), Vec::<String>::new());
+    assert_eq!(plain.nodes, reasoned.nodes);
 }
 
 #[test]
 #[cfg(feature = "reason")]
 fn a_file_the_reasoner_cannot_read_keeps_its_facts_and_says_why() {
-    let source = engine::Source::new("o.ofn", "");
-    let facts = Ontology::default()
-        .with_reason(true)
-        .parse(&source, b"Prefix(:=<http://e/>)");
-    assert!(facts.unreasoned.is_some_and(|why| why.starts_with("OWL functional")));
+    let graph = emitted(
+        Ontology::default().with_reason(true),
+        &[("o.ofn", b"Prefix(:=<http://e/>)\nOntology(<http://e/o> SubClassOf(:A")],
+    );
+    assert_eq!(kinds(&graph, "unreasoned"), ["unreasoned:o.ofn"]);
+}
+
+#[test]
+#[cfg(feature = "reason")]
+fn a_class_empty_only_by_an_imported_axiom_is_signalled_once_and_not_without_the_import() {
+    let schema: &[u8] = b"@prefix owl: <http://www.w3.org/2002/07/owl#> .\n\
+<http://e/s> a owl:Ontology . <http://e/A> a owl:Class ; owl:disjointWith <http://e/C> . <http://e/C> a owl:Class .";
+    let user: &[u8] =
+        b"@prefix owl: <http://www.w3.org/2002/07/owl#> . @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n\
+<http://e/u> a owl:Ontology ; owl:imports <http://e/s> .\n\
+<http://e/D> a owl:Class ; rdfs:subClassOf <http://e/A> , <http://e/C> .";
+    let domain = Ontology::default().with_reason(true);
+    let both = emitted(domain, &[("s.ttl", schema), ("u.ttl", user)]);
+    let alone = emitted(domain, &[("u.ttl", user)]);
+    assert_eq!(kinds(&both, "unsatisfiable"), ["unsatisfiable:http://e/D"]);
+    assert_eq!(kinds(&alone, "unsatisfiable"), Vec::<String>::new());
 }
 
 fn tree(files: &[&str]) -> Ontologies {
@@ -274,27 +310,12 @@ fn reasoning(reason: bool) -> Ontology {
 
 /// Every signal of inline Turtle files, reasoned when asked, after checking the graph holds each signal's node once.
 fn signals_of(files: &[&str], reason: bool) -> Vec<kernel::model::graph::Signal> {
-    let domain = reasoning(reason);
-    let ontologies = Ontologies {
-        title: "t".to_owned(),
-        files: (files.iter().enumerate())
-            .map(|(i, body)| Entry {
-                path: format!("f{i}.ttl"),
-                hash: "h".to_owned(),
-                facts: domain.parse(
-                    &engine::Source::new(format!("f{i}.ttl"), ""),
-                    format!("{PREFIXES}{body}").as_bytes(),
-                ),
-            })
-            .collect(),
-        cap: 10,
-    };
-    let graph = ontologies.graph();
-    let found = ontologies.shacl().map(|s| crate::adapters::ShaclAdapter.violations(&s));
-    let signals: Vec<_> = crate::rules::run(&ontologies)
-        .into_iter()
-        .chain(crate::rules::shacl(&ontologies, found.as_ref(), &graph))
+    let bodies: Vec<(String, Vec<u8>)> = (files.iter().enumerate())
+        .map(|(i, body)| (format!("f{i}.ttl"), format!("{PREFIXES}{body}").into_bytes()))
         .collect();
+    let named: Vec<(&str, &[u8])> = bodies.iter().map(|(p, b)| (p.as_str(), b.as_slice())).collect();
+    let graph = emitted(reasoning(reason), &named);
+    let signals = graph.signals.clone();
     let ids: std::collections::HashSet<&str> = graph.nodes.iter().map(|n| n.id.as_str()).collect();
     let dangling: Vec<&String> = signals
         .iter()
@@ -317,7 +338,7 @@ fn signals_of(files: &[&str], reason: bool) -> Vec<kernel::model::graph::Signal>
 fn a_cardinality_past_the_cap_is_not_reasoned_and_the_scan_lives() {
     let signals = signals_of(
         &[
-            ":A a owl:Class ; rdfs:subClassOf [ a owl:Restriction ; owl:onProperty :p ; \
+            ":p a owl:ObjectProperty . :A a owl:Class ; rdfs:subClassOf [ a owl:Restriction ; owl:onProperty :p ; \
            owl:minCardinality \"1000000\"^^xsd:nonNegativeInteger ] .",
         ],
         true,

@@ -7,9 +7,10 @@ use std::collections::{HashMap, HashSet};
 use horned_owl::error::HornedError;
 use horned_owl::io::{ParserConfiguration, StreamComponent, obo, ofn, omn, owx};
 use horned_owl::model::{
-    AnnotatedComponent, AnnotationSubject, AnnotationValue, ClassExpression, Component, Individual,
+    AnnotatedComponent, AnnotationSubject, AnnotationValue, ClassExpression, Component, Individual, MutableOntology,
     ObjectPropertyExpression, RcStr,
 };
+use horned_owl::ontology::set::SetOntology;
 use oxrdf::vocab::rdfs;
 
 use crate::bank;
@@ -161,6 +162,32 @@ impl OwlAdapter {
             error,
             ..collected.fold()
         }
+    }
+
+    /// One file in the syntax `syntax` names as the reasoner's model, every axiom it states.
+    ///
+    /// # Errors
+    /// The file does not parse, or the syntax is not one horned-owl reads.
+    pub fn ontology(bytes: &[u8], syntax: &str) -> Result<SetOntology<RcStr>, String> {
+        let body = bytes.strip_prefix(bank::BOM).unwrap_or(bytes);
+        let config = ParserConfiguration::<RcStr>::default();
+        let mut ontology = SetOntology::default();
+        let mut keep = |item: Result<StreamComponent<AnnotatedComponent<RcStr>>, HornedError>| match item {
+            Ok(StreamComponent::Component(annotated)) => {
+                ontology.insert(annotated);
+                Ok(())
+            }
+            Ok(StreamComponent::Prefix(..)) => Ok(()),
+            Err(e) => Err(e.to_string()),
+        };
+        match syntax {
+            bank::FUNCTIONAL => ofn::reader::read_to_stream(body, config).try_for_each(&mut keep),
+            bank::MANCHESTER => omn::reader::read_to_stream(body, config).try_for_each(&mut keep),
+            bank::OWL_XML => owx::reader::read_to_stream(body, config).try_for_each(&mut keep),
+            bank::OBO => obo::reader::read_to_stream(body, config).try_for_each(&mut keep),
+            other => Err(format!("{other}: not read")),
+        }?;
+        Ok(ontology)
     }
 
     /// The facts of one file in the syntax `syntax` names (as [`bank::FOREIGN`] words it); a syntax error stops the

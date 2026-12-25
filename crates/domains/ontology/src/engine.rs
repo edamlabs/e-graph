@@ -10,6 +10,8 @@ use crate::facts::Facts;
 use crate::model::{Entry, Ontologies};
 use crate::rules;
 use crate::view;
+#[cfg(feature = "reason")]
+use rayon::prelude::*;
 
 /// The ontology domain: how its classes are read, and — built with `reason` — whether each file is classified by the
 /// OWL 2 DL reasoner.
@@ -43,6 +45,38 @@ impl Ontology {
     }
 }
 
+#[cfg(feature = "reason")]
+impl Ontology {
+    /// Each file classified with what it imports inside the tree, in parallel; the kept bytes dropped after.
+    fn emit_reason(mut ontologies: Ontologies) -> Ontologies {
+        let closures = ontologies.closures();
+        let found: Vec<Option<Result<Vec<String>, String>>> = closures
+            .par_iter()
+            .map(|closure| {
+                let files: Option<Vec<(&str, &[u8])>> = (closure.iter())
+                    .map(|&i| {
+                        (
+                            ontologies.files[i].path.as_str(),
+                            ontologies.files[i].facts.source.as_deref(),
+                        )
+                    })
+                    .map(|(path, bytes)| bytes.map(|b| (path, b)))
+                    .collect();
+                files.map(|files| DlAdapter.unsatisfiable(&files))
+            })
+            .collect();
+        ontologies.files.iter_mut().zip(found).for_each(|(entry, found)| {
+            entry.facts.source = None;
+            match found {
+                Some(Ok(unsatisfiable)) => entry.facts.unsatisfiable = unsatisfiable,
+                Some(Err(why)) => entry.facts.unreasoned = Some(why),
+                None => {}
+            }
+        });
+        ontologies
+    }
+}
+
 impl Domain for Ontology {
     type Facts = Facts;
 
@@ -66,13 +100,9 @@ impl Domain for Ontology {
     #[cfg(feature = "reason")]
     fn parse(&self, _source: &Source, bytes: &[u8]) -> Facts {
         let facts = RdfAdapter.read(bytes);
-        match self.reason.then(|| DlAdapter.unsatisfiable(bytes)) {
-            None => facts,
-            Some(Ok(unsatisfiable)) => Facts { unsatisfiable, ..facts },
-            Some(Err(why)) => Facts {
-                unreasoned: Some(why),
-                ..facts
-            },
+        Facts {
+            source: self.reason.then(|| bytes.to_vec()),
+            ..facts
         }
     }
 
@@ -90,6 +120,8 @@ impl Domain for Ontology {
                 .collect(),
             cap: bank::INDIVIDUALS,
         };
+        #[cfg(feature = "reason")]
+        let ontologies = Self::emit_reason(ontologies);
         let mut graph = ontologies.graph();
         let shacl = ontologies
             .shacl()
