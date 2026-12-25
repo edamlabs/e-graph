@@ -9,6 +9,7 @@ export const en = Object.freeze({
   legendWarning: 'warning signal',
   legendSize: 'bigger point = bigger element',
   legendHeight: 'height = dependency layer',
+  legendDepth: 'height = nesting depth',
   legendThread: 'thread: other dependency between containers',
   hint: 'Drag to turn · scroll to zoom · double-click to reset · a click selects, the camera stays',
   canvas: 'A projection drawn as a tree. The trunk is the container the most others depend on; height is the dependency layer; every unit is a blossom and every element a point in it. The side panel lists the same figures.',

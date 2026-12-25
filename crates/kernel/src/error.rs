@@ -64,14 +64,19 @@ impl fmt::Display for Code {
     }
 }
 
-/// What a door (the CLI, the browser module) says when it cannot read, parse or write a document: one set, so the
-/// doors cannot drift apart. The core's own failures keep [`Code`].
+/// What a door (the CLI, the browser module) says when it cannot read, parse or write a document, load its annotators
+/// or settings, run a job, or reason in a build without the reasoner: one set, so the doors cannot drift apart. The
+/// core's own failures keep [`Code`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum DoorCode {
     Io,
     Parse,
     Serialize,
+    Annotators,
+    Config,
+    Job,
+    Reason,
 }
 
 impl DoorCode {
@@ -82,6 +87,10 @@ impl DoorCode {
             Self::Io => "io",
             Self::Parse => "parse",
             Self::Serialize => "serialize",
+            Self::Annotators => "annotators",
+            Self::Config => "config",
+            Self::Job => "job",
+            Self::Reason => "reason",
         }
     }
 }

@@ -111,6 +111,19 @@ def test_scan_reasons_only_when_asked_and_as_the_cli_does(cli: Path, ontologies:
     assert not {s["kind"] for s in json.loads(plain)["signals"]} & {"unsatisfiable", "unreasoned"}
 
 
+def test_scan_of_one_file_gives_what_the_cli_writes(cli: Path, ontologies: Path, tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    pizza = ontologies / "pizza.owl"
+    subprocess.run(
+        [str(cli), "scan", str(pizza), "--domain", "ontology", "--out", str(out)],
+        check=True,
+        capture_output=True,
+    )
+    graph = json.loads(egraph.scan(pizza, domain="ontology")[0])
+    assert graph == json.loads((out / "graph.json").read_text())
+    assert (graph["title"], len(graph["nodes"]) > 100) == ("pizza.owl", True)
+
+
 def test_scan_refuses_an_unknown_domain_and_reading(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="filesystem, ontology"):
         egraph.scan(tmp_path, domain="music")  # ty: ignore[invalid-argument-type]

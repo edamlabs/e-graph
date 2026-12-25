@@ -38,7 +38,8 @@ pub fn run<D: Domain>(domain: &D, root: &Path) -> Result<Emit, Error>;
 Dispatch is static (`run` is generic over the domain). The walk is `ignore`'s parallel walker (up to 8 threads; serial
 on one), never following links; ignore files are read only when the domain's `ignores()` says so, never the global
 excludes. `Harvest` hands the domain every directory entered (`""` the root, depth-first) and the parsed sources in path
-order, whatever the threads.
+order, whatever the threads. A file as the root is a tree of that file alone in every domain: its directory is the base, its name the
+path and the title, read whatever an ignore file beside it says.
 
 ## Domain taxonomy
 

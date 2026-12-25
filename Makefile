@@ -86,6 +86,7 @@ bench-test: ## the bench harness: ruff, ty, then its unit and integration tests 
 	@cargo build -q --release --locked -p arms
 	@cd tests/bench && uv run ruff check src tests && uv run ty check src tests && uv run pytest tests/unit tests/integration $(ARGS)
 
+bindings: export UV_NO_CACHE := 1
 bindings: ## the Python binding (`egraph`): built in debug by maturin, then ruff, ty and its conformance tests against the oracle
 	@cd crates/bindings/python && uv sync -q --no-install-project && uv run maturin develop -q --uv && uv run ruff check tests && uv run ruff format --check tests && uv run ty check tests && uv run pytest tests/integration $(ARGS)
 

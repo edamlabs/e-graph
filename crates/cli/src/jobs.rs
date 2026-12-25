@@ -87,7 +87,7 @@ fn say(value: &impl Serialize) -> Result<(), Failure> {
 }
 
 fn job(error: &jobs::store::Error) -> Failure {
-    Failure("job", error.to_string())
+    Failure(DoorCode::Job.as_str(), error.to_string())
 }
 
 /// Submit every job-mode annotator of `loaded` over the graph at `graph`, start a worker for each new one, print them.
@@ -139,7 +139,7 @@ impl Jobs {
                 root,
             } => {
                 let loaded = Config::load(&annotators)
-                    .map_err(|e| Failure("annotators", e.to_string()))?
+                    .map_err(|e| Failure(DoorCode::Annotators.as_str(), e.to_string()))?
                     .registry();
                 let root = root
                     .map(|root| {

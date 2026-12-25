@@ -200,6 +200,11 @@ time above includes it.
 - The reasoner is the Cargo feature `reason` (`dep:rustdl`), on by default in `ontology`, the CLI and the wheel
   (2026-12-23). Built without it, rustdl and horned-owl are neither fetched nor compiled, `with_reason` does not
   exist, and `--reason` / `reason=True` fail typed. `make lint` and `make test` hold that build.
+- Published with `reason` (Damien, 2026-12-25). The CLI and the wheel link horned-owl's LGPL-3.0 crates statically,
+  unmodified; the whole of e-graph is public under MIT, so a recipient can rebuild against a modified horned-owl.
+  `THIRD_PARTY_NOTICES.md` names them and says how. A build with `--no-default-features` links no LGPL code.
+- A property stated with several kinds keeps one, by a fixed order: object, then data, then annotation (Damien,
+  2026-12-25; prov-o states two such).
 - SHACL runs by `purrdf-shapes` whenever the tree holds shapes.
 - `horned-owl`, `horned-catalog` and `horned-pretty-rdf` (LGPL-3.0, under rustdl), `purrdf-hash` (CC-BY-4.0) and
   `purrdf-lex` (ICU) are named `deny.toml` exceptions. Both libraries are banned outside the ontology domain.
@@ -220,11 +225,8 @@ time above includes it.
 - **Allianz catalogue (RL, `allianz.md`):** `reasonable` 0.4.4 reproduces its ABox closure in 20 s, where the
   previous run took more than 40 min.
 
+
 **Open.**
-- The CLI and the Python wheel link horned-owl's LGPL-3.0 crates statically. The source of everything else is
-  public under MIT, so a recipient can relink against a modified horned-owl. Before any wheel or binary is published,
-  confirm that this meets LGPL-3.0 §4: Damien's call. Nothing is published yet. A build with
-  `--no-default-features` links no LGPL code.
 - `rustdl` is unbounded in time, by choice, because a clock would make the result non-deterministic. Cardinalities
   above 1000 are refused before classification: a bound of 10^6 made it ask for 4 TB and abort.
 
@@ -238,5 +240,6 @@ time above includes it.
 - `whelk-el`: exact for EL, but the domain needs DL's unsatisfiable classes.
 - Reasoning by default: GO's scan would go from 2 s to 10 s.
 - A second package or wheel for the reasoner: one library, the feature off or on.
+- Publishing without `reason` to keep LGPL code out: the reasoner is the point of the ontology domain.
 - A clock-bounded classification: it would not be deterministic.
 - Drawing restriction fillers that are not named classes: counted as `dropped` instead.

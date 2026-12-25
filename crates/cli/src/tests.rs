@@ -21,5 +21,5 @@ fn reason_is_taken_by_a_build_with_the_reasoner() {
 #[test]
 #[cfg(not(feature = "reason"))]
 fn reason_is_refused_by_a_build_without_the_reasoner() {
-    assert_eq!(reason_asked(), Err("reason"));
+    assert_eq!(reason_asked(), Err(kernel::error::DoorCode::Reason.as_str()));
 }
