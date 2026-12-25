@@ -54,13 +54,34 @@ features:
       Deterministic rules over the merged files: subclass cycles by the core's SCC, live classes without a label,
       deprecated classes still leaned on. With `--reason` (CLI) or `reason=True` (Python) each file is classified by
       rustdl, the OWL 2 DL reasoner the bench chose; its empty classes equal the HermiT oracle on pizza and koala, and a
-      file it cannot classify is named with why. Each file is classified with the closure of its imports inside the
-      tree (TODO_syntax#3), and a closure of unchanged files is read from the reasoner's cache (TODO_syntax#4). When a
-      file of the tree states SHACL terms, purrdf-shapes validates the tree's shapes and individuals as one graph;
-      three W3C Core cases equal their expected reports.
+      file it cannot classify is named with why. When a file of the tree states SHACL terms, purrdf-shapes validates
+      the tree's shapes and individuals as one graph; three W3C Core cases equal their expected reports.
     kind: feature
     since: unknown
     plan: TODO_ontology#7
+
+  - id: ontology.imports
+    title: "With --reason, each ontology file is classified with the closure of its imports inside the tree"
+    description: >-
+      Reasoning runs once the whole tree is read: a file and every file its owl:imports reach inside the tree,
+      transitively, are one ontology for rustdl, in any syntax, closures in parallel. A class empty only by an
+      imported axiom is signalled, and not when the import is absent; an import that fails to parse is named in the
+      importer's unreasoned message. Proven by the engine tests and the closure test of the model.
+    kind: feature
+    since: unknown
+    plan: TODO_syntax#3
+
+  - id: ontology.cache
+    title: "The reasoner's findings are cached per closure of files, so an unchanged closure is not classified again"
+    description: >-
+      Keyed by the hash of the closure's file hashes and stamped by the domain's and the reasoner's versions, in
+      <out>/reason.json from the CLI or the file given as cache= from Python. The graph is byte-identical with or
+      without it (corpus measured); GO goes from 8.7 s to 1.7 s, the corpus from 25.9 s to 4.6 s. A stale or broken
+      cache is empty; a closure gone from the tree leaves it. Proven by the cache tests and an engine test reading a
+      doctored entry back.
+    kind: feature
+    since: unknown
+    plan: TODO_syntax#4
 
   - id: ontology.syntaxes
     title: "The ontology domain reads OWL functional, Manchester, OWL/XML and OBO into the facts RDF gives, under the owl feature"
