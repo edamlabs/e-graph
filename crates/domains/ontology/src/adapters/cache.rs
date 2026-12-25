@@ -72,8 +72,9 @@ impl CacheAdapter {
         self.held.get(key)
     }
 
-    /// Write the outcomes of this scan's closures, and only those: a closure gone from the tree leaves the cache. A
-    /// write that fails costs the next scan its reuse, never this scan its result.
+    /// Write the outcomes of this scan's closures, and only those: a closure gone from the tree leaves the cache. Its
+    /// directory is made when missing (a scan writes the cache before its documents); a write that fails costs the
+    /// next scan its reuse, never this scan its result.
     pub fn keep(&self, found: &BTreeMap<String, Found>) {
         let Some(path) = &self.path else { return };
         let closures: serde_json::Map<String, Value> = (found.iter())
@@ -86,6 +87,7 @@ impl CacheAdapter {
             })
             .collect();
         let document = json!({ bank::CACHE_STAMP: Self::stamp(), bank::CACHE_CLOSURES: closures });
+        let _ = path.parent().map_or(Ok(()), fs::create_dir_all);
         let _ = serde_json::to_vec(&document).map(|bytes| fs::write(path, bytes));
     }
 }

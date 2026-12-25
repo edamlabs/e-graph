@@ -16,8 +16,8 @@ PNG = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR"
 
 @pytest.fixture(scope="session")
 def cli() -> Path:
-    """The debug CLI, built (a no-op when current) once per session."""
-    subprocess.run(["cargo", "build", "-q", "-p", "cli"], cwd=REPO, check=True)
+    """The debug CLI with the reasoner, built (a no-op when current) once per session."""
+    subprocess.run(["cargo", "build", "-q", "-p", "cli", "--features", "reason"], cwd=REPO, check=True)
     return REPO / "target" / "debug" / "egraph"
 
 
@@ -122,6 +122,14 @@ def test_scan_of_one_file_gives_what_the_cli_writes(cli: Path, ontologies: Path,
     graph = json.loads(egraph.scan(pizza, domain="ontology")[0])
     assert graph == json.loads((out / "graph.json").read_text())
     assert (graph["title"], len(graph["nodes"]) > 100) == ("pizza.owl", True)
+
+
+def test_scan_caches_the_reasoners_findings_and_gives_the_same_graph(ontologies: Path, tmp_path: Path) -> None:
+    cache = tmp_path / "reason.json"
+    first, _ = egraph.scan(ontologies, domain="ontology", reason=True, cache=cache)
+    again, _ = egraph.scan(ontologies, domain="ontology", reason=True, cache=str(cache))
+    assert (cache.is_file(), json.loads(again)) == (True, json.loads(first))
+    assert len(json.loads(cache.read_text())["closures"]) == len(list(ontologies.iterdir()))
 
 
 def test_scan_refuses_an_unknown_domain_and_reading(tmp_path: Path) -> None:

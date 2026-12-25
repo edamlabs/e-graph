@@ -198,7 +198,7 @@ time above includes it.
 - Each class draws at most 500 individuals.
 - Reasoning is opt-in (`--reason`) by `rustdl`, per file.
 - The reasoner is the Cargo feature `reason` (`dep:rustdl`), on by default in `ontology`, the CLI and the wheel
-  (2026-12-23). Built without it, rustdl and horned-owl are neither fetched nor compiled, `with_reason` does not
+  (2026-12-23; opt-in since 2026-12-25, below). Built without it, rustdl and horned-owl are neither fetched nor compiled, `with_reason` does not
   exist, and `--reason` / `reason=True` fail typed. `make lint` and `make test` hold that build.
 - Published with `reason` (Damien, 2026-12-25). The CLI and the wheel link horned-owl's LGPL-3.0 crates statically,
   unmodified; the whole of e-graph is public under MIT, so a recipient can rebuild against a modified horned-owl.
@@ -243,3 +243,34 @@ time above includes it.
 - Publishing without `reason` to keep LGPL code out: the reasoner is the point of the ontology domain.
 - A clock-bounded classification: it would not be deterministic.
 - Drawing restriction fillers that are not named classes: counted as `dropped` instead.
+
+## 2026-12-25 — Ontology: horned-owl reads the OWL syntaxes, reasoning follows imports, a cache, features opt-in
+
+**Decision.**
+- OWL functional, Manchester, OWL/XML and OBO are read by `horned-owl` 7.1.0 (`default-features = false`, no network)
+  into the same facts as RDF, under the feature `owl`.
+- Reasoning moves from parse to emit: each file is classified with the closure of its `owl:imports` inside the tree,
+  in parallel, whatever its syntax. The cardinality cap is checked on the axioms, not on RDF triples. An import that
+  fails is named in the importer's `unreasoned` message.
+- What the reasoner finds per closure is cached, keyed by the hash of the closure's file hashes and stamped by the
+  domain's and the reasoner's versions: `<out>/reason.json` from the CLI, `cache=` from Python. The graph is the same
+  with or without it; closures gone from the tree leave it.
+- `owl` and `reason` are off by default in `ontology`, the CLI and the binding, chosen as an extra is (Damien:
+  "solo si se elige, estilo uv add xxxx[yyy]"). The wheel is built with `reason` through `[tool.maturin] features`,
+  since pip cannot choose a compiled feature at install.
+
+**Evidence.**
+- `.ergon/reports/ontology/bench/syntax.md`: GO obo equals GO owl on classes (51 986), superclass pairs (57 456),
+  restrictions (14 040) and deprecations (13 894); ofn, omn and owx round trips of seven corpus files equal the RDF
+  reading. GO obo reads in 0.5 s / 87 MB.
+- Reasoning on GO: 6.8 s / 858 MB from `.owl` (9.6 s before), 3.4 s / 672 MB from `.obo`; it is ~80% of a reasoned
+  scan (plain 1.4 s). The corpus: plain 4.0 s, reasoned 26 s.
+- Tests: a class empty only by an imported axiom is signalled, and not without the import; a cached result is read
+  back (a doctored entry shows), a changed file is classified again.
+
+**Rejected.**
+- fastobo 0.15.5 for OBO: 1.9× faster but 2.5× the memory, no restrictions without an OBO-to-OWL layer, 15 corpus
+  failures against 7.
+- Imports fetched over the network: imports resolve inside the tree only.
+- An explicit `--cache` flag: the cache sits beside the documents it serves.
+- The wheel without `reason`: Python could then never reason.

@@ -1,6 +1,8 @@
 //! What one ontology file states, as the domain keeps it: the ontology and its imports, named classes and their named
 //! superclasses, existential restrictions, properties, individuals, labels and deprecations.
 
+use std::collections::{HashMap, HashSet};
+
 use kernel::model::graph::Severity;
 
 /// The kind of a named property, in the order that settles a property stated with several: object, data, annotation.
@@ -17,6 +19,27 @@ pub struct Property {
     pub iri: String,
     pub kind: Kind,
     pub domain: Option<String>,
+}
+
+impl Property {
+    /// Every property `kinds` names, once, in the order first stated, each with the least kind it was stated with and
+    /// the class its domain names.
+    #[must_use]
+    pub fn fold(kinds: &[(String, Kind)], domains: &HashMap<String, String>) -> Vec<Self> {
+        let least: HashMap<&str, Kind> = kinds.iter().fold(HashMap::new(), |mut least, (iri, kind)| {
+            least.entry(iri).and_modify(|k| *k = (*k).min(*kind)).or_insert(*kind);
+            least
+        });
+        let mut seen = HashSet::new();
+        (kinds.iter())
+            .filter(|(iri, _)| seen.insert(iri.as_str()))
+            .map(|(iri, _)| Self {
+                domain: domains.get(iri).cloned(),
+                iri: iri.clone(),
+                kind: least[iri.as_str()],
+            })
+            .collect()
+    }
 }
 
 /// `class ⊑ ∃ property . filler`, every end named.

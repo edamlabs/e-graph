@@ -160,20 +160,7 @@ impl Collected {
             .map(|r| r.filler.clone())
             .collect();
         self.facts.classes.extend(fresh);
-        let mut least: HashMap<&str, Kind> = HashMap::new();
-        self.kinds.iter().for_each(|(iri, kind)| {
-            least.entry(iri).and_modify(|k| *k = (*k).min(*kind)).or_insert(*kind);
-        });
-        let mut seen = HashSet::new();
-        let properties = (self.kinds.iter())
-            .filter(|(iri, _)| seen.insert(iri.as_str()))
-            .map(|(iri, _)| Property {
-                domain: self.domains.get(iri).cloned(),
-                iri: iri.clone(),
-                kind: least[iri.as_str()],
-            })
-            .collect();
-        self.facts.properties = properties;
+        self.facts.properties = Property::fold(&self.kinds, &self.domains);
         self.facts
     }
 }

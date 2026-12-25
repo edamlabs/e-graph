@@ -128,15 +128,7 @@ impl Collected {
             .map(|r| r.filler.clone())
             .collect();
         self.facts.classes.extend(fresh);
-        let mut seen = HashSet::new();
-        self.facts.properties = (self.kinds.into_iter())
-            .filter(|(iri, _)| seen.insert(iri.clone()))
-            .map(|(iri, kind)| Property {
-                domain: self.domains.get(&iri).cloned(),
-                iri,
-                kind,
-            })
-            .collect();
+        self.facts.properties = Property::fold(&self.kinds, &self.domains);
         self.facts
     }
 }

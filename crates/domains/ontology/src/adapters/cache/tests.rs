@@ -64,3 +64,11 @@ fn a_key_depends_on_every_hash_and_its_order() {
     assert_ne!(key(&["a", "b"]), key(&["b", "a"]));
     assert_ne!(key(&["a"]), key(&["a", "b"]));
 }
+
+#[test]
+fn the_first_scan_into_a_directory_not_made_yet_keeps_its_cache() {
+    let path = temp("fresh").with_file_name("not-yet").join("reason.json");
+    let _ = fs::remove_dir_all(path.parent().unwrap());
+    CacheAdapter::open(Some(&path)).keep(&found());
+    assert!(CacheAdapter::open(Some(&path)).get("k1").is_some());
+}
